@@ -139,10 +139,14 @@ android {
     splits {
         abi {
             isEnable = true
-            isUniversalApk = true
             reset()
-            val abis = (project.findProperty("abiList") as? String)?.split(",") ?: listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            val abiProperty = project.findProperty("abiList") as? String
+            val abis = abiProperty?.split(",") ?: listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             include(*abis.toTypedArray())
+            // ANZ --> a build for one kind of phone (-PabiList=arm64-v8a, as the "Compilar APK" workflow does) makes
+            // only that APK; the big universal one is only made when no list is given
+            isUniversalApk = abiProperty == null
+            // ANZ <--
         }
     }
 
