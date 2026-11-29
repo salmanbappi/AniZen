@@ -17,13 +17,20 @@ class Anime4KManager(private val context: Context) {
         // 0.0 = apagado, 1.4 = suave, 1.8 = normal, 2.4 = fuerte. De dia no cambia nada.
         private const val NIGHT_LIFT = "1.80"
 
+        // Color de AniZen Lite: hace aqui lo que antes hacia el panel de video (saturacion 50 = x1.5 y contraste 10 = x1.1),
+        // pero sin recortar de golpe los tonos que se pasan: se comprimen suave. Con este modo el panel de video debe
+        // quedar en saturacion 0 y contraste 0. Para apagarlo: pon los tres valores en "1.00" y vuelve a 50 y 10 en el panel.
+        private const val COLOR_SAT = "1.50"
+        private const val COLOR_GAIN = "1.10"
+        private const val COLOR_HEADROOM = "1.25"
+
         // Parametros de AniZen Lite por nivel (Suave ~1/3-1/2 del efecto de Fuerte, Medio ~2/3; el costo en la GPU
         // es el mismo de antes porque WIDE y AA no cambian):
-        // WIDE, STEEP, DARK, MAXD, BLACK, THICK, AA, AAAMT, FLAT, SAT, CON, NIGHT
+        // WIDE, STEEP, DARK, MAXD, BLACK, THICK, AA, AAAMT, FLAT, SAT, CON, NIGHT, SATK, GAIN, HEAD
         private fun liteParams(q: Quality): Array<String> = when (q) {
-            Quality.FAST -> arrayOf("0", "0.80", "1.25", "0.27", "0.17", "0.37", "0", "0.00", "0.50", "0.10", "0.05", NIGHT_LIFT)
-            Quality.BALANCED -> arrayOf("1", "0.95", "1.45", "0.30", "0.25", "0.58", "0", "0.00", "0.70", "0.16", "0.08", NIGHT_LIFT)
-            Quality.HIGH -> arrayOf("1", "1.00", "1.70", "0.32", "0.35", "0.78", "1", "0.85", "0.80", "0.22", "0.12", NIGHT_LIFT)
+            Quality.FAST -> arrayOf("0", "0.80", "1.25", "0.27", "0.17", "0.37", "0", "0.00", "0.50", "0.10", "0.05", NIGHT_LIFT, COLOR_SAT, COLOR_GAIN, COLOR_HEADROOM)
+            Quality.BALANCED -> arrayOf("1", "0.95", "1.45", "0.30", "0.25", "0.58", "0", "0.00", "0.70", "0.16", "0.08", NIGHT_LIFT, COLOR_SAT, COLOR_GAIN, COLOR_HEADROOM)
+            Quality.HIGH -> arrayOf("1", "1.00", "1.70", "0.32", "0.35", "0.78", "1", "0.85", "0.80", "0.22", "0.12", NIGHT_LIFT, COLOR_SAT, COLOR_GAIN, COLOR_HEADROOM)
         }
 
         private fun liteFileName(q: Quality) = "AniZen_Lite_${q.suffix}.glsl"
@@ -39,6 +46,25 @@ class Anime4KManager(private val context: Context) {
 
 // Mide que tan oscura es la escena: promedio de brillo de 256 puntos repartidos.
 // Es un solo pixel de salida, casi no cuesta nada.
+// Color: lo que antes hacia el panel (saturacion y contraste), pero aqui sin recortar de golpe:
+// los tonos que se pasaban del limite se comprimen suavemente, asi conservan su gradacion.
+#define AZ_SATK @SATK@
+#define AZ_GAIN @GAIN@
+#define AZ_HEAD @HEAD@
+
+vec3 az_pre(vec3 c) {
+    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    vec3 v = (vec3(y) + AZ_SATK * (c - vec3(y))) * AZ_GAIN;
+    float top = mix(AZ_GAIN, AZ_HEAD, smoothstep(0.15, 0.55, max(v.r, max(v.g, v.b)) - min(v.r, min(v.g, v.b))));
+    if (top < 1.0001) return clamp(v, 0.0, 1.0);
+    float w = top - 0.8;
+    float a = (0.6 - 2.0 * w) / (w * w);
+    float b = (-1.0 - 2.0 * a * w) / (3.0 * w * w);
+    vec3 x = clamp(v - vec3(0.8), 0.0, w);
+    vec3 o = min(v, vec3(0.8)) + x + a * x * x + b * x * x * x;
+    return clamp(o, 0.0, 1.0);
+}
+
 vec4 hook() {
     float acc = 0.0;
     for (int i = 0; i < 256; i++) {
@@ -46,7 +72,7 @@ vec4 hook() {
         float fy = floor(fi * 0.0625);
         float fx = fi - fy * 16.0;
         vec2 p = vec2(fract((fx + fract(fy * 0.618) + 0.25) * 0.0625), (fy + 0.5) * 0.0625);
-        vec3 c = HOOKED_tex(p).rgb;
+        vec3 c = az_pre(HOOKED_tex(p).rgb);
         acc += min(dot(c, vec3(0.299, 0.587, 0.114)), 0.5);
     }
     float m = acc * (1.0 / 256.0);
@@ -78,6 +104,25 @@ vec4 hook() {
 #define AZ_CONTRAST @CON@
 #define AZ_NIGHT @NIGHT@
 
+// Color: lo que antes hacia el panel (saturacion y contraste), pero aqui sin recortar de golpe:
+// los tonos que se pasaban del limite se comprimen suavemente, asi conservan su gradacion.
+#define AZ_SATK @SATK@
+#define AZ_GAIN @GAIN@
+#define AZ_HEAD @HEAD@
+
+vec3 az_pre(vec3 c) {
+    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    vec3 v = (vec3(y) + AZ_SATK * (c - vec3(y))) * AZ_GAIN;
+    float top = mix(AZ_GAIN, AZ_HEAD, smoothstep(0.15, 0.55, max(v.r, max(v.g, v.b)) - min(v.r, min(v.g, v.b))));
+    if (top < 1.0001) return clamp(v, 0.0, 1.0);
+    float w = top - 0.8;
+    float a = (0.6 - 2.0 * w) / (w * w);
+    float b = (-1.0 - 2.0 * a * w) / (3.0 * w * w);
+    vec3 x = clamp(v - vec3(0.8), 0.0, w);
+    vec3 o = min(v, vec3(0.8)) + x + a * x * x + b * x * x * x;
+    return clamp(o, 0.0, 1.0);
+}
+
 float az_luma(vec3 c) {
     return dot(c, vec3(0.299, 0.587, 0.114));
 }
@@ -88,10 +133,11 @@ vec4 hook() {
     float dark = 1.0 - smoothstep(0.06, 0.30, scene);
 
     vec4 c0 = HOOKED_tex(HOOKED_pos);
-    vec3 cn = HOOKED_texOff(vec2(0.0, -1.0)).rgb;
-    vec3 cs = HOOKED_texOff(vec2(0.0, 1.0)).rgb;
-    vec3 ce = HOOKED_texOff(vec2(1.0, 0.0)).rgb;
-    vec3 cw = HOOKED_texOff(vec2(-1.0, 0.0)).rgb;
+    c0.rgb = az_pre(c0.rgb);
+    vec3 cn = az_pre(HOOKED_texOff(vec2(0.0, -1.0)).rgb);
+    vec3 cs = az_pre(HOOKED_texOff(vec2(0.0, 1.0)).rgb);
+    vec3 ce = az_pre(HOOKED_texOff(vec2(1.0, 0.0)).rgb);
+    vec3 cw = az_pre(HOOKED_texOff(vec2(-1.0, 0.0)).rgb);
 
     float lc = az_luma(c0.rgb);
     float ln = az_luma(cn);
@@ -113,8 +159,8 @@ vec4 hook() {
     float glen = length(grad);
     vec2 tdir = vec2(-grad.y, grad.x) / max(glen, 0.001);
     float edgeAmt = smoothstep(0.03, 0.12, glen);
-    vec3 ta = HOOKED_texOff(tdir * 1.5).rgb;
-    vec3 tb = HOOKED_texOff(tdir * -1.5).rgb;
+    vec3 ta = az_pre(HOOKED_texOff(tdir * 1.5).rgb);
+    vec3 tb = az_pre(HOOKED_texOff(tdir * -1.5).rgb);
     vec3 along = (2.0 * rgb + ta + tb) * 0.25;
     rgb = mix(rgb, along, AZ_AA_AMOUNT * edgeAmt);
 #endif
@@ -126,10 +172,10 @@ vec4 hook() {
     float mx = max(max(max(ln, ls), max(le, lw)), lf);
     float avg = (ln + ls + le + lw) * 0.25;
 #if AZ_WIDE
-    float l2n = az_luma(HOOKED_texOff(vec2(0.0, -2.0)).rgb);
-    float l2s = az_luma(HOOKED_texOff(vec2(0.0, 2.0)).rgb);
-    float l2e = az_luma(HOOKED_texOff(vec2(2.0, 0.0)).rgb);
-    float l2w = az_luma(HOOKED_texOff(vec2(-2.0, 0.0)).rgb);
+    float l2n = az_luma(az_pre(HOOKED_texOff(vec2(0.0, -2.0)).rgb));
+    float l2s = az_luma(az_pre(HOOKED_texOff(vec2(0.0, 2.0)).rgb));
+    float l2e = az_luma(az_pre(HOOKED_texOff(vec2(2.0, 0.0)).rgb));
+    float l2w = az_luma(az_pre(HOOKED_texOff(vec2(-2.0, 0.0)).rgb));
     mn = min(mn, min(min(l2n, l2s), min(l2e, l2w)));
     mx = max(mx, max(max(l2n, l2s), max(l2e, l2w)));
     // En lineas gruesas el entorno cercano tambien es oscuro: usa el mas claro.
@@ -262,6 +308,7 @@ vec4 hook() {
                 val names = arrayOf(
                     "@WIDE@", "@STEEP@", "@DARK@", "@MAXD@", "@BLACK@", "@THICK@",
                     "@AA@", "@AAAMT@", "@FLAT@", "@SAT@", "@CON@", "@NIGHT@",
+                    "@SATK@", "@GAIN@", "@HEAD@",
                 )
                 for (i in names.indices) {
                     text = text.replace(names[i], values[i])
