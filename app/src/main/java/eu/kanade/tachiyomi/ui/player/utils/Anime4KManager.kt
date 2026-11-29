@@ -17,11 +17,12 @@ class Anime4KManager(private val context: Context) {
         // 0.0 = apagado, 1.4 = suave, 1.8 = normal, 2.4 = fuerte. De dia no cambia nada.
         private const val NIGHT_LIFT = "1.80"
 
-        // Parametros de AniZen Lite por nivel:
+        // Parametros de AniZen Lite por nivel (Suave ~1/3-1/2 del efecto de Fuerte, Medio ~2/3; el costo en la GPU
+        // es el mismo de antes porque WIDE y AA no cambian):
         // WIDE, STEEP, DARK, MAXD, BLACK, THICK, AA, AAAMT, FLAT, SAT, CON, NIGHT
         private fun liteParams(q: Quality): Array<String> = when (q) {
-            Quality.FAST -> arrayOf("0", "0.50", "0.60", "0.22", "0.00", "0.00", "0", "0.00", "0.40", "0.10", "0.05", NIGHT_LIFT)
-            Quality.BALANCED -> arrayOf("1", "0.80", "0.90", "0.22", "0.00", "0.00", "0", "0.00", "0.60", "0.16", "0.08", NIGHT_LIFT)
+            Quality.FAST -> arrayOf("0", "0.80", "1.25", "0.27", "0.17", "0.37", "0", "0.00", "0.50", "0.10", "0.05", NIGHT_LIFT)
+            Quality.BALANCED -> arrayOf("1", "0.95", "1.45", "0.30", "0.25", "0.58", "0", "0.00", "0.70", "0.16", "0.08", NIGHT_LIFT)
             Quality.HIGH -> arrayOf("1", "1.00", "1.70", "0.32", "0.35", "0.78", "1", "0.85", "0.80", "0.22", "0.12", NIGHT_LIFT)
         }
 
