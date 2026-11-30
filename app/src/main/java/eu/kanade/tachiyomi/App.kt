@@ -416,33 +416,37 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         val printers = mutableListOf<Printer>(AndroidPrinter())
 
-        val storageManager = Injekt.get<StorageManager>()
-        val logFolder = runCatching { storageManager.getLogsDirectory() }.getOrNull()
-            ?: run {
-                val internalDir = File(cacheDir, "logs")
-                if (!internalDir.exists()) internalDir.mkdirs()
-                UniFile.fromFile(internalDir)
-            }
+        // ANZ -->
+        // Resolve the SAF log directory lazily inside EnhancedFilePrinter's background worker
+        // thread so App.onCreate() never cold-starts ExternalStorageProvider on the main thread.
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
 
-        if (logFolder != null) {
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
-
-            printers += EnhancedFilePrinter
-                .Builder(logFolder) {
-                    fileNameGenerator = object : DateFileNameGenerator() {
-                        override fun generateFileName(logLevel: Int, timestamp: Long): String {
-                            return super.generateFileName(
-                                logLevel,
-                                timestamp,
-                            ) + "-${BuildConfig.BUILD_TYPE}.log"
+        printers += EnhancedFilePrinter
+            .Builder(
+                folderProvider = {
+                    val storageManager = Injekt.get<StorageManager>()
+                    runCatching { storageManager.getLogsDirectory() }.getOrNull()
+                        ?: run {
+                            val internalDir = File(cacheDir, "logs")
+                            if (!internalDir.exists()) internalDir.mkdirs()
+                            UniFile.fromFile(internalDir)
                         }
+                },
+            ) {
+                fileNameGenerator = object : DateFileNameGenerator() {
+                    override fun generateFileName(logLevel: Int, timestamp: Long): String {
+                        return super.generateFileName(
+                            logLevel,
+                            timestamp,
+                        ) + "-${BuildConfig.BUILD_TYPE}.log"
                     }
-                    flattener { timeMillis, level, tag, message ->
-                        "${dateFormat.format(timeMillis)} ${LogLevel.getShortLevelName(level)}/$tag: $message"
-                    }
-                    backupStrategy = NeverBackupStrategy()
                 }
-        }
+                flattener { timeMillis, level, tag, message ->
+                    "${dateFormat.format(timeMillis)} ${LogLevel.getShortLevelName(level)}/$tag: $message"
+                }
+                backupStrategy = NeverBackupStrategy()
+            }
+        // ANZ <--
 
         if (!isDebugBuildType) {
             printers += CrashlyticsPrinter(LogLevel.ERROR)

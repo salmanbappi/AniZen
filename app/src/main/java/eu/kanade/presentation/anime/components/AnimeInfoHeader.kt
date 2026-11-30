@@ -1,5 +1,7 @@
 package eu.kanade.presentation.anime.components
 
+import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
@@ -67,13 +69,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +85,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.request.transformations
+import coil3.size.Size
+import coil3.transform.Transformation
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import eu.kanade.presentation.anime.components.AnimeCover
@@ -118,7 +121,91 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 // ANZ -->
-private const val BACKDROP_IMAGE_SIZE = 256
+private const val BACKDROP_IMAGE_SIZE = 128
+private const val BACKDROP_BLUR_RADIUS = 3
+private const val BACKDROP_ALPHA = 0.25f
+private const val SHIFT_ALPHA = 24
+private const val SHIFT_RED = 16
+private const val SHIFT_GREEN = 8
+private const val MASK_BYTE = 0xFF
+
+/**
+ * Pre-blurs the downsampled backdrop bitmap once during Coil decode so [AnimeInfoBox]
+ * never allocates multi-pass RenderEffect / Scratch RenderTarget GPU buffers per scroll frame.
+ */
+private object BackdropBlurTransformation : Transformation() {
+    override val cacheKey: String = "anizen_backdrop_blur_$BACKDROP_BLUR_RADIUS"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val software = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && input.config == Bitmap.Config.HARDWARE) {
+            input.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            input
+        }
+        val w = software.width
+        val h = software.height
+        if (w <= 2 || h <= 2) return software
+
+        val total = w * h
+        val src = IntArray(total)
+        val tmp = IntArray(total)
+        software.getPixels(src, 0, w, 0, 0, w, h)
+        if (software !== input) software.recycle()
+
+        boxBlurPass(src, tmp, w, h, BACKDROP_BLUR_RADIUS)
+        boxBlurPass(tmp, src, w, h, BACKDROP_BLUR_RADIUS)
+
+        return Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun boxBlurPass(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
+        val horiz = IntArray(src.size)
+        val diameter = radius * 2 + 1
+        for (y in 0 until h) {
+            val rowOffset = y * w
+            for (x in 0 until w) {
+                var a = 0
+                var r = 0
+                var g = 0
+                var b = 0
+                for (dx in -radius..radius) {
+                    val sx = (x + dx).coerceIn(0, w - 1)
+                    val px = src[rowOffset + sx]
+                    a += (px ushr SHIFT_ALPHA) and MASK_BYTE
+                    r += (px ushr SHIFT_RED) and MASK_BYTE
+                    g += (px ushr SHIFT_GREEN) and MASK_BYTE
+                    b += px and MASK_BYTE
+                }
+                horiz[rowOffset + x] =
+                    ((a / diameter) shl SHIFT_ALPHA) or
+                    ((r / diameter) shl SHIFT_RED) or
+                    ((g / diameter) shl SHIFT_GREEN) or
+                    (b / diameter)
+            }
+        }
+        for (x in 0 until w) {
+            for (y in 0 until h) {
+                var a = 0
+                var r = 0
+                var g = 0
+                var b = 0
+                for (dy in -radius..radius) {
+                    val sy = (y + dy).coerceIn(0, h - 1)
+                    val px = horiz[sy * w + x]
+                    a += (px ushr SHIFT_ALPHA) and MASK_BYTE
+                    r += (px ushr SHIFT_RED) and MASK_BYTE
+                    g += (px ushr SHIFT_GREEN) and MASK_BYTE
+                    b += px and MASK_BYTE
+                }
+                dst[y * w + x] =
+                    ((a / diameter) shl SHIFT_ALPHA) or
+                    ((r / diameter) shl SHIFT_RED) or
+                    ((g / diameter) shl SHIFT_GREEN) or
+                    (b / diameter)
+            }
+        }
+    }
+}
 // ANZ <--
 
 @Composable
@@ -173,26 +260,26 @@ fun AnimeInfoBox(
                     },
                 )
                 .size(BACKDROP_IMAGE_SIZE)
+                .transformations(listOf(BackdropBlurTransformation))
                 .crossfade(animatedTransitions)
                 .build()
             // ANZ <--
         }
+        // ANZ -->
         AsyncImage(
             model = backdropImageRequest,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alpha = BACKDROP_ALPHA,
             modifier = Modifier
                 .matchParentSize()
                 .clipToBounds()
                 .drawWithContent {
                     drawContent()
                     drawRect(brush = backdropBrush)
-                }
-                .blur(4.dp)
-                .graphicsLayer {
-                    alpha = 0.25f
                 },
         )
+        // ANZ <--
 
         // Anime & source info
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {

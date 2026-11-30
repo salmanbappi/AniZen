@@ -7,6 +7,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
@@ -89,8 +91,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.feature.airingschedule.AiringScheduleTab
-import soup.compose.material.motion.animation.materialFadeThroughIn
-import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.NavigationBar
@@ -218,19 +218,21 @@ object HomeScreen : Screen() {
                             .consumeWindowInsets(contentPadding)
                             .fillMaxSize(),
                     ) {
+                        // ANZ -->
                         AnimatedContent(
                             targetState = tabNavigator.current,
                             transitionSpec = {
-                                materialFadeThroughIn(
-                                    durationMillis = tabFadeDuration,
+                                fadeIn(
+                                    animationSpec = tween(durationMillis = tabFadeDuration),
                                 ) togetherWith
-                                    materialFadeThroughOut(
-                                        durationMillis = tabFadeDuration,
+                                    fadeOut(
+                                        animationSpec = tween(durationMillis = tabFadeDuration / 2),
                                     )
                             },
                             label = "tabContent",
                             contentKey = { it.key },
                         ) {
+                            // ANZ <--
                             key(it.key) {
                                 tabNavigator.saveableState(key = "tab-${it.key}", it) {
                                     it.Content()
@@ -391,6 +393,14 @@ object HomeScreen : Screen() {
             }
         }
 
+        // ANZ -->
+        val badgeCount = when {
+            UpdatesTab::class.isInstance(tab) -> updatesCount
+            BrowseTab::class.isInstance(tab) -> extensionUpdatesCount
+            else -> 0
+        }
+        // ANZ <--
+
         with(rowScope) {
             NavigationBarItem(
                 selected = selected,
@@ -407,7 +417,7 @@ object HomeScreen : Screen() {
                 } else {
                     Modifier
                 },
-                icon = { NavigationIconItem(navItem, adaptiveDecision, updatesCount, extensionUpdatesCount) },
+                icon = { NavigationIconItem(navItem, selected, badgeCount) },
                 label = label,
                 alwaysShowLabel = navLabelVisibility == NavLabelVisibility.ALWAYS,
             )
@@ -491,6 +501,14 @@ object HomeScreen : Screen() {
             }
         }
 
+        // ANZ -->
+        val badgeCount = when {
+            UpdatesTab::class.isInstance(tab) -> updatesCount
+            BrowseTab::class.isInstance(tab) -> extensionUpdatesCount
+            else -> 0
+        }
+        // ANZ <--
+
         NavigationRailItem(
             selected = selected,
             onClick = onClick,
@@ -506,7 +524,7 @@ object HomeScreen : Screen() {
             } else {
                 Modifier
             },
-            icon = { NavigationIconItem(navItem, adaptiveDecision, updatesCount, extensionUpdatesCount) },
+            icon = { NavigationIconItem(navItem, selected, badgeCount) },
             label = label,
             alwaysShowLabel = navLabelVisibility == NavLabelVisibility.ALWAYS,
         )
@@ -516,14 +534,13 @@ object HomeScreen : Screen() {
     @Composable
     private fun NavigationIconItem(
         navItem: NavItem,
-        adaptiveDecision: AdaptiveDecision?,
-        updatesCount: Int,
-        extensionUpdatesCount: Int,
+        // ANZ -->
+        selected: Boolean,
+        badgeCount: Int,
+        // ANZ <--
     ) {
         val tab = navItem.tab
-        val tabNavigator = LocalTabNavigator.current
         val animatedTransitions = remember { uiPreferences.animatedTransitions().get() }
-        val selected = tabNavigator.current.key == tab.key
         val scaleState = animateFloatAsState(
             targetValue = if (selected && animatedTransitions) 1.15f else 1f,
             animationSpec = tween(
@@ -534,37 +551,41 @@ object HomeScreen : Screen() {
         )
 
         BadgedBox(
-            modifier = Modifier.graphicsLayer {
-                scaleX = scaleState.value
-                scaleY = scaleState.value
+            // ANZ -->
+            modifier = if (animatedTransitions) {
+                Modifier.graphicsLayer {
+                    scaleX = scaleState.value
+                    scaleY = scaleState.value
+                }
+            } else {
+                Modifier
             },
+            // ANZ <--
             badge = {
-                when {
-                    UpdatesTab::class.isInstance(tab) -> {
-                        if (updatesCount > 0) {
+                if (badgeCount > 0) {
+                    when {
+                        UpdatesTab::class.isInstance(tab) -> {
                             Badge {
                                 val desc = pluralStringResource(
                                     MR.plurals.notification_chapters_generic,
-                                    count = updatesCount,
-                                    updatesCount,
+                                    count = badgeCount,
+                                    badgeCount,
                                 )
                                 Text(
-                                    text = if (updatesCount > 99) "99+" else updatesCount.toString(),
+                                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                                     modifier = Modifier.semantics { contentDescription = desc },
                                 )
                             }
                         }
-                    }
-                    BrowseTab::class.isInstance(tab) -> {
-                        if (extensionUpdatesCount > 0) {
+                        BrowseTab::class.isInstance(tab) -> {
                             Badge {
                                 val desc = pluralStringResource(
                                     MR.plurals.update_check_notification_ext_updates,
-                                    count = extensionUpdatesCount,
-                                    extensionUpdatesCount,
+                                    count = badgeCount,
+                                    badgeCount,
                                 )
                                 Text(
-                                    text = if (extensionUpdatesCount > 99) "99+" else extensionUpdatesCount.toString(),
+                                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                                     modifier = Modifier.semantics { contentDescription = desc },
                                 )
                             }
