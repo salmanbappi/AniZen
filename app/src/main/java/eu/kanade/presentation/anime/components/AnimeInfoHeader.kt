@@ -121,8 +121,8 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 // ANZ -->
-private const val BACKDROP_IMAGE_SIZE = 128
-private const val BACKDROP_BLUR_RADIUS = 4
+private const val BACKDROP_IMAGE_SIZE = 256
+private const val BACKDROP_BLUR_RADIUS = 3
 private const val BACKDROP_ALPHA = 0.25f
 private const val SHIFT_ALPHA = 24
 private const val SHIFT_RED = 16
@@ -134,7 +134,7 @@ private const val MASK_BYTE = 0xFF
  * never allocates multi-pass RenderEffect / Scratch RenderTarget GPU buffers per scroll frame.
  */
 private object BackdropBlurTransformation : Transformation() {
-    override val cacheKey: String = "anizen_backdrop_blur_$BACKDROP_BLUR_RADIUS"
+    override val cacheKey: String = "anizen_backdrop_blur_${BACKDROP_IMAGE_SIZE}_$BACKDROP_BLUR_RADIUS"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val software = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && input.config == Bitmap.Config.HARDWARE) {
@@ -153,9 +153,8 @@ private object BackdropBlurTransformation : Transformation() {
         if (software !== input) software.recycle()
 
         boxBlurPass(src, tmp, w, h, BACKDROP_BLUR_RADIUS)
-        boxBlurPass(tmp, src, w, h, BACKDROP_BLUR_RADIUS)
 
-        return Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(tmp, w, h, Bitmap.Config.ARGB_8888)
     }
 
     private fun boxBlurPass(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
@@ -368,84 +367,80 @@ fun AnimeActionRow(
         }
     }
 
-    Column(
-        modifier = modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    // ANZ -->
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnimeActionButton(
-                    title = if (favorite) stringResource(MR.strings.in_library) else stringResource(MR.strings.add_to_library),
-                    icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
-                    onClick = onAddToLibraryClicked,
-                    onLongClick = onEditCategory,
-                )
-                AnimeActionButton(
-                    title = if (status == SAnime.COMPLETED.toLong()) {
-                        stringResource(MR.strings.not_applicable)
-                    } else if (fetchInterval == tachiyomi.domain.anime.interactor.FetchInterval.MANUAL_DISABLE) {
-                        stringResource(MR.strings.disabled)
-                    } else {
-                        nextUpdateCountdown ?: when (nextUpdateDays) {
-                            null -> stringResource(MR.strings.not_applicable)
-                            0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
-                            else -> pluralStringResource(
-                                MR.plurals.day,
-                                count = nextUpdateDays,
-                                nextUpdateDays,
-                            )
-                        }
-                    },
-                    icon = if (fetchInterval == tachiyomi.domain.anime.interactor.FetchInterval.MANUAL_DISABLE) {
-                        Icons.Outlined.HourglassDisabled
-                    } else {
-                        Icons.Default.HourglassEmpty
-                    },
-                    color = if (isUserIntervalMode) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
-                    onClick = { if (favorite) onEditIntervalClicked?.invoke() },
-                )
-                AnimeActionButton(
-                    title = run {
-                        if (mainTrackItem?.track != null) {
-                            val status = (mainTrackItem.tracker as? eu.kanade.tachiyomi.data.track.AnimeTracker)?.getStatusForAnime(mainTrackItem.track.status)
-                            val statusText = status?.let { stringResource(it) } ?: ""
-                            statusText
-                        } else if (trackingCount == 0) {
-                            stringResource(MR.strings.manga_tracking_tab)
-                        } else {
-                            pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
-                        }
-                    },
-                    icon = if (mainTrackItem?.track != null || trackingCount > 0) {
-                        Icons.Outlined.Done
-                    } else {
-                        Icons.Outlined.Sync
-                    },
-                    color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
-                    onClick = onTrackingClicked,
-                    // ANZ -->
-                    onLongClick = onLocalScoreClicked,
-                    // ANZ <--
-                )
-                if (onWebViewClicked != null) {
-                    AnimeActionButton(
-                        title = stringResource(MR.strings.action_web_view),
-                        icon = Icons.Outlined.Public,
-                        color = defaultActionButtonColor,
-                        onClick = onWebViewClicked,
-                        onLongClick = onWebViewLongClicked,
+        // ANZ <--
+        AnimeActionButton(
+            title = if (favorite) stringResource(MR.strings.in_library) else stringResource(MR.strings.add_to_library),
+            icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            onClick = onAddToLibraryClicked,
+            onLongClick = onEditCategory,
+        )
+        AnimeActionButton(
+            title = if (status == SAnime.COMPLETED.toLong()) {
+                stringResource(MR.strings.not_applicable)
+            } else if (fetchInterval == tachiyomi.domain.anime.interactor.FetchInterval.MANUAL_DISABLE) {
+                stringResource(MR.strings.disabled)
+            } else {
+                nextUpdateCountdown ?: when (nextUpdateDays) {
+                    null -> stringResource(MR.strings.not_applicable)
+                    0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
+                    else -> pluralStringResource(
+                        MR.plurals.day,
+                        count = nextUpdateDays,
+                        nextUpdateDays,
                     )
                 }
-            }
+            },
+            icon = if (fetchInterval == tachiyomi.domain.anime.interactor.FetchInterval.MANUAL_DISABLE) {
+                Icons.Outlined.HourglassDisabled
+            } else {
+                Icons.Default.HourglassEmpty
+            },
+            color = if (isUserIntervalMode) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            onClick = { if (favorite) onEditIntervalClicked?.invoke() },
+        )
+        AnimeActionButton(
+            title = run {
+                if (mainTrackItem?.track != null) {
+                    val status = (mainTrackItem.tracker as? eu.kanade.tachiyomi.data.track.AnimeTracker)?.getStatusForAnime(mainTrackItem.track.status)
+                    val statusText = status?.let { stringResource(it) } ?: ""
+                    statusText
+                } else if (trackingCount == 0) {
+                    stringResource(MR.strings.manga_tracking_tab)
+                } else {
+                    pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
+                }
+            },
+            icon = if (mainTrackItem?.track != null || trackingCount > 0) {
+                Icons.Outlined.Done
+            } else {
+                Icons.Outlined.Sync
+            },
+            color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
+            onClick = onTrackingClicked,
+            // ANZ -->
+            onLongClick = onLocalScoreClicked,
+            // ANZ <--
+        )
+        if (onWebViewClicked != null) {
+            AnimeActionButton(
+                title = stringResource(MR.strings.action_web_view),
+                icon = Icons.Outlined.Public,
+                color = defaultActionButtonColor,
+                onClick = onWebViewClicked,
+                onLongClick = onWebViewLongClicked,
+            )
         }
+        // ANZ -->
     }
+    // ANZ <--
 }
 
 @Composable
