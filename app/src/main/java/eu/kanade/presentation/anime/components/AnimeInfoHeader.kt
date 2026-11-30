@@ -122,7 +122,7 @@ import java.time.temporal.ChronoUnit
 
 // ANZ -->
 private const val BACKDROP_IMAGE_SIZE = 128
-private const val BACKDROP_BLUR_RADIUS = 3
+private const val BACKDROP_BLUR_RADIUS = 4
 private const val BACKDROP_ALPHA = 0.25f
 private const val SHIFT_ALPHA = 24
 private const val SHIFT_RED = 16
@@ -223,9 +223,9 @@ fun AnimeInfoBox(
     isRefreshing: Boolean = false,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.05f)),
+        // ANZ -->
+        modifier = modifier.fillMaxWidth(),
+        // ANZ <--
     ) {
         // Backdrop
         val backgroundColor = MaterialTheme.colorScheme.background
