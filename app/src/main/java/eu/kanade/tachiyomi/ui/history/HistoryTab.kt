@@ -75,6 +75,10 @@ data object HistoryTab : Tab {
 
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel { HistoryScreenModel() }
+        // ANZ -->
+        val settingsScreenModel = rememberScreenModel { HistorySettingsScreenModel() }
+        val usePanoramaCover by settingsScreenModel.historyPreferences.usePanoramaCover().collectAsStatePref()
+        // ANZ <--
         val state by screenModel.state.collectAsState()
 
         val scope = rememberCoroutineScope()
@@ -109,6 +113,11 @@ data object HistoryTab : Tab {
             onClickCover = { navigator.push(AnimeScreen(it)) },
             onClickResume = { animeId, episodeId -> screenModel.getNextEpisodeForAnime(animeId, episodeId) },
             onDialogChange = screenModel::setDialog,
+            // ANZ -->
+            onFilterClicked = screenModel::showFilterDialog,
+            hasActiveFilters = state.hasActiveFilters,
+            usePanoramaCover = usePanoramaCover,
+            // ANZ <--
             navigateUp = navigateUp,
         )
 
@@ -140,6 +149,14 @@ data object HistoryTab : Tab {
                         },
                     )
                 }
+                // ANZ -->
+                is HistoryScreenModel.Dialog.FilterSheet -> {
+                    eu.kanade.presentation.history.components.HistoryFilterDialog(
+                        onDismissRequest = { screenModel.setDialog(null) },
+                        screenModel = settingsScreenModel,
+                    )
+                }
+                // ANZ <--
             }
         }
 

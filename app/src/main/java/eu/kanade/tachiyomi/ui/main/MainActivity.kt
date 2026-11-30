@@ -146,6 +146,11 @@ class MainActivity : BaseActivity() {
     private val mpvConfig: animiru.feature.mpvfiles.MpvConfig by injectLazy()
     // ANK <--
 
+    // ANZ -->
+    private val backupRestoreStatus: eu.kanade.tachiyomi.data.BackupRestoreStatus by injectLazy()
+    private val backupPreferences: tachiyomi.domain.backup.service.BackupPreferences by injectLazy()
+    // ANZ <--
+
     init {
         registerSecureActivity(this)
     }
@@ -187,12 +192,17 @@ class MainActivity : BaseActivity() {
                     emitAll(progressFlow)
                 }
             }.collectAsState(initial = null)
+
+            val restoring by backupRestoreStatus.isRunning.collectAsState()
+            val showRestoringProgressBanner by backupPreferences.showRestoringProgressBanner().collectAsState()
+            val restoreProgress by backupRestoreStatus.progress.collectAsState()
+            val showRestoreBanner = restoring && showRestoringProgressBanner
             // ANZ <--
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             val statusBarBackgroundColor = when {
                 libraryUpdateProgress != null -> MaterialTheme.colorScheme.primary
-                indexingAnime -> IndexingBannerBackgroundColor
+                indexingAnime || showRestoreBanner -> IndexingBannerBackgroundColor
                 downloadOnly -> DownloadedOnlyBannerBackgroundColor
                 incognito -> IncognitoModeBannerBackgroundColor
                 else -> MaterialTheme.colorScheme.background
@@ -252,6 +262,10 @@ class MainActivity : BaseActivity() {
                                 incognitoMode = incognito,
                                 indexing = indexingAnime,
                                 libraryUpdateProgress = libraryUpdateProgress,
+                                // ANZ -->
+                                restoring = showRestoreBanner,
+                                restoreProgress = restoreProgress,
+                                // ANZ <--
                                 modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                             )
                         },

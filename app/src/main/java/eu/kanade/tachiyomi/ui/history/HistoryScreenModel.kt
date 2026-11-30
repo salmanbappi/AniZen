@@ -14,21 +14,39 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+// ANZ -->
+import kotlinx.coroutines.flow.combine
+// ANZ <--
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+// ANZ -->
+import kotlinx.coroutines.flow.launchIn
+// ANZ <--
 import kotlinx.coroutines.flow.map
+// ANZ -->
+import kotlinx.coroutines.flow.onEach
+// ANZ <--
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+// ANZ -->
+import tachiyomi.core.common.preference.TriState
+// ANZ <--
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
+// ANZ -->
+import tachiyomi.domain.episode.interactor.GetEpisodesByAnimeId
+// ANZ <--
 import tachiyomi.domain.episode.model.Episode
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextEpisodes
 import tachiyomi.domain.history.interactor.RemoveHistory
 import tachiyomi.domain.history.model.HistoryWithRelations
+// ANZ -->
+import tachiyomi.domain.history.service.HistoryPreferences
+// ANZ <--
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -36,6 +54,10 @@ class HistoryScreenModel(
     private val getHistory: GetHistory = Injekt.get(),
     private val getNextEpisodes: GetNextEpisodes = Injekt.get(),
     private val removeHistory: RemoveHistory = Injekt.get(),
+    // ANZ -->
+    private val historyPreferences: HistoryPreferences = Injekt.get(),
+    private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
+    // ANZ <--
 ) : StateScreenModel<HistoryScreenModel.State>(State()) {
 
     private val _events: Channel<Event> = Channel(Channel.UNLIMITED)
@@ -46,19 +68,96 @@ class HistoryScreenModel(
 
     init {
         screenModelScope.launch {
-            _query.collectLatest { query ->
-                getHistory.subscribe(query ?: "")
-                    .distinctUntilChanged()
-                    .catch { error ->
-                        logcat(LogPriority.ERROR, error)
-                        _events.send(Event.InternalError)
-                    }
-                    .map { it.toAnimeHistoryUiModels() }
-                    .flowOn(Dispatchers.IO)
-                    .collect { newList -> mutableState.update { it.copy(list = newList) } }
+            // ANZ -->
+            combine(
+                _query,
+                getHistoryItemPreferenceFlow().distinctUntilChanged(),
+            ) { query, prefs -> query to prefs }
+                .collectLatest { (query, prefs) ->
+                    getHistory.subscribe(query ?: "")
+                        .distinctUntilChanged()
+                        .catch { error ->
+                            logcat(LogPriority.ERROR, error)
+                            _events.send(Event.InternalError)
+                        }
+                        .map { it.applyFilters(prefs).toAnimeHistoryUiModels() }
+                        .flowOn(Dispatchers.IO)
+                        .collect { newList -> mutableState.update { it.copy(list = newList) } }
+                }
+            // ANZ <--
+        }
+
+        // ANZ -->
+        getHistoryItemPreferenceFlow()
+            .map { prefs ->
+                listOf(
+                    prefs.filterUnfinishedAnime,
+                    prefs.filterUnfinishedEpisode,
+                    prefs.filterNonLibraryAnime,
+                ).any { it != TriState.DISABLED }
             }
+            .distinctUntilChanged()
+            .onEach { hasActive ->
+                mutableState.update { state ->
+                    state.copy(hasActiveFilters = hasActive)
+                }
+            }
+            .launchIn(screenModelScope)
+        // ANZ <--
+    }
+
+    // ANZ -->
+    private suspend fun List<HistoryWithRelations>.applyFilters(
+        prefs: ItemPreferences,
+    ): List<HistoryWithRelations> {
+        val unfinishedAnimeById = if (prefs.filterUnfinishedAnime != TriState.DISABLED) {
+            this.map { it.animeId }.distinct().associateWith { animeId ->
+                getEpisodesByAnimeId.await(animeId).any { !it.seen }
+            }
+        } else {
+            emptyMap()
+        }
+
+        return this.filter { item ->
+            val unfinishedAnimeOk = when (prefs.filterUnfinishedAnime) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> unfinishedAnimeById[item.animeId] == true
+                TriState.ENABLED_NOT -> unfinishedAnimeById[item.animeId] == false
+            }
+            val unfinishedEpisodeOk = when (prefs.filterUnfinishedEpisode) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> !item.seen
+                TriState.ENABLED_NOT -> item.seen
+            }
+            val nonLibraryOk = when (prefs.filterNonLibraryAnime) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> !item.coverData.isAnimeFavorite
+                TriState.ENABLED_NOT -> item.coverData.isAnimeFavorite
+            }
+            unfinishedAnimeOk && unfinishedEpisodeOk && nonLibraryOk
         }
     }
+
+    private fun getHistoryItemPreferenceFlow(): Flow<ItemPreferences> {
+        return combine(
+            historyPreferences.filterUnfinishedAnime().changes(),
+            historyPreferences.filterUnfinishedEpisode().changes(),
+            historyPreferences.filterNonLibraryAnime().changes(),
+        ) { unfinishedAnime, unfinishedEpisode, nonLibraryAnime ->
+            ItemPreferences(
+                filterUnfinishedAnime = unfinishedAnime,
+                filterUnfinishedEpisode = unfinishedEpisode,
+                filterNonLibraryAnime = nonLibraryAnime,
+            )
+        }
+    }
+
+    private data class ItemPreferences(
+        val filterUnfinishedAnime: TriState,
+        val filterUnfinishedEpisode: TriState,
+        val filterNonLibraryAnime: TriState,
+    )
+    // ANZ <--
 
     fun search(query: String?) {
         mutableState.update { it.copy(searchQuery = query) }
@@ -116,16 +215,28 @@ class HistoryScreenModel(
         mutableState.update { it.copy(dialog = dialog) }
     }
 
+    // ANZ -->
+    fun showFilterDialog() {
+        setDialog(Dialog.FilterSheet)
+    }
+    // ANZ <--
+
     @Immutable
     data class State(
         val searchQuery: String? = null,
         val list: List<HistoryUiModel>? = null,
         val dialog: Dialog? = null,
+        // ANZ -->
+        val hasActiveFilters: Boolean = false,
+        // ANZ <--
     )
 
     sealed interface Dialog {
         data object DeleteAll : Dialog
         data class Delete(val history: HistoryWithRelations) : Dialog
+        // ANZ -->
+        data object FilterSheet : Dialog
+        // ANZ <--
     }
 
     sealed interface Event {

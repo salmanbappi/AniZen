@@ -150,8 +150,6 @@ class AnimeScreen(
             }
         }
 
-        val autoExpandDescription by uiPreferences.autoExpandAnimeDescription().collectAsState()
-
         val onBackClicked = remember(navigator) {
             {
                 navigator.pop()
@@ -247,7 +245,6 @@ class AnimeScreen(
             showNextEpisodeAirTime = screenModel.showNextEpisodeAirTime,
             alwaysUseExternalPlayer = screenModel.alwaysUseExternalPlayer,
             showFileSize = screenModel.showFileSize,
-            autoExpandDescription = autoExpandDescription,
             onBackClicked = onBackClicked,
             onEpisodeClicked = onEpisodeClicked,
             onDownloadEpisode = screenModel::runEpisodeDownloadActions.takeIf { !successState.source.isLocalOrStub() },

@@ -181,11 +181,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                         formattedNow,
                     ),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.animatedTransitions(),
-                    title = stringResource(MR.strings.pref_animated_transitions),
-                    subtitle = stringResource(MR.strings.pref_animated_transitions_summary),
-                ),
             ),
         )
     }
@@ -214,16 +209,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                     pref = uiPreferences.panoramaCover(),
                     title = stringResource(MR.strings.pref_panorama_cover),
                     subtitle = stringResource(MR.strings.pref_panorama_cover_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.autoExpandAnimeDescription(),
-                    title = "Auto-expand details",
-                    subtitle = "Expand anime description by default",
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.hazeEnabled(),
-                    title = "Glassmorphism (Haze)",
-                    subtitle = "Applies blur effect to Top Bar and Bottom Bar (Can cause lag)",
                 ),
                 Preference.PreferenceItem.MultiSelectListPreference(
                     pref = uiPreferences.containerStyles(),

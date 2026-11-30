@@ -180,6 +180,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { GoogleDriveService(app) }
 
         // ANZ -->
+        addSingletonFactory { eu.kanade.tachiyomi.data.BackupRestoreStatus() }
         addSingletonFactory { MpvConfig(app, get(), get(), get()) }
         addSingletonFactory { AudioManager(app) }
         addSingletonFactory { BrightnessManager(app) }

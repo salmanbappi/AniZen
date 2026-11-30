@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
+// ANZ -->
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material3.LocalContentColor
+// ANZ <--
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,13 +53,22 @@ fun HistoryScreen(
     onClickCover: (animeId: Long) -> Unit,
     onClickResume: (animeId: Long, episodeId: Long) -> Unit,
     onDialogChange: (HistoryScreenModel.Dialog?) -> Unit,
+    // ANZ -->
+    onFilterClicked: () -> Unit = {},
+    hasActiveFilters: Boolean = false,
+    usePanoramaCover: Boolean = false,
+    // ANZ <--
     navigateUp: (() -> Unit)?,
     searchQuery: String? = null,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val globalPanorama by uiPreferences.panoramaCover().collectAsStatePref() as State<Boolean>
     val historyMode by uiPreferences.historyPanoramaMode().collectAsStatePref() as State<PanoramaMode>
-    val effectivePanorama = remember(globalPanorama, historyMode) { historyMode.resolve(globalPanorama) }
+    // ANZ -->
+    val effectivePanorama = remember(globalPanorama, historyMode, usePanoramaCover) {
+        usePanoramaCover || historyMode.resolve(globalPanorama)
+    }
+    // ANZ <--
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -75,6 +88,16 @@ fun HistoryScreen(
                     AppBarActions(
                         persistentListOf<AppBar.AppBarAction>().builder()
                             .apply {
+                                // ANZ -->
+                                add(
+                                    AppBar.Action(
+                                        title = stringResource(MR.strings.action_filter),
+                                        icon = Icons.Outlined.FilterList,
+                                        iconTint = if (hasActiveFilters) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                        onClick = onFilterClicked,
+                                    ),
+                                )
+                                // ANZ <--
                                 add(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.pref_clear_history),
