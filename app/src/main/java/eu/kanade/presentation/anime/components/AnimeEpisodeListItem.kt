@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Delete
@@ -457,16 +456,6 @@ private fun EpisodeInformation(
         val subtitleStyle = MaterialTheme.typography.bodySmall
             .merge(color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else SECONDARY_ALPHA))
 
-        if (!seen) {
-            Icon(
-                imageVector = Icons.Filled.Circle,
-                contentDescription = stringResource(MR.strings.unseen),
-                modifier = Modifier
-                    .height(8.dp)
-                    .padding(end = 4.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
         // ANZ -->
         if (fillermark || isAutoFiller) {
             var textHeight by remember { mutableIntStateOf(0) }
