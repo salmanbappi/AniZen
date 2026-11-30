@@ -48,7 +48,9 @@ fun FastScrollLazyVerticalGrid(
         thumbColor = thumbColor,
         topContentPadding = if (topContentPadding == Dp.Hairline) contentPadding.calculateTopPadding() else topContentPadding,
         bottomContentPadding = if (bottomContentPadding == Dp.Hairline) contentPadding.calculateBottomPadding() else bottomContentPadding,
-        endContentPadding = if (endContentPadding == Dp.Hairline) contentPadding.calculateEndPadding(LocalLayoutDirection.current) else endContentPadding,
+        // ANZ -->
+        endContentPadding = endContentPadding,
+        // ANZ <--
     ) {
         LazyVerticalGrid(
             columns = columns,
@@ -92,7 +94,9 @@ fun FastScrollIrregularLazyVerticalGrid( // ANK
         thumbColor = thumbColor,
         topContentPadding = if (topContentPadding == Dp.Hairline) contentPadding.calculateTopPadding() else topContentPadding,
         bottomContentPadding = if (bottomContentPadding == Dp.Hairline) contentPadding.calculateBottomPadding() else bottomContentPadding,
-        endContentPadding = if (endContentPadding == Dp.Hairline) contentPadding.calculateEndPadding(LocalLayoutDirection.current) else endContentPadding,
+        // ANZ -->
+        endContentPadding = endContentPadding,
+        // ANZ <--
     ) {
         LazyVerticalGrid(
             columns = columns,

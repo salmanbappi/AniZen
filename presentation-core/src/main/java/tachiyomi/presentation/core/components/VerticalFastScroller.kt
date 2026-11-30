@@ -174,20 +174,24 @@ fun VerticalFastScroller(
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
             val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
+            // ANZ -->
+            LaunchedEffect(scrolled, alpha, isThumbDragged) {
+                if (isThumbDragged) {
+                    alpha.snapTo(1f)
+                    return@LaunchedEffect
+                }
                 scrolled
                     .sample(100)
                     .collectLatest {
                         if (thumbAllowed()) {
                             alpha.snapTo(1f)
-                            // ANK -->
-                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec) // ANK
-                            // ANK <--
+                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec)
                         } else {
                             alpha.animateTo(0f, animationSpec = ImmediateFadeOutAnimationSpec)
                         }
                     }
             }
+            // ANZ <--
 
             Box(
                 modifier = Modifier
@@ -378,20 +382,24 @@ fun VerticalGridFastScroller(
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
             val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
+            // ANZ -->
+            LaunchedEffect(scrolled, alpha, isThumbDragged) {
+                if (isThumbDragged) {
+                    alpha.snapTo(1f)
+                    return@LaunchedEffect
+                }
                 scrolled
                     .sample(100)
                     .collectLatest {
                         if (thumbAllowed()) {
                             alpha.snapTo(1f)
-                            // ANK -->
-                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec) // ANK
-                            // ANK <--
+                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec)
                         } else {
                             alpha.animateTo(0f, animationSpec = ImmediateFadeOutAnimationSpec)
                         }
                     }
             }
+            // ANZ <--
 
             Box(
                 modifier = Modifier
@@ -636,7 +644,12 @@ fun IrregularVerticalGridFastScroller(
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
             val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
+            // ANZ -->
+            LaunchedEffect(scrolled, alpha, isThumbDragged) {
+                if (isThumbDragged) {
+                    alpha.snapTo(1f)
+                    return@LaunchedEffect
+                }
                 scrolled
                     .sample(100)
                     .collectLatest {
@@ -648,6 +661,7 @@ fun IrregularVerticalGridFastScroller(
                         }
                     }
             }
+            // ANZ <--
 
             Box(
                 modifier = Modifier
@@ -752,7 +766,9 @@ private val ThumbShape = RoundedCornerShape(ThumbThickness / 2)
 // AM -->
 private val FadeOutAnimationSpec = tween<Float>(
     durationMillis = ViewConfiguration.getScrollBarFadeDuration(),
-    delayMillis = /* ANK --> */ ViewConfiguration.getScrollDefaultDelay(), /* ANK <-- */
+    // ANZ -->
+    delayMillis = maxOf(ViewConfiguration.getScrollDefaultDelay(), 1500),
+    // ANZ <--
 )
 // <-- AM
 

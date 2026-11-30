@@ -37,7 +37,6 @@ import eu.kanade.presentation.anime.components.AnimeBottomActionMenu
 import eu.kanade.presentation.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
-import eu.kanade.presentation.components.PanoramaModeToggle
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
@@ -112,11 +111,6 @@ fun UpdateScreen(
                 onCancelActionMode = { onSelectAll(false) },
                 navigateUp = navigateUp,
                 scrollBehavior = scrollBehavior,
-                panoramaMode = updatesMode,
-                globalPanorama = globalPanorama,
-                onPanoramaModeChange = { next ->
-                    uiPreferences.updatesPanoramaMode().set(next)
-                },
             )
         },
         bottomBar = {
@@ -217,9 +211,6 @@ private fun UpdatesAppBar(
     onInvertSelection: () -> Unit,
     onCancelActionMode: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
-    panoramaMode: PanoramaMode,
-    globalPanorama: Boolean,
-    onPanoramaModeChange: (PanoramaMode) -> Unit,
     navigateUp: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -227,11 +218,6 @@ private fun UpdatesAppBar(
         modifier = modifier,
         title = stringResource(MR.strings.label_recent_updates),
         actions = {
-            PanoramaModeToggle(
-                panoramaMode = panoramaMode,
-                globalPanorama = globalPanorama,
-                onPanoramaModeChange = onPanoramaModeChange,
-            )
             AppBarActions(
                 persistentListOf(
                     // ANZ -->
