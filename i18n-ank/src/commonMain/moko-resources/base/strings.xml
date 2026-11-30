@@ -103,6 +103,7 @@
 
     <!-- Animiru -->
     <string name="tag">Tags</string>
+    <string name="filler">Filler</string>
     <string name="action_filter_fillermarked">Fillermarked</string>
     <string name="action_fillermark_episode">Fillermark episode</string>
     <string name="action_remove_fillermark_episode">Unfillermark episode</string>
