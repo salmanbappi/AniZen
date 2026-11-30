@@ -16,6 +16,7 @@ class AnimeFillerListFetcher(
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         private val NON_ALPHANUMERIC_WHITESPACE = Regex("""[^a-z0-9\s]""")
         private val WHITESPACE = Regex("""\s+""")
+
         // ANZ -->
         private val sharedCache = java.util.concurrent.ConcurrentHashMap<String, Set<Float>>()
         // ANZ <--

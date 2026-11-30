@@ -366,6 +366,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     // ANZ -->
     @Volatile
     private var chromiumInitialized = false
+
     @Volatile
     private var spoofingChromiumPackage = false
     private val spoofedPackageName by lazy { WebViewUtil.spoofedPackageName(this) }

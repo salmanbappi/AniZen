@@ -71,6 +71,7 @@ class DownloadCache(
 ) {
 
     private val scope = CoroutineScope(Dispatchers.IO)
+
     // ANZ -->
     private val renewDispatcher = Dispatchers.IO.limitedParallelism(RENEW_PARALLELISM)
     // ANZ <--
@@ -437,7 +438,7 @@ class DownloadCache(
                     updatedRootDir.sourceDirs.values.map { sourceDir ->
                         async(renewDispatcher) {
                             sourceDir.animeDirs = sourceDir.dir?.listFiles().orEmpty()
-                    // ANZ <--
+                                // ANZ <--
                                 .filter { it.isDirectory && !it.name.isNullOrBlank() }
                                 .associate { it.name!! to AnimeDirectory(it) }
 
