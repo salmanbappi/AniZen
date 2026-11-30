@@ -81,8 +81,19 @@ object CoverColorExtractor {
                 }
             }
 
-            val palette = Palette.from(bitmap).generate()
-            palette.getVibrantColor(palette.getMutedColor(0))
+            // ANZ -->
+            try {
+                val palette = Palette.from(bitmap).generate()
+                palette.getVibrantColor(palette.getMutedColor(0))
+            } finally {
+                if (bitmap !== softwareBitmap && bitmap !== originalBitmap) {
+                    bitmap.recycle()
+                }
+                if (softwareBitmap !== originalBitmap) {
+                    softwareBitmap.recycle()
+                }
+            }
+            // ANZ <--
         }
         if (color != 0) {
             cover.vibrantCoverColor = color

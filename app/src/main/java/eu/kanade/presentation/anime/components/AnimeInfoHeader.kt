@@ -117,6 +117,10 @@ import uy.kohesive.injekt.api.get
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
+// ANZ -->
+private const val BACKDROP_IMAGE_SIZE = 256
+// ANZ <--
+
 @Composable
 fun AnimeInfoBox(
     isTabletUi: Boolean,
@@ -168,6 +172,7 @@ fun AnimeInfoBox(
                         anime.asAnimeCover()
                     },
                 )
+                .size(BACKDROP_IMAGE_SIZE)
                 .crossfade(animatedTransitions)
                 .build()
             // ANZ <--

@@ -71,6 +71,9 @@ class DownloadCache(
 ) {
 
     private val scope = CoroutineScope(Dispatchers.IO)
+    // ANZ -->
+    private val renewDispatcher = Dispatchers.IO.limitedParallelism(RENEW_PARALLELISM)
+    // ANZ <--
 
     private val _changes: Channel<Unit> = Channel(Channel.UNLIMITED)
     val changes = _changes.receiveAsFlow()
@@ -430,9 +433,11 @@ class DownloadCache(
                         }
                         .toMap()
 
+                    // ANZ -->
                     updatedRootDir.sourceDirs.values.map { sourceDir ->
-                        async {
+                        async(renewDispatcher) {
                             sourceDir.animeDirs = sourceDir.dir?.listFiles().orEmpty()
+                    // ANZ <--
                                 .filter { it.isDirectory && !it.name.isNullOrBlank() }
                                 .associate { it.name!! to AnimeDirectory(it) }
 
@@ -564,3 +569,7 @@ private object UniFileAsStringSerializer : KSerializer<UniFile?> {
         }
     }
 }
+
+// ANZ -->
+private const val RENEW_PARALLELISM = 3
+// ANZ <--

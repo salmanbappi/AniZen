@@ -109,13 +109,20 @@ fun AnimeCompactGridItem(
         val coverBlock: @Composable BoxScope.() -> Unit =
             remember(entry, coverData, ratio, isSelected, coverAlpha, panorama) {
                 {
+                    // ANZ -->
+                    val effectiveAlpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha
                     entry(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // ANZ -->
-                            .graphicsLayer {
-                                this.alpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha // ANZ
-                            },
+                            .then(
+                                if (effectiveAlpha < 1f) {
+                                    Modifier.graphicsLayer {
+                                        this.alpha = effectiveAlpha
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         // ANZ <--
                         data = coverData,
                         ratio = ratio,
@@ -149,13 +156,16 @@ fun AnimeCompactGridItem(
                 }
             }
         }
+        // ANZ -->
         AnimeGridCover(
             cover = coverBlock,
             ratio = ratio,
+            clipCover = false,
             badgesStart = coverBadgeStart,
             badgesEnd = coverBadgeEnd,
             content = contentBlock,
         )
+        // ANZ <--
     }
 }
 
@@ -246,13 +256,20 @@ fun AnimeComfortableGridItem(
         val coverBlock: @Composable BoxScope.() -> Unit =
             remember(entry, coverData, ratio, isSelected, coverAlpha, panorama) {
                 {
+                    // ANZ -->
+                    val effectiveAlpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha
                     entry(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // ANZ -->
-                            .graphicsLayer {
-                                this.alpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha
-                            },
+                            .then(
+                                if (effectiveAlpha < 1f) {
+                                    Modifier.graphicsLayer {
+                                        this.alpha = effectiveAlpha
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         // ANZ <--
                         data = coverData,
                         ratio = ratio,
@@ -304,20 +321,31 @@ private fun AnimeGridCover(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
     ratio: Float = AnimeCover.Book.ratio,
+    // ANZ -->
+    clipCover: Boolean = true,
+    // ANZ <--
     cover: @Composable BoxScope.() -> Unit = {},
     badgesStart: (@Composable RowScope.() -> Unit)? = null,
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (BoxScope.() -> Unit)? = null,
 ) {
+    // ANZ -->
     Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(ratio)
-            .graphicsLayer {
-                this.shape = shape
-                this.clip = true
-            },
+            .then(
+                if (clipCover) {
+                    Modifier.graphicsLayer {
+                        this.shape = shape
+                        this.clip = true
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
+        // ANZ <--
         cover()
         content?.invoke(this)
         if (badgesStart != null) {
@@ -487,9 +515,15 @@ fun AnimeListItem(
             modifier = Modifier
                 .fillMaxHeight()
                 // ANZ -->
-                .graphicsLayer {
-                    alpha = coverAlpha
-                },
+                .then(
+                    if (coverAlpha < 1f) {
+                        Modifier.graphicsLayer {
+                            alpha = coverAlpha
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
             // ANZ <--
             data = coverData,
             ratio = ratio,

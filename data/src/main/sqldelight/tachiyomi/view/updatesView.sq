@@ -23,7 +23,8 @@ FROM animes JOIN episodes
 ON animes._id = episodes.anime_id
 WHERE favorite = 1 AND source <> 6969
 AND date_fetch > date_added
-UNION
+-- ANZ -->
+UNION ALL
 SELECT
     animes._id AS animeId,
     animes.title AS animeTitle,
@@ -45,17 +46,12 @@ SELECT
     episodes.date_upload AS dateUpload,
     episodes.date_fetch AS datefetch
 FROM animes
-LEFT JOIN (
-    SELECT merged.anime_id,merged.merge_id
-    FROM merged
-    GROUP BY merged.merge_id
-) AS ME
-ON ME.merge_id = animes._id
 JOIN episodes
 ON animes._id = episodes.anime_id
 WHERE favorite = 1 AND source = 6969
 AND date_fetch > date_added
 ORDER BY datefetch DESC;
+-- ANZ <--
 
 getRecentUpdates:
 SELECT *

@@ -77,6 +77,11 @@ class AppModule(val app: Application) : InjektModule {
                     setPragma(db, "foreign_keys = ON")
                     setPragma(db, "journal_mode = WAL")
                     setPragma(db, "synchronous = NORMAL")
+                    // ANZ -->
+                    setPragma(db, "temp_store = MEMORY")
+                    setPragma(db, "cache_size = -8000")
+                    setPragma(db, "mmap_size = 67108864")
+                    // ANZ <--
                 }
                 private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
                     val cursor = db.query("PRAGMA $pragma")

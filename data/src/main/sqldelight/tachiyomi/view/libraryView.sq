@@ -1,89 +1,219 @@
+-- ANZ -->
 CREATE VIEW libraryView AS
 SELECT
     A.*,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(ES.total, 0)
-        WHEN 0 THEN coalesce(ASS.child_count, 0)
+        WHEN 1 THEN coalesce((
+            SELECT count(*) FROM episodes e
+            WHERE e.anime_id = A._id
+              AND (e.scanlator IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM excluded_scanlators ex
+                  WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+              ))
+        ), 0)
+        WHEN 0 THEN coalesce((SELECT count(*) FROM animes s WHERE s.parent_id = A._id), 0)
     END AS totalCount,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(ES.seenCount, 0)
-        WHEN 0 THEN coalesce(ASS.fully_seen_seasons, 0)
+        WHEN 1 THEN coalesce((
+            SELECT sum(e.seen) FROM episodes e
+            WHERE e.anime_id = A._id
+              AND (e.scanlator IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM excluded_scanlators ex
+                  WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+              ))
+        ), 0)
+        WHEN 0 THEN coalesce((
+            SELECT sum(CASE WHEN s.fetch_type = 1 AND coalesce((
+                SELECT count(*) FROM episodes e
+                WHERE e.anime_id = s._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0) = coalesce((
+                SELECT sum(e.seen) FROM episodes e
+                WHERE e.anime_id = s._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0) THEN 1 ELSE 0 END)
+            FROM animes s WHERE s.parent_id = A._id
+        ), 0)
     END AS seenCount,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(ES.latestUpload, 0)
-        WHEN 0 THEN coalesce(ASS.max_latest_upload, 0)
+        WHEN 1 THEN coalesce((
+            SELECT max(e.date_upload) FROM episodes e
+            WHERE e.anime_id = A._id
+              AND (e.scanlator IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM excluded_scanlators ex
+                  WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+              ))
+        ), 0)
+        WHEN 0 THEN coalesce((
+            SELECT max(coalesce((
+                SELECT max(e.date_upload) FROM episodes e
+                WHERE e.anime_id = s._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0))
+            FROM animes s WHERE s.parent_id = A._id
+        ), 0)
     END AS latestUpload,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(ES.fetchedAt, 0)
-        WHEN 0 THEN coalesce(ASS.max_fetched_at, 0)
+        WHEN 1 THEN coalesce((
+            SELECT max(e.date_fetch) FROM episodes e
+            WHERE e.anime_id = A._id
+              AND (e.scanlator IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM excluded_scanlators ex
+                  WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+              ))
+        ), 0)
+        WHEN 0 THEN coalesce((
+            SELECT max(coalesce((
+                SELECT max(e.date_fetch) FROM episodes e
+                WHERE e.anime_id = s._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0))
+            FROM animes s WHERE s.parent_id = A._id
+        ), 0)
     END AS episodeFetchedAt,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(HS.lastSeen, 0)
-        WHEN 0 THEN coalesce(ASS.max_last_seen, 0)
+        WHEN 1 THEN coalesce((
+            SELECT max(h.last_seen) FROM episodes e
+            JOIN history h ON e._id = h.episode_id
+            WHERE e.anime_id = A._id
+        ), 0)
+        WHEN 0 THEN coalesce((
+            SELECT max(coalesce((
+                SELECT max(h.last_seen) FROM episodes e
+                JOIN history h ON e._id = h.episode_id
+                WHERE e.anime_id = s._id
+            ), 0))
+            FROM animes s WHERE s.parent_id = A._id
+        ), 0)
     END AS lastSeen,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(ES.bookmarkCount, 0)
-        WHEN 0 THEN coalesce(ASS.total_bookmarks, 0)
+        WHEN 1 THEN coalesce((
+            SELECT sum(e.bookmark) FROM episodes e
+            WHERE e.anime_id = A._id
+              AND (e.scanlator IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM excluded_scanlators ex
+                  WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+              ))
+        ), 0)
+        WHEN 0 THEN coalesce((
+            SELECT sum(coalesce((
+                SELECT sum(e.bookmark) FROM episodes e
+                WHERE e.anime_id = s._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0))
+            FROM animes s WHERE s.parent_id = A._id
+        ), 0)
     END AS bookmarkCount,
     CASE A.fetch_type
-        WHEN 1 THEN coalesce(ES.fillermarkCount, 0)
-        WHEN 0 THEN coalesce(ASS.total_fillermarks, 0)
+        WHEN 1 THEN coalesce((
+            SELECT sum(e.fillermark) FROM episodes e
+            WHERE e.anime_id = A._id
+              AND (e.scanlator IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM excluded_scanlators ex
+                  WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+              ))
+        ), 0)
+        WHEN 0 THEN coalesce((
+            SELECT sum(coalesce((
+                SELECT sum(e.fillermark) FROM episodes e
+                WHERE e.anime_id = s._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0))
+            FROM animes s WHERE s.parent_id = A._id
+        ), 0)
     END AS fillermarkCount,
     coalesce(AC.category_id, 0) AS category
 FROM animes AS A
-LEFT JOIN episodestatsView AS ES
-ON A._id = ES.anime_id
-LEFT JOIN historystatsView AS HS
-ON A._id = HS.anime_id
-LEFT JOIN animeseasonstatsView AS ASS
-ON A._id = ASS.parent_id
 LEFT JOIN animes_categories AS AC
 ON AC.anime_id = A._id
 WHERE A.source <> 6969
-UNION
+UNION ALL
 SELECT
     A.*,
-    coalesce(EP.total, 0) AS totalCount,
-    coalesce(EP.seenCount, 0) AS seenCount,
-    coalesce(EP.latestUpload, 0) AS latestUpload,
-    coalesce(EP.fetchedAt, 0) AS episodeFetchedAt,
-    coalesce(EP.lastSeen, 0) AS lastSeen,
-    coalesce(EP.bookmarkCount, 0) AS bookmarkCount,
-    coalesce(EP.fillermarkCount, 0) AS fillermarkCount,
+    coalesce((
+        SELECT count(*) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        WHERE ME.merge_id = A._id
+          AND (e.scanlator IS NULL OR NOT EXISTS (
+              SELECT 1 FROM excluded_scanlators ex
+              WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+          ))
+    ), 0) AS totalCount,
+    coalesce((
+        SELECT sum(e.seen) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        WHERE ME.merge_id = A._id
+          AND (e.scanlator IS NULL OR NOT EXISTS (
+              SELECT 1 FROM excluded_scanlators ex
+              WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+          ))
+    ), 0) AS seenCount,
+    coalesce((
+        SELECT max(e.date_upload) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        WHERE ME.merge_id = A._id
+          AND (e.scanlator IS NULL OR NOT EXISTS (
+              SELECT 1 FROM excluded_scanlators ex
+              WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+          ))
+    ), 0) AS latestUpload,
+    coalesce((
+        SELECT max(e.date_fetch) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        WHERE ME.merge_id = A._id
+          AND (e.scanlator IS NULL OR NOT EXISTS (
+              SELECT 1 FROM excluded_scanlators ex
+              WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+          ))
+    ), 0) AS episodeFetchedAt,
+    coalesce((
+        SELECT max(h.last_seen) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        JOIN history h ON e._id = h.episode_id
+        WHERE ME.merge_id = A._id
+    ), 0) AS lastSeen,
+    coalesce((
+        SELECT sum(e.bookmark) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        WHERE ME.merge_id = A._id
+          AND (e.scanlator IS NULL OR NOT EXISTS (
+              SELECT 1 FROM excluded_scanlators ex
+              WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+          ))
+    ), 0) AS bookmarkCount,
+    coalesce((
+        SELECT sum(e.fillermark) FROM merged ME
+        JOIN episodes e ON e.anime_id = ME.anime_id
+        WHERE ME.merge_id = A._id
+          AND (e.scanlator IS NULL OR NOT EXISTS (
+              SELECT 1 FROM excluded_scanlators ex
+              WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+          ))
+    ), 0) AS fillermarkCount,
     coalesce(AC.category_id, 0) AS category
 FROM animes A
-LEFT JOIN (
-    SELECT merged.anime_id,merged.merge_id
-    FROM merged
-    GROUP BY merged.merge_id
-) AS ME
-ON ME.merge_id = A._id
-LEFT JOIN(
-    SELECT
-        ME.merge_id,
-        count(*) AS total,
-        sum(seen) AS seenCount,
-        coalesce(max(episodes.date_upload), 0) AS latestUpload,
-        coalesce(max(history.last_seen), 0) AS lastSeen,
-        coalesce(max(episodes.date_fetch), 0) AS fetchedAt,
-        sum(episodes.bookmark) AS bookmarkCount,
-        excluded_scanlators.scanlator AS ex_scanlator,
-        sum(episodes.fillermark) AS fillermarkCount
-    FROM episodes
-    LEFT JOIN excluded_scanlators
-    ON episodes.anime_id = excluded_scanlators.anime_id
-    AND episodes.scanlator = excluded_scanlators.scanlator
-    LEFT JOIN history
-    ON episodes._id = history.episode_id
-    LEFT JOIN merged ME
-    ON ME.anime_id = episodes.anime_id
-    WHERE ex_scanlator IS NULL
-    GROUP BY ME.merge_id
-) AS EP
-ON A._id = EP.merge_id
 LEFT JOIN animes_categories AS AC
 ON AC.anime_id = A._id
 WHERE A.source = 6969;
+-- ANZ <--
 
 library:
 SELECT *

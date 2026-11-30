@@ -11,20 +11,24 @@ class AnimeFillerListFetcher(
     private val networkHelper: NetworkHelper = Injekt.get(),
 ) {
     private val baseUrl = "https://www.animefillerlist.com"
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, Set<Float>>()
 
     companion object {
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         private val NON_ALPHANUMERIC_WHITESPACE = Regex("""[^a-z0-9\s]""")
         private val WHITESPACE = Regex("""\s+""")
+        // ANZ -->
+        private val sharedCache = java.util.concurrent.ConcurrentHashMap<String, Set<Float>>()
+        // ANZ <--
     }
 
     suspend fun getFillerEpisodes(animeTitle: String): Set<Float> = withIOContext {
         val titleClean = animeTitle.trim()
         if (titleClean.isBlank()) return@withIOContext emptySet()
-        if (cache.containsKey(titleClean)) {
-            return@withIOContext cache[titleClean] ?: emptySet()
+        // ANZ -->
+        sharedCache[titleClean]?.let {
+            return@withIOContext it
         }
+        // ANZ <--
 
         try {
             var showUrl: String? = null
@@ -60,9 +64,12 @@ class AnimeFillerListFetcher(
                 }
             }
 
+            // ANZ -->
             if (showUrl.isNullOrBlank()) {
-                throw Exception("Unable to extract metadata of series and episode")
+                sharedCache[titleClean] = emptySet()
+                return@withIOContext emptySet()
             }
+            // ANZ <--
 
             // 3. Fetch episodes from the show page
             val showRequest = Request.Builder()
@@ -72,9 +79,12 @@ class AnimeFillerListFetcher(
 
             val fillerEpisodes = mutableSetOf<Float>()
             networkHelper.client.newCall(showRequest).execute().use { response ->
+                // ANZ -->
                 if (!response.isSuccessful) {
-                    throw Exception("Unable to extract metadata of series and episode")
+                    sharedCache[titleClean] = emptySet()
+                    return@withIOContext emptySet()
                 }
+                // ANZ <--
                 val doc = Jsoup.parse(response.body.byteStream(), "UTF-8", baseUrl)
 
                 val rows = doc.select("tr.filler, tr.mixed")
@@ -88,11 +98,15 @@ class AnimeFillerListFetcher(
                 }
             }
 
-            cache[titleClean] = fillerEpisodes
+            // ANZ -->
+            sharedCache[titleClean] = fillerEpisodes
+            // ANZ <--
             return@withIOContext fillerEpisodes
-        } catch (e: Exception) {
-            cache[titleClean] = emptySet() // Cache empty so we don't spam network
-            throw Exception("Unable to extract metadata of series and episode", e)
+        } catch (_: Exception) {
+            // ANZ -->
+            sharedCache[titleClean] = emptySet() // Cache empty so we don't spam network
+            return@withIOContext emptySet()
+            // ANZ <--
         }
     }
 

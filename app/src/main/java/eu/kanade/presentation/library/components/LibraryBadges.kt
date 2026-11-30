@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -100,7 +101,9 @@ internal fun LanguageBadge(
         if (showLanguageIcon) {
             val context = LocalContext.current
             val flagCode = rememberLanguageCodeToFlag(sourceLanguage)
-            val flagResId = FlagKit.getResId(context, flagCode)
+            // ANZ -->
+            val flagResId = remember(context, flagCode) { FlagKit.getResId(context, flagCode) }
+            // ANZ <--
             if (flagResId != 0) {
                 Badge(
                     painter = painterResource(id = flagResId),

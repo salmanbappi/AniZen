@@ -1,6 +1,7 @@
 package tachiyomi.domain.storage.service
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.net.toUri
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.storage.DiskUtil
@@ -27,10 +28,15 @@ class StorageManager(
 
     // ANZ -->
     private val baseDirLock = Any()
-    private val childDirectories = ConcurrentHashMap<String, Pair<UniFile, UniFile>>()
+    private data class CachedChildDir(
+        val parent: UniFile,
+        val dir: UniFile,
+        val verifiedAtMs: Long,
+    )
+    private val childDirectories = ConcurrentHashMap<String, CachedChildDir>()
 
     @Volatile
-    private var baseDir: UniFile? = getBaseDir(storagePreferences.baseStorageDirectory().get())
+    private var baseDir: UniFile? = null
     // ANZ <--
 
     private val _changes: Channel<Unit> = Channel(Channel.UNLIMITED)
@@ -89,15 +95,23 @@ class StorageManager(
     private fun ensureSubdirectory(name: String): UniFile? {
         val parent = getOrResolveBaseDir()
         if (parent != null) {
+            // ANZ -->
+            val now = SystemClock.elapsedRealtime()
             val cached = childDirectories[name]
-            if (cached != null && cached.first === parent && cached.second.exists()) {
-                return cached.second
+            if (cached != null && cached.parent === parent) {
+                if (now - cached.verifiedAtMs < SUBDIR_VERIFY_TTL_MS || cached.dir.exists()) {
+                    if (now - cached.verifiedAtMs >= SUBDIR_VERIFY_TTL_MS) {
+                        childDirectories[name] = cached.copy(verifiedAtMs = now)
+                    }
+                    return cached.dir
+                }
             }
+            // ANZ <--
             parent.createDirectory(name)?.let {
                 synchronized(baseDirLock) {
                     // ANZ
                     if (baseDir === parent) {
-                        childDirectories[name] = parent to it
+                        childDirectories[name] = CachedChildDir(parent, it, now)
                     }
                 }
                 return it
@@ -107,8 +121,9 @@ class StorageManager(
             childDirectories.clear()
             val refreshed = getBaseDir(storagePreferences.baseStorageDirectory().get())
             baseDir = refreshed
+            val now = SystemClock.elapsedRealtime()
             refreshed?.createDirectory(name)?.also {
-                childDirectories[name] = refreshed to it
+                childDirectories[name] = CachedChildDir(refreshed, it, now)
             }
         }
     }
@@ -175,6 +190,7 @@ const val SCRIPT_OPTS_PATH = "script-opts"
 
 // ANZ -->
 const val SHADERS_PATH = "shaders"
+private const val SUBDIR_VERIFY_TTL_MS = 5_000L
 // ANZ <--
 
 // SY -->
