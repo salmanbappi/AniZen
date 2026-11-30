@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -28,15 +27,16 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun BadgeGroup(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
+    // ANZ -->
+    shape: Shape = MaterialTheme.shapes.small,
+    // ANZ <--
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier = modifier
-            .graphicsLayer {
-                this.shape = shape
-                clip = true
-            }
+            // ANZ -->
+            .clip(shape)
+            // ANZ <--
             .height(18.dp),
     ) {
         content()
@@ -49,7 +49,9 @@ fun Badge(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary,
     textColor: Color = MaterialTheme.colorScheme.onSecondary,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
+    // ANZ -->
+    shape: Shape = MaterialTheme.shapes.small,
+    // ANZ <--
 ) {
     // ANZ -->
     Text(
@@ -71,7 +73,9 @@ fun Badge(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary,
     iconColor: Color = MaterialTheme.colorScheme.onSecondary,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
+    // ANZ -->
+    shape: Shape = MaterialTheme.shapes.small,
+    // ANZ <--
 ) {
     // ANZ -->
     Box(
@@ -97,7 +101,9 @@ fun Badge(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary,
     tint: Color = Color.Unspecified,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
+    // ANZ -->
+    shape: Shape = MaterialTheme.shapes.small,
+    // ANZ <--
 ) {
     // ANZ -->
     Box(
@@ -122,7 +128,9 @@ fun Badge(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary,
     tint: Color? = null,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
+    // ANZ -->
+    shape: Shape = MaterialTheme.shapes.small,
+    // ANZ <--
 ) {
     // ANZ -->
     Box(
