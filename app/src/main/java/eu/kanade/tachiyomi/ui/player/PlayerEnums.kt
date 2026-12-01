@@ -199,6 +199,7 @@ sealed class PlayerUpdates {
         val isDragging: Boolean = false,
         val fromSpeed: Float = speed,
     ) : PlayerUpdates()
+
     // ANZ <--
     data object AspectRatio : PlayerUpdates()
     data class ShowText(val value: String) : PlayerUpdates()
