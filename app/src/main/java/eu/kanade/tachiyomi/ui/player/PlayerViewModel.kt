@@ -24,6 +24,8 @@ package eu.kanade.tachiyomi.ui.player
 
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.Bitmap
@@ -362,6 +364,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val isMpvClosed = AtomicBoolean(false)
     private val mpvLifecycleLock = Any()
     private val speedChannel = Channel<Float>(Channel.CONFLATED)
+    private var isHighSpeedMode = playerPreferences.playerSpeed().get() > HIGH_SPEED_THRESHOLD
     // ANZ <--
     val readAhead = MutableStateFlow(0f)
     val videoZoom = MutableStateFlow(0f)
@@ -396,9 +399,11 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _thumbnailImage = MutableStateFlow<ImageBitmap?>(null)
     val thumbnailImage = _thumbnailImage.asStateFlow()
     private val thumbnailInfo = MutableStateFlow<ThumbnailInfo?>(null)
-    private val thumbnailTileCache = mutableMapOf<Int, Bitmap>()
     // ANZ -->
+    private val thumbnailTileCache = LruCache<Int, Bitmap>(MAX_CACHED_THUMBNAIL_TILES)
     private var thumbnailFetchJob: Job? = null
+    private var lastProgressSaveMs: Long = 0L
+    private var lastDownloadCheckMs: Long = 0L
     // ANZ <--
 
     private var fillerEpisodes: Set<Float> = emptySet()
@@ -481,10 +486,12 @@ class PlayerViewModel @JvmOverloads constructor(
             }
         }
 
-        mpv.propFlow<Long>("time-pos")
-            .filterNotNull()
+        // ANZ -->
+        pos.filterNotNull()
+            .map { it.toLong() }
             .onEach(::onSecondReached)
             .launchIn(viewModelScope)
+        // ANZ <--
 
         mpv.propFlow<Int>("chapter")
             .onEach(::onChapterChanged)
@@ -544,7 +551,45 @@ class PlayerViewModel @JvmOverloads constructor(
             for (targetSpeed in speedChannel) {
                 synchronized(mpvLifecycleLock) {
                     if (!isMpvClosed.get() && mpv.isInitialized) {
-                        mpv.setPropertyDouble("speed", targetSpeed.toDouble())
+                        if (targetSpeed > HIGH_SPEED_THRESHOLD) {
+                            if (!isHighSpeedMode) {
+                                isHighSpeedMode = true
+                                if (mpv.getPropertyString("hwdec-current") == "no") {
+                                    mpv.setPropertyString("framedrop", "decoder+vo")
+                                }
+                                if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
+                                    mpv.setPropertyString(
+                                        "vf",
+                                        buildVFChain(decoderPreferences, bypassCpuDeband = true),
+                                    )
+                                }
+                                if (decoderPreferences.smoothMotion().get()) {
+                                    mpv.setPropertyString("interpolation", "no")
+                                    mpv.setPropertyString("video-sync", "audio")
+                                }
+                            }
+                            mpv.setPropertyDouble("speed", targetSpeed.toDouble())
+                        } else {
+                            mpv.setPropertyDouble("speed", targetSpeed.toDouble())
+                            if (isHighSpeedMode) {
+                                isHighSpeedMode = false
+                                mpv.setPropertyString("framedrop", "vo")
+                                if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
+                                    mpv.setPropertyString(
+                                        "vf",
+                                        buildVFChain(decoderPreferences, bypassCpuDeband = false),
+                                    )
+                                }
+                                if (decoderPreferences.smoothMotion().get()) {
+                                    mpv.setPropertyString("video-sync", "display-resample")
+                                    mpv.setPropertyString(
+                                        "tscale",
+                                        decoderPreferences.interpolationMode().get().value,
+                                    )
+                                    mpv.setPropertyString("interpolation", "yes")
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1454,9 +1499,9 @@ class PlayerViewModel @JvmOverloads constructor(
         thumbnailFetchJob?.cancel()
         _thumbnailImage.update { null }
         thumbnailInfo.update { null }
-        synchronized(thumbnailTileCache) {
-            thumbnailTileCache.clear()
-        }
+        thumbnailTileCache.evictAll()
+        lastProgressSaveMs = 0L
+        lastDownloadCheckMs = 0L
         // ANZ <--
     }
 
@@ -2369,11 +2414,6 @@ class PlayerViewModel @JvmOverloads constructor(
      * seen, update tracking services, enqueue downloaded episode deletion and download next episode.
      */
     fun onSecondReached(position: Long) {
-        // ANK -->
-        val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
-        val isSyncEnabled = syncPreferences.isSyncEnabled()
-        // ANK <--
-
         if (isLoadingEpisode.value) return
         val currentEp = currentEpisode.value ?: return
         if (episodeId == -1L) return
@@ -2405,40 +2445,54 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
             }
         }
+        val nowMs = SystemClock.elapsedRealtime()
         // ANZ <--
 
         // ANK -->
         if (!incognitoMode) {
             // Save last second seen and mark as seen if needed
+            val wasAlreadySeen = currentEp.seen
             currentEp.last_second_seen = seconds
 
             val progress = playerPreferences.progressPreference().get()
-            if (seconds >= totalSeconds * progress) {
+            val newlyCompleted = !wasAlreadySeen && seconds >= totalSeconds * progress
+            if (newlyCompleted) {
                 updateEpisodeProgressOnComplete(currentEp)
 
                 // SY -->
                 // Check if syncing is enabled for episode seen:
-                if (isSyncEnabled && syncTriggerOpt.syncOnEpisodeSeen) {
+                if (syncPreferences.isSyncEnabled() && syncPreferences.getSyncTriggerOptions().syncOnEpisodeSeen) {
                     SyncDataJob.startNow(Injekt.get<Application>())
                 }
                 // SY <--
             }
             // ANK <--
 
-            saveWatchingProgress(currentEp)
+            // ANZ -->
+            if (newlyCompleted || seconds == 0L || nowMs - lastProgressSaveMs >= PROGRESS_SAVE_INTERVAL_MS) {
+                saveWatchingProgress(currentEp)
+            }
+            // ANZ <--
 
             // SY -->
             // Check if syncing is enabled for episode open:
-            if (isSyncEnabled && syncTriggerOpt.syncOnEpisodeOpen && currentEp.last_second_seen == 0L) {
+            if (
+                currentEp.last_second_seen == 0L &&
+                syncPreferences.isSyncEnabled() &&
+                syncPreferences.getSyncTriggerOptions().syncOnEpisodeOpen
+            ) {
                 SyncDataJob.startNow(Injekt.get<Application>())
             }
             // SY <--
         }
 
         val inDownloadRange = seconds.toDouble() / totalSeconds > 0.35
-        if (inDownloadRange) {
+        // ANZ -->
+        if (inDownloadRange && nowMs - lastDownloadCheckMs >= DOWNLOAD_CHECK_INTERVAL_MS) {
+            lastDownloadCheckMs = nowMs
             downloadNextEpisodes()
         }
+        // ANZ <--
     }
 
     private fun updateEpisodeProgressOnComplete(currentEp: Episode) {
@@ -2452,16 +2506,18 @@ class PlayerViewModel @JvmOverloads constructor(
         val anime = currentAnime.value ?: return
 
         // Only download ahead if current + next episode is already downloaded too to avoid jank
-        if (getCurrentEpisodeIndex() == currentPlaylist.value.lastIndex) return
+        val currentIdx = getCurrentEpisodeIndex()
+        val playlist = currentPlaylist.value
+        if (currentIdx !in 0 until playlist.lastIndex) return
         val currentEpisode = currentEpisode.value ?: return
 
-        val nextEpisode = currentPlaylist.value[getCurrentEpisodeIndex() + 1]
+        val nextEpisode = playlist[currentIdx + 1]
 
-        val episodesAreDownloaded =
-            EpisodeLoader.isDownload(currentEpisode.toDomainEpisode()!!, anime) &&
-                EpisodeLoader.isDownload(nextEpisode.toDomainEpisode()!!, anime)
-
+        // ANZ -->
         viewModelScope.launchIO {
+            val episodesAreDownloaded =
+                EpisodeLoader.isDownload(currentEpisode.toDomainEpisode()!!, anime) &&
+                    EpisodeLoader.isDownload(nextEpisode.toDomainEpisode()!!, anime)
             if (!episodesAreDownloaded) {
                 return@launchIO
             }
@@ -2470,6 +2526,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 .filterNot { EpisodeLoader.isDownload(it, anime) }
             downloadManager.downloadEpisodes(anime, episodesToDownload)
         }
+        // ANZ <--
     }
 
     /**
@@ -2521,6 +2578,9 @@ class PlayerViewModel @JvmOverloads constructor(
      * Called when episode is changed in player or when activity is paused.
      */
     private fun saveWatchingProgress(episode: Episode) {
+        // ANZ -->
+        lastProgressSaveMs = SystemClock.elapsedRealtime()
+        // ANZ <--
         viewModelScope.launchNonCancellable {
             saveEpisodeProgress(episode)
             saveEpisodeHistory(episode)
@@ -3076,9 +3136,7 @@ class PlayerViewModel @JvmOverloads constructor(
         thumbnailFetchJob?.cancel()
         _thumbnailImage.update { null }
         thumbnailInfo.update { null }
-        synchronized(thumbnailTileCache) {
-            thumbnailTileCache.clear()
-        }
+        thumbnailTileCache.evictAll()
         if (source is AnimeHttpSource) {
             try {
                 val thumbInfo = source.getVideoThumbnails(video)
@@ -3094,9 +3152,7 @@ class PlayerViewModel @JvmOverloads constructor(
                     thumbInfo.imageTileUrls.take(2).forEachIndexed { index, tileUrl ->
                         val bitmap = source.getImageTile(tileUrl)
                         if (bitmap != null) {
-                            synchronized(thumbnailTileCache) {
-                                thumbnailTileCache[index] = bitmap
-                            }
+                            thumbnailTileCache.put(index, bitmap)
                         }
                     }
                 }
@@ -3113,7 +3169,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val info = thumbInfo.tileInfo.lastOrNull { it.timeMs <= posMs } ?: thumbInfo.tileInfo.firstOrNull() ?: return
         val source = currentSource.value as? AnimeHttpSource ?: return
 
-        val tileBitmap = synchronized(thumbnailTileCache) { thumbnailTileCache[info.imageIndex] }
+        val tileBitmap = thumbnailTileCache.get(info.imageIndex)
         if (tileBitmap != null) {
             thumbnailFetchJob?.cancel()
             thumbnailFetchJob = viewModelScope.launchIO {
@@ -3139,9 +3195,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 try {
                     val bitmap = source.getImageTile(tileUrl)
                     if (bitmap != null) {
-                        synchronized(thumbnailTileCache) {
-                            thumbnailTileCache[info.imageIndex] = bitmap
-                        }
+                        thumbnailTileCache.put(info.imageIndex, bitmap)
                         val cropped = Bitmap.createBitmap(
                             bitmap,
                             info.x,
@@ -3161,6 +3215,12 @@ class PlayerViewModel @JvmOverloads constructor(
     // ANZ <--
 
 }
+
+// ANZ -->
+private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
+private const val DOWNLOAD_CHECK_INTERVAL_MS = 10_000L
+private const val MAX_CACHED_THUMBNAIL_TILES = 12
+// ANZ <--
 
 private val FONT_EXTENSION_REGEX = Regex($$""".*\.[ot]tf$""")
 

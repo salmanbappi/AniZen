@@ -61,13 +61,13 @@ fun applyDebandSetting(mpv: MPV?, setting: DebandSettings, value: Int) {
 }
 // ANZ <--
 
-fun buildVFChain(decoderPreferences: DecoderPreferences): String {
+fun buildVFChain(decoderPreferences: DecoderPreferences, bypassCpuDeband: Boolean = false): String {
     // ANZ -->
     val filters = mutableListOf<String>()
     if (decoderPreferences.useYUV420P().get()) {
         filters.add("format=yuv420p")
     }
-    if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
+    if (!bypassCpuDeband && decoderPreferences.videoDebanding().get() == Debanding.CPU) {
         filters.add("@deband:gradfun=radius=12")
     }
     return filters.joinToString(",")
@@ -152,6 +152,8 @@ fun applyAnime4K(mpv: MPV?, prefs: DecoderPreferences, manager: Anime4KManager, 
 }
 
 // ANZ -->
+internal const val HIGH_SPEED_THRESHOLD = 1.25f
+
 fun resolveInterpolationHwdec(prefs: DecoderPreferences): String {
     if (!prefs.tryHWDecoding().get()) return "no"
     // vo=gpu renders MediaCodec frames into an internal OpenGL FBO before tscale blending.
@@ -159,7 +161,7 @@ fun resolveInterpolationHwdec(prefs: DecoderPreferences): String {
     return if (prefs.smoothMotion().get() && prefs.gpuNext().get()) {
         "mediacodec-copy"
     } else {
-        "mediacodec"
+        "mediacodec,mediacodec-copy"
     }
 }
 
@@ -184,6 +186,9 @@ fun applyInterpolation(
     val enabled = prefs.smoothMotion().get()
     val activity = context?.findActivity()
 
+    val currentSpeed = mpv?.getPropertyDouble("speed") ?: 1.0
+    val isHighSpeed = currentSpeed > HIGH_SPEED_THRESHOLD
+
     if (enabled) {
         val fpsLimit = prefs.interpolationFPSLimit().get()
         val targetHz = activity?.setTargetRefreshRate(fpsLimit) ?: 0f
@@ -193,23 +198,28 @@ fun applyInterpolation(
             mpv?.setPropertyString("hwdec", resolveInterpolationHwdec(prefs))
         }
 
-        mpv?.setPropertyString("vf", buildVFChain(prefs))
-        mpv?.setPropertyString("video-sync", "display-resample")
+        mpv?.setPropertyString("vf", buildVFChain(prefs, bypassCpuDeband = isHighSpeed))
         mpv?.setPropertyString("video-sync-max-audio-change", "0.125")
         mpv?.setPropertyString("video-sync-max-video-change", "1")
         mpv?.setPropertyString("tscale", prefs.interpolationMode().get().value)
         mpv?.setPropertyString("interpolation-threshold", "-1")
         mpv?.setPropertyString("gpu-dumb-mode", "no")
         mpv?.setPropertyString("correct-pts", "yes")
-        mpv?.setPropertyString("interpolation", "yes")
+        if (!isHighSpeed) {
+            mpv?.setPropertyString("video-sync", "display-resample")
+            mpv?.setPropertyString("interpolation", "yes")
+        } else {
+            mpv?.setPropertyString("interpolation", "no")
+            mpv?.setPropertyString("video-sync", "audio")
+        }
         syncInterpolationDisplayFps(mpv, prefs, context)
         (activity as? PlayerActivity)?.scheduleDisplayFpsResync()
     } else {
         (activity as? PlayerActivity)?.cancelDisplayFpsResync()
         if (prefs.tryHWDecoding().get() && mpv?.getPropertyString("hwdec") != "no") {
-            mpv?.setPropertyString("hwdec", "mediacodec")
+            mpv?.setPropertyString("hwdec", resolveInterpolationHwdec(prefs))
         }
-        mpv?.setPropertyString("vf", buildVFChain(prefs))
+        mpv?.setPropertyString("vf", buildVFChain(prefs, bypassCpuDeband = isHighSpeed))
         mpv?.setPropertyString("interpolation", "no")
         mpv?.setPropertyString("video-sync", "audio")
         mpv?.setPropertyString("video-sync-max-audio-change", "0.125")
