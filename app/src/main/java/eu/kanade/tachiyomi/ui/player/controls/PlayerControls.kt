@@ -18,6 +18,7 @@
 package eu.kanade.tachiyomi.ui.player.controls
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -30,6 +31,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -82,7 +84,6 @@ import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.ThumbnailPreview
 import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
-import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.controls.components.videoTimerWidth
 import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.executeLongPress
@@ -94,12 +95,8 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import exh.log.InterpolationStatsOverlay
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
-import tachiyomi.core.common.preference.deleteAndGet
-import tachiyomi.core.common.preference.minusAssign
-import tachiyomi.core.common.preference.plusAssign
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -352,33 +349,39 @@ fun PlayerControls(
                     delay(2000)
                     viewModel.playerUpdate.update { PlayerUpdates.None }
                 }
-                AnimatedVisibility(
-                    currentPlayerUpdate !is PlayerUpdates.None,
-                    enter = fadeIn(playerControlsEnterAnimationSpec()),
-                    exit = fadeOut(playerControlsExitAnimationSpec()),
+                // ANZ -->
+                AnimatedContent(
+                    targetState = currentPlayerUpdate,
+                    transitionSpec = {
+                        val enter = fadeIn(playerControlsEnterAnimationSpec())
+                        val exit = fadeOut(playerControlsExitAnimationSpec())
+                        (enter togetherWith exit).using(null)
+                    },
+                    contentKey = { it::class },
+                    label = "player_updates",
                     modifier = Modifier.constrainAs(playerUpdates) {
                         linkTo(parent.start, parent.end)
                         linkTo(parent.top, parent.bottom, bias = 0.2f)
                     },
-                ) {
-                    when (currentPlayerUpdate) {
+                ) { update ->
+                    when (update) {
                         is PlayerUpdates.DoubleSpeed -> eu.kanade.tachiyomi.ui.player.controls.components.DoubleSpeedIndicator(
-                            speed = (currentPlayerUpdate as PlayerUpdates.DoubleSpeed).speed,
-                            isDragging = (currentPlayerUpdate as PlayerUpdates.DoubleSpeed).isDragging,
+                            speed = update.speed,
+                            isDragging = update.isDragging,
+                            fromSpeed = update.fromSpeed,
                         )
                         is PlayerUpdates.AspectRatio -> TextPlayerUpdate(stringResource(aspectRatio.titleRes))
-                        is PlayerUpdates.ShowText -> TextPlayerUpdate(
-                            (currentPlayerUpdate as PlayerUpdates.ShowText).value,
-                        )
+                        is PlayerUpdates.ShowText -> TextPlayerUpdate(update.value)
                         is PlayerUpdates.ShowTextResource -> TextPlayerUpdate(
-                            stringResource((currentPlayerUpdate as PlayerUpdates.ShowTextResource).textResource),
+                            stringResource(update.textResource),
                         )
                         is PlayerUpdates.VideoZoom -> TextPlayerUpdate(
-                            "Zoom: ${((currentPlayerUpdate as PlayerUpdates.VideoZoom).zoom * 100).toInt()}%",
+                            "Zoom: ${(update.zoom * 100).toInt()}%",
                         )
-                        else -> {}
+                        PlayerUpdates.None -> {}
                     }
                 }
+                // ANZ <--
 
                 AnimatedVisibility(
                     controlsShown && areControlsLocked,
@@ -740,13 +743,6 @@ fun PlayerControls(
         val highlightDefaultStream = perAnimeDefaultStream && showDefaultStreamHighlight
         val autoScrollToDefault = perAnimeDefaultStream && autoScrollDefaultStream
         val decoder by viewModel.currentDecoder.collectAsState()
-        // ANZ -->
-        val playbackSpeed by viewModel.playbackSpeed.collectAsState()
-        val speedPresets by playerPreferences.speedPresets().collectAsState()
-        val longPressSpeed by playerPreferences.playerSpeedLongPress().collectAsState()
-        val longPressSpeedPresets by playerPreferences.longPressSpeedPresets().collectAsState()
-        val pitchCorrection by audioPreferences.enablePitchCorrection().collectAsState()
-        // ANZ <--
         val sleepTimerTimeRemaining by viewModel.remainingTime.collectAsState()
         val showSubtitles by subtitlePreferences.screenshotSubtitles().collectAsState()
         val showFailedHosters by playerPreferences.showFailedHosters().collectAsState()
@@ -785,40 +781,6 @@ fun PlayerControls(
             },
             decoder = decoder,
             onUpdateDecoder = viewModel::updateDecoder,
-            // ANZ -->
-            pitchCorrection = pitchCorrection,
-            onPitchCorrectionChange = {
-                audioPreferences.enablePitchCorrection().set(it)
-                viewModel.mpv.setPropertyBoolean("audio-pitch-correction", it)
-            },
-            speed = playbackSpeed ?: playerPreferences.playerSpeed().get(),
-            speedPresets = speedPresets.map { it.toFloat() }.sorted().toPersistentList(),
-            // ANZ -->
-            onSpeedChange = {
-                val newSpeed = it.toFixed(2)
-                if (viewModel.mpv.isInitialized) {
-                    viewModel.mpv.setPropertyDouble("speed", newSpeed.toDouble())
-                }
-                // Remember the choice so reopening the player starts at this speed again.
-                playerPreferences.playerSpeed().set(newSpeed)
-            },
-            // ANZ <--
-            onMakeDefaultSpeed = { playerPreferences.playerSpeed().set(it.toFixed(2)) },
-            onAddSpeedPreset = { playerPreferences.speedPresets() += it.toFixed(2).toString() },
-            onRemoveSpeedPreset = { playerPreferences.speedPresets() -= it.toFixed(2).toString() },
-            onResetSpeedPresets = playerPreferences.speedPresets()::delete,
-            longPressSpeed = longPressSpeed,
-            longPressSpeedPresets = longPressSpeedPresets.map { it.toFloat() }.sorted().toPersistentList(),
-            onLongPressSpeedChange = { playerPreferences.playerSpeedLongPress().set(it.toFixed(2)) },
-            onAddLongPressSpeedPreset = { playerPreferences.longPressSpeedPresets() += it.toFixed(2).toString() },
-            onRemoveLongPressSpeedPreset = { playerPreferences.longPressSpeedPresets() -= it.toFixed(2).toString() },
-            onResetLongPressSpeedPresets = playerPreferences.longPressSpeedPresets()::delete,
-            onResetDefaultSpeed = {
-                val defaultSpeed = playerPreferences.playerSpeed().deleteAndGet().toFixed(2)
-                playerPreferences.playerSpeedLongPress().delete()
-                viewModel.mpv.setPropertyDouble("speed", defaultSpeed.toDouble())
-            },
-            // ANZ <--
             sleepTimerTimeRemaining = sleepTimerTimeRemaining,
             onStartSleepTimer = viewModel::startTimer,
             buttons = customButtons,

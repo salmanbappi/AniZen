@@ -359,6 +359,9 @@ class PlayerViewModel @JvmOverloads constructor(
     val isLongPressing = MutableStateFlow(false)
     // ANZ -->
     val playbackSpeed: kotlinx.coroutines.flow.StateFlow<Float?> = mpv.propFlow<Float>("speed")
+    private val isMpvClosed = AtomicBoolean(false)
+    private val mpvLifecycleLock = Any()
+    private val speedChannel = Channel<Float>(Channel.CONFLATED)
     // ANZ <--
     val readAhead = MutableStateFlow(0f)
     val videoZoom = MutableStateFlow(0f)
@@ -537,6 +540,15 @@ class PlayerViewModel @JvmOverloads constructor(
         // ANK <--
         // ANZ -->
         mpv.setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
+        viewModelScope.launch(Dispatchers.IO) {
+            for (targetSpeed in speedChannel) {
+                synchronized(mpvLifecycleLock) {
+                    if (!isMpvClosed.get() && mpv.isInitialized) {
+                        mpv.setPropertyDouble("speed", targetSpeed.toDouble())
+                    }
+                }
+            }
+        }
         // ANZ <--
     }
 
@@ -1046,6 +1058,11 @@ class PlayerViewModel @JvmOverloads constructor(
     fun unpause() {
         if (mpv.isInitialized) mpv.setPropertyBoolean("pause", false)
     }
+
+    fun setSpeed(speed: Float) {
+        if (isMpvClosed.get() || !mpv.isInitialized) return
+        speedChannel.trySend(speed)
+    }
     // ANZ <--
 
     private val showStatusBar = playerPreferences.showSystemStatusBar().get()
@@ -1522,7 +1539,13 @@ class PlayerViewModel @JvmOverloads constructor(
         // `mpv` is owned by this (potentially retained) ViewModel, so it must only be
         // closed when the ViewModel itself is cleared, not on every activity destruction
         // (e.g. config changes), otherwise a recreated activity gets a dead MPV instance.
-        mpv.close()
+        // ANZ -->
+        speedChannel.close()
+        synchronized(mpvLifecycleLock) {
+            isMpvClosed.set(true)
+            mpv.close()
+        }
+        // ANZ <--
         // ANK <--
     }
 
@@ -1797,7 +1820,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 // ANZ -->
                 if (isDifferentAnime) {
                     val defaultSpeed = playerPreferences.playerSpeed().get()
-                    mpv.setPropertyDouble("speed", defaultSpeed.toDouble())
+                    setSpeed(defaultSpeed)
                 }
                 // ANZ <--
 
