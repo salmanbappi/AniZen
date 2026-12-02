@@ -174,20 +174,24 @@ fun VerticalFastScroller(
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
             val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
+            // ANZ -->
+            LaunchedEffect(scrolled, alpha, isThumbDragged) {
+                if (isThumbDragged) {
+                    alpha.snapTo(1f)
+                    return@LaunchedEffect
+                }
                 scrolled
                     .sample(100)
                     .collectLatest {
                         if (thumbAllowed()) {
                             alpha.snapTo(1f)
-                            // ANK -->
-                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec) // ANK
-                            // ANK <--
+                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec)
                         } else {
                             alpha.animateTo(0f, animationSpec = ImmediateFadeOutAnimationSpec)
                         }
                     }
             }
+            // ANZ <--
 
             Box(
                 modifier = Modifier
@@ -326,30 +330,42 @@ fun VerticalGridFastScroller(
             val thumbHeightPx = with(LocalDensity.current) { ThumbLength.toPx() }
             val trackHeightPx = heightPx - thumbHeightPx
 
-            val columnCount = remember(columns) { slotSizesSums(constraints).size.coerceAtLeast(1) }
-            val scrollRange = remember(columns) { computeGridScrollRange(state = state, columnCount = columnCount) }
+            // ANZ -->
+            val columnCount = remember(columns, constraints.maxWidth) { slotSizesSums(constraints).size.coerceAtLeast(1) }
+            val scrollRange = remember(columns, layoutInfo.totalItemsCount, constraints.maxWidth) {
+                computeGridScrollRange(state = state, columnCount = columnCount)
+            }
 
             // When thumb dragged
             LaunchedEffect(thumbOffsetY) {
-                if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
+                if (layoutInfo.totalItemsCount == 0 || !isThumbDragged || trackHeightPx <= 0f) return@LaunchedEffect
                 val visibleItems = state.layoutInfo.visibleItemsInfo
+                if (visibleItems.isEmpty()) return@LaunchedEffect
+                val scrollRatio = ((thumbOffsetY - thumbTopPadding) / trackHeightPx).coerceIn(0f, 1f)
+                if (scrollRatio >= 0.995f) {
+                    state.scrollToItem(index = layoutInfo.totalItemsCount - 1, scrollOffset = 0)
+                    scrolled.tryEmit(Unit)
+                    return@LaunchedEffect
+                }
                 val startChild = visibleItems.first()
                 val endChild = visibleItems.last()
                 val laidOutArea = (endChild.offset.y + endChild.size.height) - startChild.offset.y
                 val laidOutRows = 1 + abs(endChild.index - startChild.index) / columnCount
-                val avgSizePerRow = laidOutArea.toFloat() / laidOutRows
+                val avgSizePerRow = (laidOutArea.toFloat() / laidOutRows).coerceAtLeast(1f)
 
-                val scrollRatio = (thumbOffsetY - thumbTopPadding) / trackHeightPx
                 val scrollAmt = scrollRatio * (scrollRange.toFloat() - heightPx).coerceAtLeast(1f)
                 val rowNumber = (scrollAmt / avgSizePerRow).toInt()
                 val rowOffset = scrollAmt - rowNumber * avgSizePerRow
 
-                state.scrollToItem(index = columnCount * rowNumber, scrollOffset = rowOffset.roundToInt())
+                state.scrollToItem(
+                    index = (columnCount * rowNumber).coerceIn(0, layoutInfo.totalItemsCount - 1),
+                    scrollOffset = rowOffset.roundToInt(),
+                )
                 scrolled.tryEmit(Unit)
             }
 
             // When list scrolled
-            LaunchedEffect(state.firstVisibleItemScrollOffset) {
+            LaunchedEffect(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) {
                 if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
                 val scrollOffset = computeGridScrollOffset(state = state, columnCount = columnCount)
                 /*
@@ -357,28 +373,33 @@ fun VerticalGridFastScroller(
                     at 1 to ensure that there are no issues due to this -- ideally we would correctly compute the value
                  */
                 val extraScrollRange = (scrollRange.toFloat() - heightPx).coerceAtLeast(1f)
-                val proportion = (scrollOffset.toFloat() / extraScrollRange).coerceAtMost(1f)
+                val proportion = (scrollOffset.toFloat() / extraScrollRange).coerceIn(0f, 1f)
                 thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
                 scrolled.tryEmit(Unit)
             }
+            // ANZ <--
 
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
             val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
+            // ANZ -->
+            LaunchedEffect(scrolled, alpha, isThumbDragged) {
+                if (isThumbDragged) {
+                    alpha.snapTo(1f)
+                    return@LaunchedEffect
+                }
                 scrolled
                     .sample(100)
                     .collectLatest {
                         if (thumbAllowed()) {
                             alpha.snapTo(1f)
-                            // ANK -->
-                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec) // ANK
-                            // ANK <--
+                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec)
                         } else {
                             alpha.animateTo(0f, animationSpec = ImmediateFadeOutAnimationSpec)
                         }
                     }
             }
+            // ANZ <--
 
             Box(
                 modifier = Modifier
@@ -623,7 +644,12 @@ fun IrregularVerticalGridFastScroller(
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
             val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
+            // ANZ -->
+            LaunchedEffect(scrolled, alpha, isThumbDragged) {
+                if (isThumbDragged) {
+                    alpha.snapTo(1f)
+                    return@LaunchedEffect
+                }
                 scrolled
                     .sample(100)
                     .collectLatest {
@@ -635,6 +661,7 @@ fun IrregularVerticalGridFastScroller(
                         }
                     }
             }
+            // ANZ <--
 
             Box(
                 modifier = Modifier
@@ -739,7 +766,9 @@ private val ThumbShape = RoundedCornerShape(ThumbThickness / 2)
 // AM -->
 private val FadeOutAnimationSpec = tween<Float>(
     durationMillis = ViewConfiguration.getScrollBarFadeDuration(),
-    delayMillis = /* ANK --> */ ViewConfiguration.getScrollDefaultDelay(), /* ANK <-- */
+    // ANZ -->
+    delayMillis = maxOf(ViewConfiguration.getScrollDefaultDelay(), 1500),
+    // ANZ <--
 )
 // <-- AM
 

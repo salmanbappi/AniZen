@@ -294,6 +294,12 @@ object SettingsDataScreen : SearchableSettings {
                     stringResource(MR.strings.backup_info) + "\n\n" +
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
                 ),
+                // ANZ -->
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = backupPreferences.showRestoringProgressBanner(),
+                    title = stringResource(tachiyomi.i18n.kmk.KMR.strings.pref_show_restoring_progress_banner),
+                ),
+                // ANZ <--
             ),
         )
     }

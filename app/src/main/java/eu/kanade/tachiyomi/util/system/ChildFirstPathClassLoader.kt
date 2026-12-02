@@ -20,27 +20,38 @@ class ChildFirstPathClassLoader(
 
     private val systemClassLoader: ClassLoader? = getSystemClassLoader()
 
+    // ANZ -->
+    private companion object {
+        val SYSTEM_CLASS_PREFIXES = arrayOf(
+            "android.",
+            "java.",
+            "javax.",
+            "kotlin.",
+            "dalvik.",
+            "sun.",
+        )
+        val SHARED_API_PREFIXES = arrayOf(
+            "eu.kanade.tachiyomi.animesource.",
+            "eu.kanade.tachiyomi.source.",
+        )
+    }
+    // ANZ <--
+
     override fun loadClass(name: String?, resolve: Boolean): Class<*> {
         var c = findLoadedClass(name)
 
+        // ANZ -->
         if (c == null && name != null) {
-            // Optimization: Prioritize system loader for core classes to avoid overhead
-            if (name.startsWith("android.") ||
-                name.startsWith("java.") ||
-                name.startsWith("kotlin.") ||
-                name.startsWith("dalvik.") ||
-                name.startsWith("sun.")
-            ) {
+            // Short-circuit boot/framework classes directly to systemClassLoader and shared
+            // extension API packages directly to the parent app loader so we don't allocate
+            // two ClassNotFoundException stack traces per class during extension loading.
+            if (SYSTEM_CLASS_PREFIXES.any { name.startsWith(it) }) {
                 try {
                     c = systemClassLoader?.loadClass(name)
                 } catch (_: ClassNotFoundException) {}
+            } else if (SHARED_API_PREFIXES.any { name.startsWith(it) }) {
+                c = super.loadClass(name, resolve)
             }
-        }
-
-        if (c == null && systemClassLoader != null) {
-            try {
-                c = systemClassLoader.loadClass(name)
-            } catch (_: ClassNotFoundException) {}
         }
 
         if (c == null) {
@@ -50,6 +61,7 @@ class ChildFirstPathClassLoader(
                 super.loadClass(name, resolve)
             }
         }
+        // ANZ <--
 
         if (resolve) {
             resolveClass(c)

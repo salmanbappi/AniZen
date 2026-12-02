@@ -461,9 +461,12 @@ class LibraryScreenModel(
         groupSort: LibrarySort? = null,
         loggedInTrackerIds: Set<Long>,
     ): AnimeLibraryMap {
+        // ANZ -->
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { i1, i2 ->
-            i1.libraryAnime.anime.title.lowercase().compareToWithCollator(i2.libraryAnime.anime.title.lowercase())
+            // Collator.PRIMARY is already case-insensitive; skip per-comparison lowercase() copies.
+            i1.libraryAnime.anime.title.compareToWithCollator(i2.libraryAnime.anime.title)
         }
+        // ANZ <--
 
         val defaultTrackerScoreSortValue = -1.0
         val trackerScores by lazy {
@@ -479,12 +482,10 @@ class LibraryScreenModel(
             }
         }
 
-        val keys = this.keys
+        // ANZ -->
         fun LibrarySort.comparator(): Comparator<LibraryItem> = Comparator { i1, i2 ->
-            // SY -->
-            // Use groupSort when provided, otherwise use the sort from the category
-            val sort = groupSort ?: keys.find { it.id == i1.libraryAnime.category }?.sort ?: LibrarySort.default
-            // SY <--
+            val sort = this
+            // ANZ <--
             when (sort.type) {
                 LibrarySort.Type.Alphabetical -> {
                     sortAlphabetically(i1, i2)
@@ -638,6 +639,8 @@ class LibraryScreenModel(
                 }
             }
 
+            // ANZ -->
+            val sourcesById = sources.associateBy { it.first.id }
             libraryMangaList
                 .map { libraryManga ->
                     val mangaWithFolder = libraryManga.copy(folderId = folderMap[libraryManga.id])
@@ -661,10 +664,11 @@ class LibraryScreenModel(
                         // ANZ -->
                         showUnseenBadge = prefs.unreadBadge,
                         // ANZ <--
-                        domainSource = sources.find { it.first.id == mangaWithFolder.anime.source }?.first,
+                        domainSource = sourcesById[mangaWithFolder.anime.source]?.first,
                     )
                 }
                 .groupBy { it.libraryAnime.category }
+            // ANZ <--
         }
 
         return combine(getCategories.subscribe(), animelibAnimesFlow) { categories, animelibAnime ->

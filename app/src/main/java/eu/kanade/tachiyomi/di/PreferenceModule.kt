@@ -87,6 +87,14 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             BackupPreferences(get())
         }
+        // ANZ -->
+        addSingletonFactory {
+            tachiyomi.domain.updates.service.UpdatesPreferences(get())
+        }
+        addSingletonFactory {
+            tachiyomi.domain.history.service.HistoryPreferences(get())
+        }
+        // ANZ <--
         addSingletonFactory {
             StoragePreferences(
                 folderProvider = get<AndroidStorageFolderProvider>(),

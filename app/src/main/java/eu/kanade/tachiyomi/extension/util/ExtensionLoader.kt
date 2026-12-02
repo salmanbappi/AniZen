@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -55,6 +57,10 @@ object ExtensionLoader {
 
     const val LIB_VERSION_MIN = 12
     const val LIB_VERSION_MAX = 17
+
+    // ANZ -->
+    private const val MAX_CONCURRENT_LOADS = 4
+    // ANZ <--
 
     @Suppress("DEPRECATION")
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
@@ -187,13 +193,21 @@ object ExtensionLoader {
 
         if (extPkgs.isEmpty()) return@withContext emptyList()
 
-        // Load each extension concurrently and wait for completion
+        // ANZ -->
+        // Bound concurrent extension DEX/icon loading so startup does not spawn dozens of
+        // parallel classloader + IconCustomizer bitmap allocations that trigger 60MB+ GC pauses.
+        val loadSemaphore = Semaphore(MAX_CONCURRENT_LOADS)
         coroutineScope {
             val deferred = extPkgs.map {
-                async { loadExtension(context, it) }
+                async {
+                    loadSemaphore.withPermit {
+                        loadExtension(context, it)
+                    }
+                }
             }
             deferred.awaitAll()
         }
+        // ANZ <--
     }
 
     /**

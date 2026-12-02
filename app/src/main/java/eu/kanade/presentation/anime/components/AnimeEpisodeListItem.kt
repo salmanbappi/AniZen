@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Delete
@@ -33,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,7 +42,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -454,36 +456,30 @@ private fun EpisodeInformation(
         val subtitleStyle = MaterialTheme.typography.bodySmall
             .merge(color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else SECONDARY_ALPHA))
 
-        if (!seen) {
+        // ANZ -->
+        if (fillermark || isAutoFiller) {
+            var textHeight by remember { mutableIntStateOf(0) }
+            val fillerColor = MaterialTheme.colorScheme.tertiary.copy(
+                alpha = if (seen) DISABLED_ALPHA else 1f,
+            )
             Icon(
-                imageVector = Icons.Filled.Circle,
-                contentDescription = stringResource(MR.strings.unseen),
+                painter = rememberVectorPainter(ImageVector.vectorResource(id = R.drawable.ic_fillermark_24dp)),
+                contentDescription = stringResource(AMR.strings.filler),
+                tint = fillerColor,
                 modifier = Modifier
-                    .height(8.dp)
-                    .padding(end = 4.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                    .padding(end = 4.dp)
+                    .sizeIn(maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp }),
             )
-        }
-        if (fillermark) {
-            Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_fillermark_24dp),
-                contentDescription = stringResource(AMR.strings.action_filter_fillermarked),
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.tertiary,
+            Text(
+                text = stringResource(AMR.strings.filler),
+                maxLines = 1,
+                style = subtitleStyle,
+                color = fillerColor,
+                modifier = Modifier.padding(end = 6.dp),
+                onTextLayout = { textHeight = it.size.height },
             )
-            Spacer(modifier = Modifier.width(2.dp))
         }
         if (date != null) {
-            if (isAutoFiller) {
-                Text(
-                    text = "f ",
-                    color = MaterialTheme.colorScheme.tertiary,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    ),
-                )
-            }
             Text(
                 text = date,
                 style = subtitleStyle,
@@ -494,6 +490,7 @@ private fun EpisodeInformation(
                 Text(text = " • ", style = subtitleStyle)
             }
         }
+        // ANZ <--
         if (watchProgress != null) {
             Text(
                 text = watchProgress,
@@ -583,13 +580,13 @@ private fun getSwipeAction(
         LibraryPreferences.EpisodeSwipeAction.ToggleFillermark -> {
             // ANZ -->
             val icon = (if (!fillermark) fillermarkIcon else fillermarkBorderIcon) ?: Icons.Filled.Bookmark // ANZ
-            // ANZ <--
             swipeAction(
                 icon = icon,
                 background = background,
-                isUndo = bookmark,
+                isUndo = fillermark,
                 onSwipe = onSwipe,
             )
+            // ANZ <--
         }
         // <-- AM (FILLERMARK)
         LibraryPreferences.EpisodeSwipeAction.Download -> swipeAction(

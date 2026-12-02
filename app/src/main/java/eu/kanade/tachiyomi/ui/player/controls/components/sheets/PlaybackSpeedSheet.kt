@@ -39,6 +39,12 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.PlayerSheet
@@ -52,6 +58,11 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 // ANZ -->
+private const val MIN_SPEED_SLIDER = 0.01f
+private const val MAX_SPEED_SLIDER = 6f
+private const val SPEED_PRECISION = 2
+private const val BASE_TEN = 10.0f
+
 @Composable
 fun PlaybackSpeedSheet(
     pitchCorrection: Boolean,
@@ -59,6 +70,7 @@ fun PlaybackSpeedSheet(
     speed: Float,
     speedPresets: List<Float>,
     onSpeedChange: (Float) -> Unit,
+    onPersistSpeed: (Float) -> Unit,
     onAddSpeedPreset: (Float) -> Unit,
     onRemoveSpeedPreset: (Float) -> Unit,
     onResetPresets: () -> Unit,
@@ -73,6 +85,18 @@ fun PlaybackSpeedSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isDraggingSpeed by remember { mutableStateOf(false) }
+    var dragSpeed by remember { mutableFloatStateOf(speed) }
+    LaunchedEffect(speed) {
+        if (!isDraggingSpeed) dragSpeed = speed
+    }
+
+    var isDraggingLongPressSpeed by remember { mutableStateOf(false) }
+    var dragLongPressSpeed by remember { mutableFloatStateOf(longPressSpeed) }
+    LaunchedEffect(longPressSpeed) {
+        if (!isDraggingLongPressSpeed) dragLongPressSpeed = longPressSpeed
+    }
+
     PlayerSheet(onDismissRequest = onDismissRequest) {
         Column(
             modifier
@@ -81,11 +105,22 @@ fun PlaybackSpeedSheet(
         ) {
             SliderItem(
                 label = stringResource(MR.strings.player_sheets_speed_slider_label),
-                value = speed,
-                valueText = stringResource(MR.strings.player_speed, speed),
-                onChange = onSpeedChange,
-                max = 6f,
-                min = 0.01f,
+                value = dragSpeed,
+                valueText = stringResource(MR.strings.player_speed, dragSpeed),
+                onChange = {
+                    isDraggingSpeed = true
+                    val rounded = it.toFixed(SPEED_PRECISION)
+                    if (rounded != dragSpeed) {
+                        dragSpeed = rounded
+                        onSpeedChange(rounded)
+                    }
+                },
+                onValueChangeFinished = {
+                    isDraggingSpeed = false
+                    onPersistSpeed(dragSpeed)
+                },
+                max = MAX_SPEED_SLIDER,
+                min = MIN_SPEED_SLIDER,
             )
             Row(
                 modifier = Modifier
@@ -104,8 +139,13 @@ fun PlaybackSpeedSheet(
                 ) {
                     items(speedPresets, key = { "speed-$it" }) {
                         InputChip(
-                            selected = speed.toFixed(2) == it.toFixed(2),
-                            onClick = { onSpeedChange(it) },
+                            selected = dragSpeed.toFixed(SPEED_PRECISION) == it.toFixed(SPEED_PRECISION),
+                            onClick = {
+                                val snapped = it.toFixed(SPEED_PRECISION)
+                                dragSpeed = snapped
+                                onSpeedChange(snapped)
+                                onPersistSpeed(snapped)
+                            },
                             label = { Text(stringResource(MR.strings.player_speed, it)) },
                             modifier = Modifier
                                 .animateItem(),
@@ -113,24 +153,34 @@ fun PlaybackSpeedSheet(
                                 Icon(
                                     Icons.Default.Close,
                                     null,
-                                    modifier = Modifier.clickable { onRemoveSpeedPreset(it.toFixed(2)) },
+                                    modifier = Modifier.clickable { onRemoveSpeedPreset(it.toFixed(SPEED_PRECISION)) },
                                 )
                             },
                         )
                     }
                 }
-                FilledTonalIconButton(onClick = { onAddSpeedPreset(speed.toFixed(2)) }) {
+                FilledTonalIconButton(onClick = { onAddSpeedPreset(dragSpeed.toFixed(SPEED_PRECISION)) }) {
                     Icon(Icons.Default.Add, null)
                 }
             }
 
             SliderItem(
                 label = stringResource(AMR.strings.player_sheets_speed_long_press),
-                value = longPressSpeed,
-                valueText = stringResource(MR.strings.player_speed, longPressSpeed),
-                onChange = onLongPressSpeedChange,
-                max = 6f,
-                min = 0.01f,
+                value = dragLongPressSpeed,
+                valueText = stringResource(MR.strings.player_speed, dragLongPressSpeed),
+                onChange = {
+                    isDraggingLongPressSpeed = true
+                    val rounded = it.toFixed(SPEED_PRECISION)
+                    if (rounded != dragLongPressSpeed) {
+                        dragLongPressSpeed = rounded
+                    }
+                },
+                onValueChangeFinished = {
+                    isDraggingLongPressSpeed = false
+                    onLongPressSpeedChange(dragLongPressSpeed)
+                },
+                max = MAX_SPEED_SLIDER,
+                min = MIN_SPEED_SLIDER,
             )
             Row(
                 modifier = Modifier
@@ -149,8 +199,12 @@ fun PlaybackSpeedSheet(
                 ) {
                     items(longPressSpeedPresets, key = { "lp-speed-$it" }) {
                         InputChip(
-                            selected = longPressSpeed.toFixed(2) == it.toFixed(2),
-                            onClick = { onLongPressSpeedChange(it) },
+                            selected = dragLongPressSpeed.toFixed(SPEED_PRECISION) == it.toFixed(SPEED_PRECISION),
+                            onClick = {
+                                val snapped = it.toFixed(SPEED_PRECISION)
+                                dragLongPressSpeed = snapped
+                                onLongPressSpeedChange(snapped)
+                            },
                             label = { Text(stringResource(MR.strings.player_speed, it)) },
                             modifier = Modifier
                                 .animateItem(),
@@ -158,13 +212,17 @@ fun PlaybackSpeedSheet(
                                 Icon(
                                     Icons.Default.Close,
                                     null,
-                                    modifier = Modifier.clickable { onRemoveLongPressSpeedPreset(it.toFixed(2)) },
+                                    modifier = Modifier.clickable {
+                                        onRemoveLongPressSpeedPreset(it.toFixed(SPEED_PRECISION))
+                                    },
                                 )
                             },
                         )
                     }
                 }
-                FilledTonalIconButton(onClick = { onAddLongPressSpeedPreset(longPressSpeed.toFixed(2)) }) {
+                FilledTonalIconButton(
+                    onClick = { onAddLongPressSpeedPreset(dragLongPressSpeed.toFixed(SPEED_PRECISION)) },
+                ) {
                     Icon(Icons.Default.Add, null)
                 }
             }
@@ -193,7 +251,7 @@ fun PlaybackSpeedSheet(
             ) {
                 Button(
                     modifier = Modifier.weight(1f),
-                    onClick = { onMakeDefault(speed) },
+                    onClick = { onMakeDefault(dragSpeed) },
                 ) {
                     Text(text = stringResource(MR.strings.player_sheets_speed_make_default))
                 }
@@ -206,7 +264,7 @@ fun PlaybackSpeedSheet(
 }
 
 fun Float.toFixed(precision: Int = 1): Float {
-    val factor = 10.0f.pow(precision)
+    val factor = BASE_TEN.pow(precision)
     return (this * factor).roundToInt() / factor
 }
 // ANZ <--

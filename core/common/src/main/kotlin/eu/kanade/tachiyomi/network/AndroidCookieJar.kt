@@ -7,7 +7,11 @@ import okhttp3.HttpUrl
 
 class AndroidCookieJar : CookieJar {
 
-    private val manager = CookieManager.getInstance()
+    // ANZ -->
+    private val manager: CookieManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CookieManager.getInstance()
+    }
+    // ANZ <--
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val urlString = url.toString()

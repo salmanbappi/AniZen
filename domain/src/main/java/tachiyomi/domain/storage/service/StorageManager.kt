@@ -1,6 +1,7 @@
 package tachiyomi.domain.storage.service
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.net.toUri
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.storage.DiskUtil
@@ -14,15 +15,29 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
+import java.util.concurrent.ConcurrentHashMap
 
 class StorageManager(
     private val context: Context,
-    storagePreferences: StoragePreferences,
+    // ANZ -->
+    private val storagePreferences: StoragePreferences, // ANZ
+    // ANZ <--
 ) {
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
-    private var baseDir: UniFile? = getBaseDir(storagePreferences.baseStorageDirectory().get())
+    // ANZ -->
+    private val baseDirLock = Any()
+    private data class CachedChildDir(
+        val parent: UniFile,
+        val dir: UniFile,
+        val verifiedAtMs: Long,
+    )
+    private val childDirectories = ConcurrentHashMap<String, CachedChildDir>()
+
+    @Volatile
+    private var baseDir: UniFile? = null
+    // ANZ <--
 
     private val _changes: Channel<Unit> = Channel(Channel.UNLIMITED)
     val changes = _changes.receiveAsFlow()
@@ -33,8 +48,15 @@ class StorageManager(
             .drop(1)
             .distinctUntilChanged()
             .onEach { uri ->
-                baseDir = getBaseDir(uri)
-                baseDir?.let { parent ->
+                // ANZ -->
+                val resolvedBaseDir = synchronized(baseDirLock) {
+                    // ANZ
+                    childDirectories.clear()
+                    getBaseDir(uri).also { baseDir = it }
+                }
+                // ANZ <--
+                resolvedBaseDir?.let { parent ->
+                    // ANZ
                     parent.createDirectory(AUTOMATIC_BACKUPS_PATH)
                     parent.createDirectory(LOCAL_SOURCE_PATH)
                     parent.createDirectory(DOWNLOADS_PATH).also {
@@ -59,16 +81,70 @@ class StorageManager(
             .takeIf { it?.exists() == true }
     }
 
+    // ANZ -->
+    private fun getOrResolveBaseDir(): UniFile? {
+        baseDir?.let { return it }
+        return synchronized(baseDirLock) {
+            // ANZ
+            baseDir ?: getBaseDir(storagePreferences.baseStorageDirectory().get()).also {
+                baseDir = it
+            }
+        }
+    }
+
+    private fun ensureSubdirectory(name: String): UniFile? {
+        val parent = getOrResolveBaseDir()
+        if (parent != null) {
+            // ANZ -->
+            val now = SystemClock.elapsedRealtime()
+            val cached = childDirectories[name]
+            if (cached != null && cached.parent === parent) {
+                if (now - cached.verifiedAtMs < SUBDIR_VERIFY_TTL_MS || cached.dir.exists()) {
+                    if (now - cached.verifiedAtMs >= SUBDIR_VERIFY_TTL_MS) {
+                        childDirectories[name] = cached.copy(verifiedAtMs = now)
+                    }
+                    return cached.dir
+                }
+            }
+            // ANZ <--
+            parent.createDirectory(name)?.let {
+                synchronized(baseDirLock) {
+                    // ANZ
+                    if (baseDir === parent) {
+                        childDirectories[name] = CachedChildDir(parent, it, now)
+                    }
+                }
+                return it
+            }
+        }
+        return synchronized(baseDirLock) {
+            childDirectories.clear()
+            val refreshed = getBaseDir(storagePreferences.baseStorageDirectory().get())
+            baseDir = refreshed
+            val now = SystemClock.elapsedRealtime()
+            refreshed?.createDirectory(name)?.also {
+                childDirectories[name] = CachedChildDir(refreshed, it, now)
+            }
+        }
+    }
+    // ANZ <--
+
     fun getAutomaticBackupsDirectory(): UniFile? {
-        return baseDir?.createDirectory(AUTOMATIC_BACKUPS_PATH)
+        // ANZ -->
+        return ensureSubdirectory(AUTOMATIC_BACKUPS_PATH)
+        // ANZ <--
     }
 
     fun getDownloadsDirectory(): UniFile? {
-        return baseDir?.createDirectory(DOWNLOADS_PATH)
+        // ANZ -->
+        return ensureSubdirectory(DOWNLOADS_PATH)
+        // ANZ <--
     }
 
     fun getLocalSourceDirectory(): UniFile? {
-        return baseDir?.createDirectory(LOCAL_SOURCE_PATH)
+        // ANZ -->
+        return ensureSubdirectory(LOCAL_SOURCE_PATH)
+        // ANZ <--
     }
 
     fun getFontsDirectory(): UniFile? {
@@ -90,12 +166,16 @@ class StorageManager(
     // ANZ <--
 
     fun getMPVConfigDirectory(): UniFile? {
-        return baseDir?.createDirectory(MPV_CONFIG_PATH)
+        // ANZ -->
+        return ensureSubdirectory(MPV_CONFIG_PATH)
+        // ANZ <--
     }
 
     // SY -->
     fun getLogsDirectory(): UniFile? {
-        return baseDir?.createDirectory(LOGS_PATH)
+        // ANZ -->
+        return ensureSubdirectory(LOGS_PATH)
+        // ANZ <--
     }
     // SY <--
 }
@@ -110,6 +190,7 @@ const val SCRIPT_OPTS_PATH = "script-opts"
 
 // ANZ -->
 const val SHADERS_PATH = "shaders"
+private const val SUBDIR_VERIFY_TTL_MS = 5_000L
 // ANZ <--
 
 // SY -->

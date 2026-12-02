@@ -33,6 +33,10 @@ import androidx.compose.ui.util.fastMaxBy
 import dev.icerock.moko.resources.StringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+// ANZ -->
+import java.math.RoundingMode
+import java.text.NumberFormat
+// ANZ <--
 
 val DownloadedOnlyBannerBackgroundColor
     @Composable get() = MaterialTheme.colorScheme.tertiary
@@ -58,12 +62,23 @@ fun WarningBanner(
     )
 }
 
+// ANZ -->
+private val percentFormatter = NumberFormat.getPercentInstance().apply {
+    roundingMode = RoundingMode.DOWN
+    maximumFractionDigits = 0
+}
+// ANZ <--
+
 @Composable
 fun AppStateBanners(
     downloadedOnlyMode: Boolean,
     incognitoMode: Boolean,
     indexing: Boolean,
     libraryUpdateProgress: Int? = null,
+    // ANZ -->
+    restoring: Boolean = false,
+    restoreProgress: Float? = null,
+    // ANZ <--
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -86,13 +101,23 @@ fun AppStateBanners(
 
         val indexingPlaceable = subcompose(0) {
             AnimatedVisibility(
-                visible = indexing,
+                // ANZ -->
+                visible = indexing || restoring,
+                // ANZ <--
                 enter = expandVertically(),
                 exit = shrinkVertically(),
             ) {
                 val top = (mainInsetsTop - libraryUpdateHeight).coerceAtLeast(0)
                 IndexingDownloadBanner(
                     modifier = Modifier.windowInsetsPadding(WindowInsets(top = top)),
+                    // ANZ -->
+                    text = when {
+                        restoring -> restoreProgress?.let {
+                            stringResource(MR.strings.restoring_backup) + " (${percentFormatter.format(it)})"
+                        } ?: stringResource(MR.strings.restoring_backup)
+                        else -> stringResource(MR.strings.download_notifier_cache_renewal)
+                    },
+                    // ANZ <--
                 )
             }
         }.fastMap { it.measure(constraints) }
@@ -211,7 +236,12 @@ private fun IncognitoModeBanner(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun IndexingDownloadBanner(modifier: Modifier = Modifier) {
+private fun IndexingDownloadBanner(
+    modifier: Modifier = Modifier,
+    // ANZ -->
+    text: String = stringResource(MR.strings.download_notifier_cache_renewal),
+    // ANZ <--
+) {
     val density = LocalDensity.current
     Row(
         modifier = Modifier
@@ -229,7 +259,9 @@ private fun IndexingDownloadBanner(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = stringResource(MR.strings.download_notifier_cache_renewal),
+            // ANZ -->
+            text = text,
+            // ANZ <--
             color = MaterialTheme.colorScheme.onSecondary,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelMedium,

@@ -103,6 +103,7 @@
 
     <!-- Animiru -->
     <string name="tag">Tags</string>
+    <string name="filler">Filler</string>
     <string name="action_filter_fillermarked">Fillermarked</string>
     <string name="action_fillermark_episode">Fillermark episode</string>
     <string name="action_remove_fillermark_episode">Unfillermark episode</string>
@@ -268,4 +269,10 @@
 
     <!-- Episode Display -->
     <string name="episode_thumbnail_size">Thumbnail size</string>
+
+    <!-- Updates / History Filters -->
+    <string name="action_filter_excluded_scanlators">Filter excluded scanlators</string>
+    <string name="action_filter_unfinished_anime">Unfinished anime</string>
+    <string name="action_filter_unfinished_episode">Unfinished episode</string>
+    <string name="action_filter_non_library_entries">Non-library entries</string>
 </resources>

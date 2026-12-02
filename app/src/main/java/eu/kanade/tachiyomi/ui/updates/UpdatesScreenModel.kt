@@ -26,11 +26,21 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+// ANZ -->
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+// ANZ <--
 import kotlinx.coroutines.flow.merge
+// ANZ -->
+import kotlinx.coroutines.flow.onEach
+// ANZ <--
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+// ANZ -->
+import tachiyomi.core.common.preference.TriState
+// ANZ <--
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
@@ -38,12 +48,18 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.interactor.GetAnime
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.episode.interactor.GetEpisode
+// ANZ -->
+import tachiyomi.domain.episode.interactor.GetExcludedScanlators
+// ANZ <--
 import tachiyomi.domain.episode.interactor.UpdateEpisode
 import tachiyomi.domain.episode.model.EpisodeUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.updates.interactor.GetUpdates
 import tachiyomi.domain.updates.model.UpdatesWithRelations
+// ANZ -->
+import tachiyomi.domain.updates.service.UpdatesPreferences
+// ANZ <--
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZonedDateTime
@@ -58,6 +74,10 @@ class UpdatesScreenModel(
     private val getAnime: GetAnime = Injekt.get(),
     private val getEpisode: GetEpisode = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    // ANZ -->
+    private val updatesPreferences: UpdatesPreferences = Injekt.get(),
+    private val getExcludedScanlators: GetExcludedScanlators = Injekt.get(),
+    // ANZ <--
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
     downloadPreferences: DownloadPreferences = Injekt.get(),
 ) : StateScreenModel<UpdatesScreenModel.State>(State()) {
@@ -79,10 +99,17 @@ class UpdatesScreenModel(
             combine(
                 getUpdates.subscribe(limit).distinctUntilChanged(),
                 downloadCache.changes,
-            ) { updates, _ -> updates }
-                .collectLatest { updates ->
-                    val items = withIOContext { updates.toUpdateItems() }
-                    val uiModels = withIOContext { items.toUiModel() }
+                // ANZ -->
+                getUpdatesItemPreferenceFlow().distinctUntilChanged(),
+            ) { updates, _, itemPreferences ->
+                val items = withIOContext {
+                    updates.toUpdateItems().applyFilters(itemPreferences)
+                }
+                val uiModels = withIOContext { items.toUiModel() }
+                items to uiModels
+            }
+                .collectLatest { (items, uiModels) ->
+                    // ANZ <--
                     mutableState.update {
                         it.copy(
                             isLoading = false,
@@ -98,7 +125,96 @@ class UpdatesScreenModel(
                 .catch { logcat(LogPriority.ERROR, it) }
                 .collect(this@UpdatesScreenModel::updateDownloadState)
         }
+
+        // ANZ -->
+        getUpdatesItemPreferenceFlow()
+            .map { prefs ->
+                listOf(
+                    prefs.filterUnread,
+                    prefs.filterDownloaded,
+                    prefs.filterStarted,
+                    prefs.filterBookmarked,
+                ).any { it != TriState.DISABLED } || prefs.filterExcludedScanlators
+            }
+            .distinctUntilChanged()
+            .onEach { hasActive ->
+                mutableState.update { state ->
+                    state.copy(hasActiveFilters = hasActive)
+                }
+            }
+            .launchIn(screenModelScope)
+        // ANZ <--
     }
+
+    // ANZ -->
+    private suspend fun PersistentList<UpdatesItem>.applyFilters(
+        preferences: ItemPreferences,
+    ): PersistentList<UpdatesItem> {
+        val excludedByAnime = if (preferences.filterExcludedScanlators) {
+            this.map { it.update.animeId }.distinct().associateWith { animeId ->
+                getExcludedScanlators.await(animeId)
+            }
+        } else {
+            emptyMap()
+        }
+
+        return this.filter { item ->
+            val downloadedOk = when (preferences.filterDownloaded) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> item.downloadStateProvider() == Download.State.DOWNLOADED
+                TriState.ENABLED_NOT -> item.downloadStateProvider() != Download.State.DOWNLOADED
+            }
+            val unreadOk = when (preferences.filterUnread) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> !item.update.seen
+                TriState.ENABLED_NOT -> item.update.seen
+            }
+            val startedOk = when (preferences.filterStarted) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> !item.update.seen && item.update.lastSecondSeen > 0L
+                TriState.ENABLED_NOT -> item.update.seen || item.update.lastSecondSeen == 0L
+            }
+            val bookmarkedOk = when (preferences.filterBookmarked) {
+                TriState.DISABLED -> true
+                TriState.ENABLED_IS -> item.update.bookmark
+                TriState.ENABLED_NOT -> !item.update.bookmark
+            }
+            val scanlatorOk = if (preferences.filterExcludedScanlators) {
+                val excluded = excludedByAnime[item.update.animeId].orEmpty()
+                item.update.scanlator !in excluded
+            } else {
+                true
+            }
+            downloadedOk && unreadOk && startedOk && bookmarkedOk && scanlatorOk
+        }.toPersistentList()
+    }
+
+    private fun getUpdatesItemPreferenceFlow(): Flow<ItemPreferences> {
+        return combine(
+            updatesPreferences.filterDownloaded().changes(),
+            updatesPreferences.filterUnread().changes(),
+            updatesPreferences.filterStarted().changes(),
+            updatesPreferences.filterBookmarked().changes(),
+            updatesPreferences.filterExcludedScanlators().changes(),
+        ) { downloaded, unread, started, bookmarked, excludedScanlators ->
+            ItemPreferences(
+                filterDownloaded = downloaded,
+                filterUnread = unread,
+                filterStarted = started,
+                filterBookmarked = bookmarked,
+                filterExcludedScanlators = excludedScanlators,
+            )
+        }
+    }
+
+    private data class ItemPreferences(
+        val filterDownloaded: TriState,
+        val filterUnread: TriState,
+        val filterStarted: TriState,
+        val filterBookmarked: TriState,
+        val filterExcludedScanlators: Boolean,
+    )
+    // ANZ <--
 
     private fun List<UpdatesWithRelations>.toUpdateItems(): PersistentList<UpdatesItem> {
         return this
@@ -481,6 +597,12 @@ class UpdatesScreenModel(
         mutableState.update { it.copy(dialog = dialog) }
     }
 
+    // ANZ -->
+    fun showFilterDialog() {
+        setDialog(Dialog.FilterSheet)
+    }
+    // ANZ <--
+
     fun toggleExpandedState(key: String) {
         mutableState.update {
             val newExpandedState = it.expandedState.toMutableSet().apply {
@@ -502,6 +624,9 @@ class UpdatesScreenModel(
         val uiModels: List<UpdatesUiModel> = emptyList(),
         val expandedState: Set<String> = emptySet(),
         val dialog: Dialog? = null,
+        // ANZ -->
+        val hasActiveFilters: Boolean = false,
+        // ANZ <--
     ) {
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
@@ -515,6 +640,9 @@ class UpdatesScreenModel(
             val animeId: Long,
             val sourceId: Long,
         ) : Dialog
+        // ANZ -->
+        data object FilterSheet : Dialog
+        // ANZ <--
     }
 
     sealed interface Event {

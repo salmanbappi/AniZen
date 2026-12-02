@@ -68,6 +68,10 @@ data object UpdatesTab : Tab {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel { UpdatesScreenModel() }
+        // ANZ -->
+        val settingsScreenModel = rememberScreenModel { UpdatesSettingsScreenModel() }
+        val usePanoramaCover by settingsScreenModel.updatesPreferences.usePanoramaCover().collectAsStatePref()
+        // ANZ <--
         val state by screenModel.state.collectAsState()
         val fromMore = isTabFromMore(NavItem.UPDATES.id)
 
@@ -118,8 +122,26 @@ data object UpdatesTab : Tab {
                 }
             },
             onOpenSchedule = { tabNavigator.current = AiringScheduleTab },
+            // ANZ -->
+            onFilterClicked = screenModel::showFilterDialog,
+            hasActiveFilters = state.hasActiveFilters,
+            usePanoramaCover = usePanoramaCover,
+            // ANZ <--
             navigateUp = navigateUp,
         )
+
+        // ANZ -->
+        val onDismissDialog = { screenModel.setDialog(null) }
+        when (state.dialog) {
+            is UpdatesScreenModel.Dialog.FilterSheet -> {
+                eu.kanade.presentation.updates.UpdatesFilterDialog(
+                    onDismissRequest = onDismissDialog,
+                    screenModel = settingsScreenModel,
+                )
+            }
+            else -> {}
+        }
+        // ANZ <--
 
         LaunchedEffect(state.selectionMode) {
             HomeScreen.showBottomNav(!state.selectionMode)

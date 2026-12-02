@@ -142,6 +142,11 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         setSafeOptionString("cscale", scaler)
         setSafeOptionString("dscale", scaler)
         setSafeOptionString("dither", if (isHighQuality) "fruit" else "no")
+        // ANZ -->
+        // Use fast bilinear swscale when CPU format=yuv420p runs so 2x-4x speed stays in sync
+        setSafeOptionString("sws-fast", "yes")
+        setSafeOptionString("sws-scaler", "fast-bilinear")
+        // ANZ <--
 
         // ANZ -->
         applyInterpolation(mpv, decoderPreferences, context, this)
@@ -193,7 +198,13 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         when (decoderPreferences.videoDebanding().get()) {
             Debanding.None -> {}
             // ANZ -->
-            Debanding.CPU -> mpv?.setPropertyString("vf", buildVFChain(decoderPreferences))
+            Debanding.CPU -> mpv?.setPropertyString(
+                "vf",
+                buildVFChain(
+                    decoderPreferences,
+                    bypassCpuDeband = playerPreferences.playerSpeed().get() > HIGH_SPEED_THRESHOLD,
+                ),
+            )
             // ANZ <--
             Debanding.GPU -> mpv?.setOptionString("deband", "yes")
         }
@@ -251,19 +262,9 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         "pause" to MPV.mpvFormat.MPV_FORMAT_FLAG,
         "video-params/aspect" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
         "eof-reached" to MPV.mpvFormat.MPV_FORMAT_FLAG,
-
         // ANZ -->
-        "interpolation" to MPV.mpvFormat.MPV_FORMAT_FLAG,
-        "display-sync-active" to MPV.mpvFormat.MPV_FORMAT_FLAG,
-        "video-sync" to MPV.mpvFormat.MPV_FORMAT_STRING,
-        "tscale" to MPV.mpvFormat.MPV_FORMAT_STRING,
-        "display-fps" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
-        "display-fps-override" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
-        "estimated-display-fps" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
-        "vo-delayed-frame-count" to MPV.mpvFormat.MPV_FORMAT_INT64,
-        "mistime" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
-        "gpu-dumb-mode" to MPV.mpvFormat.MPV_FORMAT_STRING,
-        "current-vo" to MPV.mpvFormat.MPV_FORMAT_STRING,
+        // Interpolation telemetry properties are polled on demand by InterpolationStatsOverlay
+        // when statsPage == 6 to avoid 500+/sec Main-thread event dispatches during playback.
         // ANZ <--
 
         "user-data/aniyomi/show_text" to MPV.mpvFormat.MPV_FORMAT_STRING,

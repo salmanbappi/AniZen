@@ -109,13 +109,20 @@ fun AnimeCompactGridItem(
         val coverBlock: @Composable BoxScope.() -> Unit =
             remember(entry, coverData, ratio, isSelected, coverAlpha, panorama) {
                 {
+                    // ANZ -->
+                    val effectiveAlpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha
                     entry(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // ANZ -->
-                            .graphicsLayer {
-                                this.alpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha // ANZ
-                            },
+                            .then(
+                                if (effectiveAlpha < 1f) {
+                                    Modifier.graphicsLayer {
+                                        this.alpha = effectiveAlpha
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         // ANZ <--
                         data = coverData,
                         ratio = ratio,
@@ -246,13 +253,20 @@ fun AnimeComfortableGridItem(
         val coverBlock: @Composable BoxScope.() -> Unit =
             remember(entry, coverData, ratio, isSelected, coverAlpha, panorama) {
                 {
+                    // ANZ -->
+                    val effectiveAlpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha
                     entry(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // ANZ -->
-                            .graphicsLayer {
-                                this.alpha = if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha
-                            },
+                            .then(
+                                if (effectiveAlpha < 1f) {
+                                    Modifier.graphicsLayer {
+                                        this.alpha = effectiveAlpha
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         // ANZ <--
                         data = coverData,
                         ratio = ratio,
@@ -313,10 +327,9 @@ private fun AnimeGridCover(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(ratio)
-            .graphicsLayer {
-                this.shape = shape
-                this.clip = true
-            },
+            // ANZ -->
+            .clip(shape),
+        // ANZ <--
     ) {
         cover()
         content?.invoke(this)
@@ -487,9 +500,15 @@ fun AnimeListItem(
             modifier = Modifier
                 .fillMaxHeight()
                 // ANZ -->
-                .graphicsLayer {
-                    alpha = coverAlpha
-                },
+                .then(
+                    if (coverAlpha < 1f) {
+                        Modifier.graphicsLayer {
+                            alpha = coverAlpha
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
             // ANZ <--
             data = coverData,
             ratio = ratio,

@@ -323,6 +323,10 @@ class PlayerActivity : BaseActivity() {
                 withUIContext {
                     setInitialEpisodeError(exception)
                 }
+                // ANZ -->
+                viewModel.updateIsLoadingHosters(false) // ANZ
+                return@launchNonCancellable
+                // ANZ <--
             }
 
             viewModel.updateIsLoadingHosters(false)
@@ -881,9 +885,6 @@ class PlayerActivity : BaseActivity() {
     @Suppress("unused")
     internal fun onObserverEvent(property: String, value: Long) {
         if (player.isExiting) return
-        when (property) {
-            "vo-delayed-frame-count" -> PlayerStats.delayedFrames.value = value
-        }
     }
 
     @Suppress("unused")
@@ -894,10 +895,6 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String, value: Boolean) {
         if (player.isExiting) return
         when (property) {
-            "interpolation" -> PlayerStats.isInterpolating.value = value
-            // ANZ -->
-            "display-sync-active" -> PlayerStats.displaySyncActive.value = value
-            // ANZ <--
             "pause" if value -> {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -918,14 +915,6 @@ class PlayerActivity : BaseActivity() {
 
     internal fun onObserverEvent(property: String, value: String) {
         if (player.isExiting) return
-        when (property) {
-            "video-sync" -> PlayerStats.videoSync.value = value
-            "tscale" -> PlayerStats.tscale.value = value
-            // ANZ -->
-            "current-vo" -> PlayerStats.currentVo.value = value
-            "gpu-dumb-mode" -> PlayerStats.gpuDumbMode.value = value == "yes"
-            // ANZ <--
-        }
         when (property.substringBeforeLast("/")) {
             "user-data/aniyomi" -> viewModel.handleLuaInvocation(property, value)
         }
@@ -935,11 +924,6 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String, value: Double) {
         if (player.isExiting) return
         when (property) {
-            // ANZ -->
-            "display-fps" -> PlayerStats.displayFps.value = if (value > 0.0) value else 0.0
-            "estimated-display-fps" -> PlayerStats.estimatedDisplayFps.value = value
-            // ANZ <--
-            "mistime" -> PlayerStats.mistime.value = value
             "video-params/aspect" -> {
                 if (isPipSupportedAndEnabled) createPipParams()
                 // ANZ -->

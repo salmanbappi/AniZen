@@ -92,13 +92,17 @@ fun LibraryContent(
         }
 
         val notSelectionMode = selection.isEmpty()
-        val onClickAnime = { anime: LibraryAnime ->
-            if (notSelectionMode) {
-                onAnimeClicked(anime.anime.id)
-            } else {
-                onToggleSelection(anime)
+        // ANZ -->
+        val onClickAnime = remember(notSelectionMode, onAnimeClicked, onToggleSelection) {
+            { anime: LibraryAnime ->
+                if (notSelectionMode) {
+                    onAnimeClicked(anime.anime.id)
+                } else {
+                    onToggleSelection(anime)
+                }
             }
         }
+        // ANZ <--
 
         PullRefresh(
             modifier = Modifier.fillMaxSize(),

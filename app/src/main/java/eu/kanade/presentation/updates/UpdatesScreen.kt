@@ -8,9 +8,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+// ANZ -->
+import androidx.compose.material.icons.outlined.FilterList
+// ANZ <--
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SelectAll
+// ANZ -->
+import androidx.compose.material3.MaterialTheme
+// ANZ <--
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -31,7 +37,6 @@ import eu.kanade.presentation.anime.components.AnimeBottomActionMenu
 import eu.kanade.presentation.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
-import eu.kanade.presentation.components.PanoramaModeToggle
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
@@ -70,12 +75,21 @@ fun UpdateScreen(
     onUpdateSelected: (UpdatesItem, UpdatesScreenModel.UpdateSelectionOptions) -> Unit,
     onOpenEpisode: (UpdatesItem, altPlayer: Boolean) -> Unit,
     onOpenSchedule: () -> Unit,
+    // ANZ -->
+    onFilterClicked: () -> Unit = {},
+    hasActiveFilters: Boolean = false,
+    usePanoramaCover: Boolean = false,
+    // ANZ <--
     navigateUp: (() -> Unit)?,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val globalPanorama by uiPreferences.panoramaCover().collectAsStatePref() as State<Boolean>
     val updatesMode by uiPreferences.updatesPanoramaMode().collectAsStatePref() as State<PanoramaMode>
-    val effectivePanorama = remember(globalPanorama, updatesMode) { updatesMode.resolve(globalPanorama) }
+    // ANZ -->
+    val effectivePanorama = remember(globalPanorama, updatesMode, usePanoramaCover) {
+        usePanoramaCover || updatesMode.resolve(globalPanorama)
+    }
+    // ANZ <--
 
     val containerStyles by uiPreferences.containerStyles().collectAsStatePref() as State<Set<String>>
     val useContainer = remember(containerStyles) { ContainerStyle.UPDATES in containerStyles }
@@ -87,17 +101,16 @@ fun UpdateScreen(
             UpdatesAppBar(
                 onUpdateLibrary = { onUpdateLibrary() },
                 onOpenSchedule = onOpenSchedule,
+                // ANZ -->
+                onFilterClicked = onFilterClicked,
+                hasFilters = hasActiveFilters,
+                // ANZ <--
                 actionModeCounter = state.selected.size,
                 onSelectAll = { onSelectAll(true) },
                 onInvertSelection = { onInvertSelection() },
                 onCancelActionMode = { onSelectAll(false) },
                 navigateUp = navigateUp,
                 scrollBehavior = scrollBehavior,
-                panoramaMode = updatesMode,
-                globalPanorama = globalPanorama,
-                onPanoramaModeChange = { next ->
-                    uiPreferences.updatesPanoramaMode().set(next)
-                },
             )
         },
         bottomBar = {
@@ -188,15 +201,16 @@ fun UpdateScreen(
 private fun UpdatesAppBar(
     onUpdateLibrary: () -> Unit,
     onOpenSchedule: () -> Unit,
+    // ANZ -->
+    onFilterClicked: () -> Unit,
+    hasFilters: Boolean,
+    // ANZ <--
     // For action mode
     actionModeCounter: Int,
     onSelectAll: () -> Unit,
     onInvertSelection: () -> Unit,
     onCancelActionMode: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
-    panoramaMode: PanoramaMode,
-    globalPanorama: Boolean,
-    onPanoramaModeChange: (PanoramaMode) -> Unit,
     navigateUp: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -204,13 +218,16 @@ private fun UpdatesAppBar(
         modifier = modifier,
         title = stringResource(MR.strings.label_recent_updates),
         actions = {
-            PanoramaModeToggle(
-                panoramaMode = panoramaMode,
-                globalPanorama = globalPanorama,
-                onPanoramaModeChange = onPanoramaModeChange,
-            )
             AppBarActions(
                 persistentListOf(
+                    // ANZ -->
+                    AppBar.Action(
+                        title = stringResource(MR.strings.action_filter),
+                        icon = Icons.Outlined.FilterList,
+                        iconTint = if (hasFilters) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
+                        onClick = onFilterClicked,
+                    ),
+                    // ANZ <--
                     AppBar.Action(
                         title = stringResource(MR.strings.label_schedule_short),
                         icon = Icons.Outlined.CalendarMonth,

@@ -6,6 +6,9 @@ CREATE TABLE excluded_scanlators(
 );
 
 CREATE INDEX excluded_scanlators_anime_id_index ON excluded_scanlators(anime_id);
+-- ANZ -->
+CREATE INDEX excluded_scanlators_anime_scanlator_index ON excluded_scanlators(anime_id, scanlator);
+-- ANZ <--
 
 insert:
 INSERT INTO excluded_scanlators(anime_id, scanlator)

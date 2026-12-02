@@ -146,17 +146,22 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // Startup Optimization: Initialize non-critical components on background thread
         ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+            // ANZ -->
+            // Run channels and Migrator first so MainActivity's Migrator.awaitAndRelease()
+            // never stalls behind CoverColorObserver DB queries or WorkManager initialization.
+            setupNotificationChannels()
+            initializeMigrator()
+            // ANZ <--
+
             // KMK -->
             // Warm the cover color/ratio cache so the first library scroll is already
             // smooth instead of extracting + measuring on the fly.
             CoverColorObserver.load() // KMK
             // KMK <--
 
-            setupNotificationChannels()
             if (!WorkManager.isInitialized()) {
                 WorkManager.initialize(this@App, Configuration.Builder().build())
             }
-            initializeMigrator()
 
             // Eagerly initialize expensive singletons on background thread
             Injekt.get<Database>()
@@ -216,11 +221,20 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         // ANZ -->
-        try { // ANZ
-            WebViewUtil.supportsWebView(this)
-        } catch (_: Throwable) {
-        } finally {
-            chromiumInitialized = true
+        // Defer WebView/Chromium initialization until the main thread is idle after the first
+        // frame so cold start never stalls on libwebviewchromium.so loading.
+        Looper.myQueue().addIdleHandler {
+            if (!chromiumInitialized) {
+                spoofingChromiumPackage = true
+                try {
+                    WebViewUtil.supportsWebView(this)
+                } catch (_: Throwable) {
+                } finally {
+                    chromiumInitialized = true
+                    spoofingChromiumPackage = false
+                }
+            }
+            false
         }
         // ANZ <--
 
@@ -352,10 +366,13 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     // ANZ -->
     @Volatile
     private var chromiumInitialized = false
+
+    @Volatile
+    private var spoofingChromiumPackage = false
     private val spoofedPackageName by lazy { WebViewUtil.spoofedPackageName(this) }
 
     override fun getPackageName(): String { // ANZ
-        if (chromiumInitialized || Looper.myLooper() != Looper.getMainLooper()) {
+        if (chromiumInitialized || !spoofingChromiumPackage || Looper.myLooper() != Looper.getMainLooper()) {
             return super.getPackageName()
         }
         try {
@@ -399,33 +416,37 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         val printers = mutableListOf<Printer>(AndroidPrinter())
 
-        val storageManager = Injekt.get<StorageManager>()
-        val logFolder = runCatching { storageManager.getLogsDirectory() }.getOrNull()
-            ?: run {
-                val internalDir = File(cacheDir, "logs")
-                if (!internalDir.exists()) internalDir.mkdirs()
-                UniFile.fromFile(internalDir)
-            }
+        // ANZ -->
+        // Resolve the SAF log directory lazily inside EnhancedFilePrinter's background worker
+        // thread so App.onCreate() never cold-starts ExternalStorageProvider on the main thread.
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
 
-        if (logFolder != null) {
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
-
-            printers += EnhancedFilePrinter
-                .Builder(logFolder) {
-                    fileNameGenerator = object : DateFileNameGenerator() {
-                        override fun generateFileName(logLevel: Int, timestamp: Long): String {
-                            return super.generateFileName(
-                                logLevel,
-                                timestamp,
-                            ) + "-${BuildConfig.BUILD_TYPE}.log"
+        printers += EnhancedFilePrinter
+            .Builder(
+                folderProvider = {
+                    val storageManager = Injekt.get<StorageManager>()
+                    runCatching { storageManager.getLogsDirectory() }.getOrNull()
+                        ?: run {
+                            val internalDir = File(cacheDir, "logs")
+                            if (!internalDir.exists()) internalDir.mkdirs()
+                            UniFile.fromFile(internalDir)
                         }
+                },
+            ) {
+                fileNameGenerator = object : DateFileNameGenerator() {
+                    override fun generateFileName(logLevel: Int, timestamp: Long): String {
+                        return super.generateFileName(
+                            logLevel,
+                            timestamp,
+                        ) + "-${BuildConfig.BUILD_TYPE}.log"
                     }
-                    flattener { timeMillis, level, tag, message ->
-                        "${dateFormat.format(timeMillis)} ${LogLevel.getShortLevelName(level)}/$tag: $message"
-                    }
-                    backupStrategy = NeverBackupStrategy()
                 }
-        }
+                flattener { timeMillis, level, tag, message ->
+                    "${dateFormat.format(timeMillis)} ${LogLevel.getShortLevelName(level)}/$tag: $message"
+                }
+                backupStrategy = NeverBackupStrategy()
+            }
+        // ANZ <--
 
         if (!isDebugBuildType) {
             printers += CrashlyticsPrinter(LogLevel.ERROR)
