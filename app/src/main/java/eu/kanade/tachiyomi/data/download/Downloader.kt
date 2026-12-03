@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.StatFs
+// ANZ -->
+import animiru.feature.mpvfiles.MpvConfig
+// ANZ <--
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.Level
 import com.arthenica.ffmpegkit.LogCallback
@@ -14,6 +17,9 @@ import com.arthenica.ffmpegkit.StatisticsCallback
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.HttpServer
+// ANZ -->
+import eu.kanade.tachiyomi.animesource.model.Track
+// ANZ <--
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -484,18 +490,24 @@ class Downloader(
         }
     }
 
+    // ANZ -->
+    private fun isHlsUrl(url: String): Boolean {
+        return url.contains("m3u8", ignoreCase = true) ||
+            // Hanime's signed HLS endpoint is extensionless: /hls/{id}/{token}
+            url.contains("/hls/", ignoreCase = true) ||
+            url.contains("/oppai/") ||
+            url.contains("/proxy/oppai/")
+    }
+    // ANZ <--
+
     private fun detectEngineType(video: Video): String {
         return when {
             video.videoUrl.startsWith("magnet") || video.videoUrl.endsWith(".torrent") -> "Torrent"
             // ANZ -->
             // Multi-track streams (separate video and audio tracks) must use DASH/FFmpeg muxing
             video.audioTracks.isNotEmpty() -> "DASH"
+            isHlsUrl(video.videoUrl) -> "HLS"
             // ANZ <--
-            video.videoUrl.contains("m3u8", ignoreCase = true) ||
-                // Hanime's signed HLS endpoint is extensionless: /hls/{id}/{token}
-                video.videoUrl.contains("/hls/", ignoreCase = true) ||
-                video.videoUrl.contains("/oppai/") ||
-                video.videoUrl.contains("/proxy/oppai/") -> "HLS"
             video.videoUrl.contains(".mpd") ||
                 (video.videoUrl.contains("/playback/") && !video.videoUrl.contains(".mp4")) -> "DASH"
             else -> "Normal"
@@ -1035,8 +1047,10 @@ class Downloader(
         }
     }
 
-    private fun getHeaders(video: Video): Headers {
-        val builder = (video.headers ?: Headers.headersOf()).newBuilder()
+    // ANZ -->
+    private fun getHeaders(video: Video, fallbackHeaders: Headers? = null): Headers {
+        val builder = (video.headers ?: fallbackHeaders ?: Headers.headersOf()).newBuilder()
+        // ANZ <--
         if (builder.get("User-Agent") == null) {
             builder.add("User-Agent", networkHelper.defaultUserAgentProvider())
         }
@@ -1233,35 +1247,62 @@ class Downloader(
 
     private suspend fun nativeHlsDownload(download: Download, sandboxDir: File, filename: String): UniFile {
         val video = download.video!!
-        val client = networkHelper.downloadClient
-        val headers = getHeaders(video)
+        // ANZ -->
+        val mergedFile = downloadHlsStreamToFile(
+            streamUrl = video.videoUrl,
+            headers = getHeaders(video),
+            sandboxDir = sandboxDir,
+            filename = filename,
+            download = download,
+        )
+        return UniFile.fromFile(mergedFile)!!
+    }
 
-        var playlistUrl = video.videoUrl
+    private fun resolveHlsUrl(playlistUrl: String, entry: String): String {
+        return if (entry.startsWith("http", ignoreCase = true)) {
+            entry
+        } else {
+            runCatching { java.net.URI(playlistUrl).resolve(entry).toString() }
+                .getOrElse { playlistUrl.substringBeforeLast("/") + "/" + entry }
+        }
+    }
+
+    private suspend fun downloadHlsStreamToFile(
+        streamUrl: String,
+        headers: Headers,
+        sandboxDir: File,
+        filename: String,
+        download: Download,
+        partPrefix: String = "",
+        trackProgress: Boolean = true,
+    ): File {
+        val client = networkHelper.downloadClient
+
+        var playlistUrl = streamUrl
         var lines: List<String>
 
         // RECURSIVE RESOLUTION: Handle Master Playlists by picking the first variant
         while (true) {
-            val playlistRes = client.newCall(Request.Builder().url(playlistUrl).headers(headers).build()).execute()
-            if (!playlistRes.isSuccessful) throw IOException("Failed to fetch playlist: ${playlistRes.code}")
-            lines = playlistRes.body?.string()?.lines() ?: emptyList()
+            lines = client.newCall(Request.Builder().url(playlistUrl).headers(headers).build()).execute().use { playlistRes ->
+                if (!playlistRes.isSuccessful) throw IOException("Failed to fetch playlist: ${playlistRes.code}")
+                playlistRes.body?.string()?.lines() ?: emptyList()
+            }
             if (lines.none { it.trimStart().startsWith("#EXTM3U") }) {
                 throw IOException("Invalid HLS playlist")
             }
 
             val isMaster = lines.any { it.startsWith("#EXT-X-STREAM-INF") }
             if (isMaster) {
-                val baseUrl = playlistUrl.substringBeforeLast("/") + "/"
                 val subUrl = lines.firstOrNull { it.isNotBlank() && !it.startsWith("#") }
                     ?: throw IOException("No variant playlist found in master playlist")
 
-                playlistUrl = if (subUrl.startsWith("http")) subUrl else baseUrl + subUrl
+                playlistUrl = resolveHlsUrl(playlistUrl, subUrl)
                 logcat(LogPriority.INFO) { "HLS Engine: Resolved master playlist to variant: $playlistUrl" }
                 continue
             }
             break
         }
 
-        val baseUrl = playlistUrl.substringBeforeLast("/") + "/"
         val segments = mutableListOf<String>()
         var encryptionKeyUrl: String? = null
         var mediaSequence = 0
@@ -1272,63 +1313,59 @@ class Downloader(
                 mediaSequence = line.substringAfter(":").toIntOrNull() ?: 0
             } else if (line.startsWith("#EXT-X-KEY:METHOD=AES-128")) {
                 val match = Regex("URI=\"([^\"]+)\"").find(line)
-                encryptionKeyUrl = match?.groupValues?.get(1)
-                if (encryptionKeyUrl != null && !encryptionKeyUrl.startsWith("http")) {
-                    encryptionKeyUrl = baseUrl + encryptionKeyUrl
-                }
+                encryptionKeyUrl = match?.groupValues?.get(1)?.let { resolveHlsUrl(playlistUrl, it) }
             } else if (!line.startsWith("#") && line.isNotBlank()) {
-                segments.add(if (line.startsWith("http")) line else baseUrl + line)
+                segments.add(resolveHlsUrl(playlistUrl, line))
             }
         }
 
         if (segments.isEmpty()) throw IOException("No segments found in HLS playlist")
-        download.totalSegments = segments.size
+        if (trackProgress) {
+            download.totalSegments = segments.size
+            download.downloadedSegments = 0
+            download.segmentProgress.clear()
+        }
 
         var secretKey: javax.crypto.spec.SecretKeySpec? = null
         if (encryptionKeyUrl != null) {
-            val keyRes = client.newCall(Request.Builder().url(encryptionKeyUrl).headers(headers).build()).execute()
-            val keyBytes = keyRes.body?.bytes() ?: throw IOException("Failed to fetch AES key")
+            val keyBytes = client.newCall(Request.Builder().url(encryptionKeyUrl).headers(headers).build()).execute().use { keyRes ->
+                if (!keyRes.isSuccessful) throw IOException("Failed to fetch AES key: ${keyRes.code}")
+                keyRes.body?.bytes() ?: throw IOException("Failed to fetch AES key")
+            }
             secretKey = javax.crypto.spec.SecretKeySpec(keyBytes, "AES")
         }
 
         val downloadedCount = java.util.concurrent.atomic.LongAdder()
         val downloadedBytes = java.util.concurrent.atomic.LongAdder()
-        // ANZ -->
         val segmentIndex = java.util.concurrent.atomic.AtomicInteger(0) // ANZ: lock-free O(1) segment dispatch
-        // ANZ <--
         var lastUpdate = System.currentTimeMillis()
 
-        val host = Uri.parse(video.videoUrl).host ?: ""
+        val host = Uri.parse(streamUrl).host ?: ""
         val threadCount = calculateDynamicConcurrency(host)
         download.activeThreads = threadCount
 
         coroutineScope {
             repeat(threadCount) {
                 launch {
-                    // ANZ -->
                     // Reuse Cipher instance per worker thread to avoid 1500x Cipher.getInstance reflection
                     val workerCipher = if (secretKey != null) javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding") else null
-                    // ANZ <--
                     while (isActive) {
                         if (download.status == Download.State.PAUSED) break
-                        // ANZ -->
                         val segIdx = segmentIndex.getAndIncrement()
                         if (segIdx >= segments.size) break
                         val segUrl = segments[segIdx]
-                        val segmentFile = File(sandboxDir, "seg_$segIdx.part")
-                        // ANZ <--
+                        val segmentFile = File(sandboxDir, "${partPrefix}seg_$segIdx.part")
 
                         if (segmentFile.exists() && segmentFile.length() > 0) {
                             downloadedCount.increment()
                             downloadedBytes.add(segmentFile.length())
-                            // ANZ -->
-                            download.segmentProgress[segIdx] = true
-                            // ANZ <--
+                            if (trackProgress) {
+                                download.segmentProgress[segIdx] = true
+                            }
                             continue
                         }
 
                         retry(times = 5) {
-                            // ANZ -->
                             client.newCall(Request.Builder().url(segUrl).headers(headers).build()).execute().use { res ->
                                 if (res.code == 429) {
                                     kotlinx.coroutines.delay(500L)
@@ -1345,22 +1382,20 @@ class Downloader(
                                     cipher.init(javax.crypto.Cipher.DECRYPT_MODE, secretKey, javax.crypto.spec.IvParameterSpec(ivBytes))
                                     data = cipher.doFinal(data)
                                 }
-                                // ANZ <--
 
                                 java.io.FileOutputStream(segmentFile).use { it.write(data) }
                                 downloadedCount.increment()
                                 downloadedBytes.add(data.size.toLong())
 
                                 val currentCount = downloadedCount.sum().toInt()
-                                download.downloadedSegments = currentCount
-
-                                // NEW: Mark this exact segment as complete for the UI's secondary progress bar
-                                // ANZ -->
-                                download.segmentProgress[segIdx] = true
-                                // ANZ <--
+                                if (trackProgress) {
+                                    download.downloadedSegments = currentCount
+                                    // NEW: Mark this exact segment as complete for the UI's secondary progress bar
+                                    download.segmentProgress[segIdx] = true
+                                }
 
                                 val now = System.currentTimeMillis()
-                                if (now - lastUpdate > 1000 || currentCount == segments.size) {
+                                if (trackProgress && (now - lastUpdate > 1000 || currentCount == segments.size)) {
                                     download.update(downloadedBytes.sum(), -1L, false)
                                     store.update(download)
                                     notifier.onProgressChange(download)
@@ -1373,21 +1408,71 @@ class Downloader(
             }
         }
 
-        download.status = if (secretKey != null) Download.State.DECRYPTING else Download.State.MERGING
-        download.progress = 0
-        notifyProgress(download)
+        coroutineContext.ensureActive()
+        if (download.status == Download.State.PAUSED) throw CancellationException()
+
+        if (trackProgress) {
+            download.status = if (secretKey != null) Download.State.DECRYPTING else Download.State.MERGING
+            download.progress = 0
+            notifyProgress(download)
+        }
 
         val finalFile = File(sandboxDir, "$filename.ts")
-        val totalMergeSize = segments.indices.sumOf { File(sandboxDir, "seg_$it.part").length() }
+        val totalMergeSize = segments.indices.sumOf { File(sandboxDir, "${partPrefix}seg_$it.part").length() }
         checkFreeSpace(sandboxDir, totalMergeSize)
 
         java.io.FileOutputStream(finalFile).use { outStream ->
             val outChannel = outStream.channel
-            val partFiles = segments.indices.map { File(sandboxDir, "seg_$it.part") }
+            val partFiles = segments.indices.map { File(sandboxDir, "${partPrefix}seg_$it.part") }
             mergeChannels(partFiles, outChannel, download, totalMergeSize)
         }
-        return UniFile.fromFile(finalFile)!!
+        return finalFile
     }
+
+    private suspend fun downloadDirectTrackToFile(
+        streamUrl: String,
+        headers: Headers,
+        sandboxDir: File,
+        filename: String,
+        download: Download,
+    ): File {
+        val outFile = File(sandboxDir, "$filename.track.tmp")
+        var succeeded = false
+        try {
+            retry(times = DIRECT_TRACK_RETRIES) {
+                coroutineContext.ensureActive()
+                if (download.status == Download.State.PAUSED) throw CancellationException()
+                networkHelper.downloadClient.newCall(
+                    Request.Builder().url(streamUrl).headers(headers).build(),
+                ).execute().use { res ->
+                    if (!res.isSuccessful) throw IOException("Failed to fetch track: ${res.code}")
+                    val body = res.body ?: throw IOException("Empty track body")
+                    java.io.FileOutputStream(outFile).use { out ->
+                        body.byteStream().use { input ->
+                            val buffer = BufferPool.obtain()
+                            try {
+                                var read: Int
+                                while (input.read(buffer).also { read = it } != -1) {
+                                    coroutineContext.ensureActive()
+                                    if (download.status == Download.State.PAUSED) throw CancellationException()
+                                    out.write(buffer, 0, read)
+                                }
+                            } finally {
+                                BufferPool.recycle(buffer)
+                            }
+                        }
+                    }
+                }
+            }
+            succeeded = true
+            return outFile
+        } finally {
+            if (!succeeded) {
+                outFile.delete()
+            }
+        }
+    }
+    // ANZ <--
 
     private fun isPackageInstalled(packageName: String): Boolean {
         return try {
@@ -1602,6 +1687,43 @@ class Downloader(
         }
     }
 
+    // ANZ -->
+    private suspend fun resolveFFmpegInputUrl(
+        streamUrl: String,
+        headers: Headers,
+        sandboxDir: File,
+        trackName: String,
+        download: Download,
+        tempFiles: MutableList<File>,
+        trackProgress: Boolean,
+    ): String {
+        if (!streamUrl.startsWith("http", ignoreCase = true) || streamUrl.contains(".mpd", ignoreCase = true)) {
+            return streamUrl
+        }
+        val localFile = if (isHlsUrl(streamUrl)) {
+            downloadHlsStreamToFile(
+                streamUrl = streamUrl,
+                headers = headers,
+                sandboxDir = sandboxDir,
+                filename = trackName,
+                download = download,
+                partPrefix = "${trackName}_",
+                trackProgress = trackProgress,
+            )
+        } else {
+            downloadDirectTrackToFile(
+                streamUrl = streamUrl,
+                headers = headers,
+                sandboxDir = sandboxDir,
+                filename = trackName,
+                download = download,
+            )
+        }
+        tempFiles.add(localFile)
+        return UniFile.fromFile(localFile)?.toFFmpegString(context) ?: localFile.absolutePath
+    }
+    // ANZ <--
+
     private suspend fun ffmpegDownload(
         download: Download,
         sandboxDir: java.io.File,
@@ -1619,8 +1741,8 @@ class Downloader(
             checkFreeSpace(sandboxDir, (download.totalSize * 1.5).toLong())
         }
 
-        val headers = video.headers ?: download.source.headers
         // ANZ -->
+        val headers = getHeaders(video, download.source.headers)
         val headerString = if (headers.size == 0) {
             ""
         } else {
@@ -1644,120 +1766,181 @@ class Downloader(
 
         val host = Uri.parse(video.videoUrl).host ?: ""
         val dashThreads = calculateDynamicConcurrency(host).coerceIn(3, 16)
-        val ffmpegOptions = getFFmpegOptions(video, headerString, ffmpegFilename, dashThreads)
 
         // Initial UI State
         download.status = Download.State.DOWNLOADING
         download.activeThreads = dashThreads
-        // ANZ <--
         notifier.onProgressChange(download)
         store.update(download)
 
-        // ANZ -->
-        val logBuffer = StringBuilder()
-        val logCallback = LogCallback { log ->
-            val msg = log.message ?: ""
-            if (download.totalDuration <= 0L) {
-                synchronized(logBuffer) {
-                    logBuffer.append(msg)
-                    if (logBuffer.length > 2000) {
-                        logBuffer.delete(0, 1000)
-                    }
-                    val match = Regex("""Duration:\s*(\d+):(\d+):(\d+\.?\d*)""").find(logBuffer.toString())
-                    if (match != null) {
-                        val (h, m, s) = match.destructured
-                        val totalSec = h.toLong() * 3600 + m.toLong() * 60 + s.toDouble().toLong()
-                        if (totalSec > 0) {
-                            download.totalDuration = totalSec
-                        }
-                    }
+        // Pre-download HLS and direct HTTP tracks via OkHttp (using Android's verified TLS
+        // trust store and source headers) so FFmpegKit muxes local files instead of hitting
+        // OpenSSL certificate verification failures on Android CA stores.
+        val tempTrackFiles = mutableListOf<File>()
+        try {
+            val resolvedVideoUrl = resolveFFmpegInputUrl(
+                streamUrl = video.videoUrl,
+                headers = headers,
+                sandboxDir = sandboxDir,
+                trackName = "${filename}_video",
+                download = download,
+                tempFiles = tempTrackFiles,
+                trackProgress = true,
+            )
+            val resolvedAudioTracks = video.audioTracks.mapIndexed { index, track ->
+                val resolvedAudioUrl = resolveFFmpegInputUrl(
+                    streamUrl = track.url,
+                    headers = headers,
+                    sandboxDir = sandboxDir,
+                    trackName = "${filename}_audio_$index",
+                    download = download,
+                    tempFiles = tempTrackFiles,
+                    trackProgress = false,
+                )
+                track.copy(url = resolvedAudioUrl)
+            }
+
+            if (tempTrackFiles.isNotEmpty()) {
+                val tracksSize = tempTrackFiles.sumOf { it.length() }
+                if (tracksSize > 0L) {
+                    checkFreeSpace(sandboxDir, tracksSize)
                 }
-            }
-            if (log.level <= Level.AV_LOG_WARNING) {
-                logcat(LogPriority.ERROR) { "FFmpeg: $msg" }
-            }
-        }
-
-        var lastUpdate = System.currentTimeMillis()
-        val statCallback = StatisticsCallback { s ->
-            val now = System.currentTimeMillis()
-            val outTime = (s.time / 1000.0).toLong()
-
-            if (download.totalDuration <= 0L) {
-                if (download.episode.totalSeconds > 0) {
-                    download.totalDuration = download.episode.totalSeconds
-                } else {
-                    download.totalDuration = 1440L // Standard anime ~24 min fallback
-                }
-            }
-
-            download.update(s.size, -1L, false)
-
-            if (download.totalDuration > 0 && outTime > 0) {
-                val timeProgress = (100 * outTime / download.totalDuration).toInt().coerceIn(0, 99)
-                if (timeProgress > download.progress) {
-                    download.progress = timeProgress
-                }
-            }
-            // ANZ <--
-
-            if (now - lastUpdate > 500L) {
-                lastUpdate = now
+                download.status = Download.State.MERGING
+                download.progress = 0
                 notifier.onProgressChange(download)
                 store.update(download)
             }
-        }
 
-        return suspendCancellableCoroutine { continuation ->
-            val session = FFmpegKit.executeWithArgumentsAsync(
-                ffmpegOptions,
-                {
-                    if (ReturnCode.isSuccess(it.getReturnCode())) {
-                        // ANZ -->
-                        download.progress = 100
-                        // ANZ <--
-                        val finalFile = java.io.File(sandboxDir, "$filename.mkv")
-                        // INSTANT: renameTo works because both are in sandboxDir
-                        if (!tmpFile.renameTo(finalFile)) {
-                            // Backup: Copy if rename fails (unlikely)
-                            tmpFile.copyTo(finalFile, overwrite = true)
-                            tmpFile.delete()
+            val ffmpegOptions = getFFmpegOptions(
+                videoUrl = resolvedVideoUrl,
+                audioTracks = resolvedAudioTracks,
+                headerString = headerString,
+                ffmpegFilename = ffmpegFilename,
+                threadCount = dashThreads,
+            )
+            // ANZ <--
+
+            // ANZ -->
+            val logBuffer = StringBuilder()
+            val logCallback = LogCallback { log ->
+                val msg = log.message ?: ""
+                if (download.totalDuration <= 0L) {
+                    synchronized(logBuffer) {
+                        logBuffer.append(msg)
+                        if (logBuffer.length > 2000) {
+                            logBuffer.delete(0, 1000)
                         }
-                        continuation.resume(finalFile)
-                    } else {
-                        // ANZ -->
-                        tmpFile.delete()
-                        // ANZ <--
-                        if (ReturnCode.isCancel(it.getReturnCode())) {
-                            continuation.cancel()
-                        } else {
-                            continuation.resumeWithException(Exception("FFmpeg failed: ${it.getReturnCode()}"))
+                        val match = Regex("""Duration:\s*(\d+):(\d+):(\d+\.?\d*)""").find(logBuffer.toString())
+                        if (match != null) {
+                            val (h, m, s) = match.destructured
+                            val totalSec = h.toLong() * 3600 + m.toLong() * 60 + s.toDouble().toLong()
+                            if (totalSec > 0) {
+                                download.totalDuration = totalSec
+                            }
                         }
                     }
-                },
-                logCallback,
-                statCallback,
-            )
-            continuation.invokeOnCancellation {
-                session.cancel()
-                // ANZ -->
-                tmpFile.delete()
-                // ANZ <--
+                }
+                if (log.level <= Level.AV_LOG_WARNING) {
+                    logcat(LogPriority.ERROR) { "FFmpeg: $msg" }
+                }
             }
+
+            var lastUpdate = System.currentTimeMillis()
+            val statCallback = StatisticsCallback { s ->
+                val now = System.currentTimeMillis()
+                val outTime = (s.time / 1000.0).toLong()
+
+                if (download.totalDuration <= 0L) {
+                    if (download.episode.totalSeconds > 0) {
+                        download.totalDuration = download.episode.totalSeconds
+                    } else {
+                        download.totalDuration = 1440L // Standard anime ~24 min fallback
+                    }
+                }
+
+                download.update(s.size, -1L, false)
+
+                if (download.totalDuration > 0 && outTime > 0) {
+                    val timeProgress = (100 * outTime / download.totalDuration).toInt().coerceIn(0, 99)
+                    if (timeProgress > download.progress) {
+                        download.progress = timeProgress
+                    }
+                }
+                // ANZ <--
+
+                if (now - lastUpdate > 500L) {
+                    lastUpdate = now
+                    notifier.onProgressChange(download)
+                    store.update(download)
+                }
+            }
+
+            return suspendCancellableCoroutine { continuation ->
+                val session = FFmpegKit.executeWithArgumentsAsync(
+                    ffmpegOptions,
+                    {
+                        if (ReturnCode.isSuccess(it.getReturnCode())) {
+                            // ANZ -->
+                            download.progress = 100
+                            // ANZ <--
+                            val finalFile = java.io.File(sandboxDir, "$filename.mkv")
+                            // INSTANT: renameTo works because both are in sandboxDir
+                            if (!tmpFile.renameTo(finalFile)) {
+                                // Backup: Copy if rename fails (unlikely)
+                                tmpFile.copyTo(finalFile, overwrite = true)
+                                tmpFile.delete()
+                            }
+                            continuation.resume(finalFile)
+                        } else {
+                            // ANZ -->
+                            tmpFile.delete()
+                            // ANZ <--
+                            if (ReturnCode.isCancel(it.getReturnCode())) {
+                                continuation.cancel()
+                            } else {
+                                continuation.resumeWithException(Exception("FFmpeg failed: ${it.getReturnCode()}"))
+                            }
+                        }
+                    },
+                    logCallback,
+                    statCallback,
+                )
+                continuation.invokeOnCancellation {
+                    session.cancel()
+                    // ANZ -->
+                    tmpFile.delete()
+                    // ANZ <--
+                }
+            }
+            // ANZ -->
+        } finally {
+            tempTrackFiles.forEach { it.delete() }
         }
+        // ANZ <--
     }
 
     // ANZ -->
     private fun getFFmpegOptions(
-        video: Video,
+        videoUrl: String,
+        audioTracks: List<Track>,
         headerString: String,
         ffmpegFilename: String,
         threadCount: Int = 4,
     ): Array<String> { // ANZ
-        fun MutableList<String>.addNetworkOptions() {
+        val needsHttps = videoUrl.startsWith("https", ignoreCase = true) ||
+            audioTracks.any { it.url.startsWith("https", ignoreCase = true) }
+        val caFilePath = if (needsHttps) ensureCaCertFile(context) else null
+
+        fun MutableList<String>.addNetworkOptions(isHttps: Boolean) {
             if (headerString.isNotBlank()) {
                 add("-headers")
                 add(headerString)
+            }
+            if (isHttps && caFilePath != null) {
+                add("-ca_file")
+                add(caFilePath)
+                add("-tls_verify")
+                add("1")
             }
             add("-reconnect")
             add("1")
@@ -1783,18 +1966,18 @@ class Downloader(
             add("-y")
 
             // Primary video input
-            if (video.videoUrl.startsWith("http", ignoreCase = true)) {
-                addNetworkOptions()
+            if (videoUrl.startsWith("http", ignoreCase = true)) {
+                addNetworkOptions(videoUrl.startsWith("https", ignoreCase = true))
             }
             add("-thread_queue_size")
             add("4096")
             add("-i")
-            add(video.videoUrl)
+            add(videoUrl)
 
             // Audio track inputs
-            video.audioTracks.forEach { track ->
+            audioTracks.forEach { track ->
                 if (track.url.startsWith("http", ignoreCase = true)) {
-                    addNetworkOptions()
+                    addNetworkOptions(track.url.startsWith("https", ignoreCase = true))
                 }
                 add("-thread_queue_size")
                 add("4096")
@@ -1805,7 +1988,7 @@ class Downloader(
             // Stream mapping
             add("-map")
             add("0:v")
-            video.audioTracks.indices.forEach { index ->
+            audioTracks.indices.forEach { index ->
                 add("-map")
                 add("${index + 1}:a")
             }
@@ -1831,7 +2014,7 @@ class Downloader(
             add(threadCount.toString())
 
             // Track metadata
-            video.audioTracks.forEachIndexed { i, t ->
+            audioTracks.forEachIndexed { i, t ->
                 if (t.lang.isNotBlank()) {
                     add("-metadata:s:a:$i")
                     add("title=${t.lang}")
@@ -1919,6 +2102,21 @@ class Downloader(
 }
 
 private const val MIN_DISK_SPACE = 200L * 1024 * 1024
+// ANZ -->
+private const val DIRECT_TRACK_RETRIES = 5
+
+private fun ensureCaCertFile(context: Context): String? {
+    val mpvDir = File(context.filesDir, MpvConfig.MPV_DIR).apply { mkdirs() }
+    val caFile = File(mpvDir, "cacert.pem")
+    if (caFile.exists() && caFile.length() > 0L) return caFile.absolutePath
+    return runCatching {
+        context.assets.open("cacert.pem").use { input ->
+            java.io.FileOutputStream(caFile).use { output -> input.copyTo(output) }
+        }
+        caFile.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+    }.getOrNull()
+}
+// ANZ <--
 
 // ANZ -->
 /** Result of a subtitle remux: the muxed file, plus the container its name must advertise. */

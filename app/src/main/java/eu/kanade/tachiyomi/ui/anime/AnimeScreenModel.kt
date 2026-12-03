@@ -35,6 +35,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -138,9 +139,11 @@ import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.InsertTrack
 import tachiyomi.i18n.MR
 import tachiyomi.source.localanime.LocalAnimeSource
+import tachiyomi.source.localanime.image.LocalAnimeSourceCoverManager
 import tachiyomi.source.localanime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.Instant
 import java.util.Calendar
 import kotlin.math.floor
 
@@ -180,6 +183,10 @@ class AnimeScreenModel(
     private val addTracks: AddTracks = Injekt.get(),
     private val setAnimeCategories: SetAnimeCategories = Injekt.get(),
     private val animeRepository: AnimeRepository = Injekt.get(),
+    // ANZ -->
+    private val coverCache: CoverCache = Injekt.get(),
+    private val coverManager: LocalAnimeSourceCoverManager = Injekt.get(),
+    // ANZ <--
     private val deleteEpisodes: tachiyomi.domain.episode.interactor.DeleteEpisodes = Injekt.get(),
     private val filterEpisodesForDownload: FilterEpisodesForDownload = Injekt.get(),
     internal val setAnimeViewerFlags: SetAnimeViewerFlags = Injekt.get(),
@@ -1138,11 +1145,25 @@ class AnimeScreenModel(
             val newTitle = if (title.isNullOrBlank()) anime.url else title.trim()
             val newAuthor = author?.trimOrNull()
             val newArtist = artist?.trimOrNull()
+            // ANZ -->
+            val newThumbnailUrl = thumbnailUrl?.trimOrNull()
+                ?: coverManager.find(anime.url)?.uri?.toString()
+            val thumbnailChanged = newThumbnailUrl != state.anime.thumbnailUrl ||
+                coverCache.hasCustomCover(state.anime.id)
+            val coverLastModified = if (thumbnailChanged) Instant.now().toEpochMilli() else null
+            val dbThumbnailUrl = newThumbnailUrl ?: "".takeIf { state.anime.ogThumbnailUrl != null }
+            if (thumbnailChanged) {
+                coverCache.deleteFromCache(state.anime, deleteCustomCover = true)
+            }
+            // ANZ <--
             val newDesc = description?.trimOrNull()
             anime = anime.copy(
                 ogTitle = newTitle,
                 ogAuthor = author?.trimOrNull(),
                 ogArtist = artist?.trimOrNull(),
+                // ANZ -->
+                ogThumbnailUrl = newThumbnailUrl ?: state.anime.ogThumbnailUrl,
+                // ANZ <--
                 ogDescription = description?.trimOrNull(),
                 ogGenre = tags?.nullIfEmpty(),
                 ogStatus = status ?: 0,
@@ -1156,6 +1177,10 @@ class AnimeScreenModel(
                         title = newTitle,
                         author = newAuthor,
                         artist = newArtist,
+                        // ANZ -->
+                        thumbnailUrl = dbThumbnailUrl,
+                        coverLastModified = coverLastModified,
+                        // ANZ <--
                         description = newDesc,
                         genre = tags,
                         status = status,
@@ -1164,13 +1189,21 @@ class AnimeScreenModel(
             }
         } else {
             val genre = if (!tags.isNullOrEmpty() && tags != state.anime.ogGenre) tags else null
+            // ANZ -->
+            val newThumbnailUrl = thumbnailUrl?.trimOrNull()
+            val resolvedThumbnailUrl = newThumbnailUrl ?: state.anime.ogThumbnailUrl
+            val thumbnailChanged = resolvedThumbnailUrl != state.anime.thumbnailUrl ||
+                (newThumbnailUrl != null && coverCache.hasCustomCover(state.anime.id))
+            // ANZ <--
             setCustomAnimeInfo.set(
                 CustomAnimeInfo(
                     state.anime.id,
                     title?.trimOrNull(),
                     author?.trimOrNull(),
                     artist?.trimOrNull(),
-                    thumbnailUrl?.trimOrNull(),
+                    // ANZ -->
+                    newThumbnailUrl,
+                    // ANZ <--
                     description?.trimOrNull(),
                     genre,
                     status.takeUnless { it == state.anime.ogStatus },
@@ -1178,6 +1211,14 @@ class AnimeScreenModel(
                     note?.trimOrNull(),
                 ),
             )
+            // ANZ -->
+            if (thumbnailChanged) {
+                coverCache.deleteFromCache(state.anime, deleteCustomCover = true)
+                screenModelScope.launchNonCancellable {
+                    updateAnime.awaitUpdateCoverLastModified(state.anime.id)
+                }
+            }
+            // ANZ <--
         }
     }
 
@@ -1253,10 +1294,12 @@ class AnimeScreenModel(
                     }
                 }
 
-                if (trackPreferences.trackOnAddingToLibrary().get() || trackPreferences.autoAddTrack().get()) {
+                // ANZ -->
+                if (trackPreferences.trackOnAddingToLibrary().get()) {
                     addTracks.bindEnhancedTrackers(anime, state.source)
+                }
 
-                    // ANZ -->
+                if (trackPreferences.autoAddTrack().get()) {
                     val tracks = getTracks.await(anime.id)
                     var localTrack = tracks.find { it.trackerId == TrackerManager.LOCAL }
                     if (localTrack == null) {
@@ -1278,8 +1321,8 @@ class AnimeScreenModel(
                         localTrack = localTrack.copy(status = eu.kanade.tachiyomi.data.track.local.LocalTracker.PLAN_TO_WATCH)
                     }
                     localTrack?.let { insertTrack.await(it) }
-                    // ANZ <--
                 }
+                // ANZ <--
 
                 syncAnimeOnAdd(anime)
             }
