@@ -303,8 +303,6 @@ object SettingsDownloadScreen : SearchableSettings {
         // ANZ -->
         val concurrentDownloadsPref = downloadPreferences.concurrentDownloads()
         val concurrentDownloads by concurrentDownloadsPref.collectAsState()
-        val downloadThreadsPref = downloadPreferences.downloadThreads()
-        val downloadThreads by downloadThreadsPref.collectAsState()
         // ANZ <--
         return Preference.PreferenceGroup(
             title = "Internal Downloader",
@@ -321,16 +319,10 @@ object SettingsDownloadScreen : SearchableSettings {
                     onValueChanged = { true },
                     onValueChangeFinished = { concurrentDownloadsPref.set(it) },
                 ),
-                Preference.PreferenceItem.SliderPreference(
-                    value = downloadThreads,
-                    min = 1,
-                    max = MAX_DOWNLOAD_THREADS,
-                    steps = 0,
-                    showPill = true,
+                Preference.PreferenceItem.ListPreference(
+                    pref = downloadPreferences.downloadThreads(),
                     title = "Number of threads",
-                    subtitle = null,
-                    onValueChanged = { true },
-                    onValueChangeFinished = { downloadThreadsPref.set(it) },
+                    entries = (1..MAX_DOWNLOAD_THREADS).associateWith { it.toString() }.toImmutableMap(),
                 ),
                 // ANZ <--
                 // ANZ -->
@@ -401,6 +393,6 @@ object SettingsDownloadScreen : SearchableSettings {
     private const val KIB_PER_MIB = 1024
     private const val MAX_CONCURRENT_DOWNLOADS = 10
     private const val CONCURRENT_DOWNLOADS_STEPS = 8
-    private const val MAX_DOWNLOAD_THREADS = 32
+    private const val MAX_DOWNLOAD_THREADS = 64
     // ANZ <--
 }
