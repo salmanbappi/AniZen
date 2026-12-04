@@ -73,8 +73,8 @@ class DownloadPreferences(
     fun remuxSidecarSubtitles() = preferenceStore.getBoolean("pref_remux_sidecar_subtitles", false)
 
     companion object {
-        private const val DEFAULT_CONCURRENT_DOWNLOADS = 2
-        private const val DEFAULT_DOWNLOAD_THREADS = 4
+        private const val DEFAULT_CONCURRENT_DOWNLOADS = 5
+        private const val DEFAULT_DOWNLOAD_THREADS = 8
     }
     // ANZ <--
 }

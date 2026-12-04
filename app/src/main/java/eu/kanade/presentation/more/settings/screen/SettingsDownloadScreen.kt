@@ -317,7 +317,7 @@ object SettingsDownloadScreen : SearchableSettings {
                     steps = CONCURRENT_DOWNLOADS_STEPS,
                     showPill = true,
                     title = "Concurrent downloads",
-                    subtitle = "Episodes to download simultaneously (up to 4 total)",
+                    subtitle = "Episodes to download simultaneously (up to 10)",
                     onValueChanged = { true },
                     onValueChangeFinished = { concurrentDownloadsPref.set(it) },
                 ),
@@ -325,10 +325,10 @@ object SettingsDownloadScreen : SearchableSettings {
                     value = downloadThreads,
                     min = 1,
                     max = MAX_DOWNLOAD_THREADS,
-                    steps = DOWNLOAD_THREADS_STEPS,
+                    steps = 0,
                     showPill = true,
                     title = "Download threads",
-                    subtitle = "Max connections per episode (auto-scaled for server and RAM)",
+                    subtitle = "Max connections per episode (up to 32, auto-scaled on rate limit or low RAM)",
                     onValueChanged = { true },
                     onValueChangeFinished = { downloadThreadsPref.set(it) },
                 ),
@@ -395,9 +395,8 @@ object SettingsDownloadScreen : SearchableSettings {
 
     // ANZ -->
     private const val KIB_PER_MIB = 1024
-    private const val MAX_CONCURRENT_DOWNLOADS = 4
-    private const val CONCURRENT_DOWNLOADS_STEPS = 2
-    private const val MAX_DOWNLOAD_THREADS = 8
-    private const val DOWNLOAD_THREADS_STEPS = 6
+    private const val MAX_CONCURRENT_DOWNLOADS = 10
+    private const val CONCURRENT_DOWNLOADS_STEPS = 8
+    private const val MAX_DOWNLOAD_THREADS = 32
     // ANZ <--
 }

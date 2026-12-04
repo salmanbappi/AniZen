@@ -1761,12 +1761,13 @@ class Downloader(
 
         val initialDoneBytes = completedChunks.sumOf { idx -> rangeChunkLength(idx, totalSize, chunkSize) }
         val downloadedBytes = LongAdder().apply { add(initialDoneBytes) }
-        download.activeThreads = initialConns
+        val workerCount = initialConns.coerceIn(1, minOf(MAX_CONNS_PER_EPISODE, numChunks.coerceAtLeast(1)))
+        download.activeThreads = workerCount
         download.update(initialDoneBytes, totalSize, false)
         notifyProgress(download)
 
         val nextChunkIdx = AtomicInteger(0)
-        val maxConnsLimit = AtomicInteger(initialConns.coerceIn(1, MAX_CONNS_PER_EPISODE))
+        val maxConnsLimit = AtomicInteger(workerCount)
         val lastUpdateMs = AtomicLong(System.currentTimeMillis())
         val ckptLock = Any()
         val sourceKey = sourceKey(download)
@@ -1776,7 +1777,7 @@ class Downloader(
             RandomAccessFile(tempFile, "rw").use { raf ->
                 val fileChannel = raf.channel
                 coroutineScope {
-                    val workers = List(initialConns) { workerIdx ->
+                    val workers = List(workerCount) { workerIdx ->
                         async {
                             while (isActive) {
                                 if (download.status == Download.State.PAUSED) throw CancellationException()
@@ -2495,13 +2496,13 @@ class Downloader(
         val segmentIndex = AtomicInteger(0)
         val lastUpdateMs = AtomicLong(System.currentTimeMillis())
         val host = hostFromUrl(streamUrl).orEmpty()
-        val initialConns = calculateDynamicConcurrency(host)
+        val totalSegments = initialPlaylist.segments.size
+        val initialConns = calculateDynamicConcurrency(host).coerceAtMost(totalSegments.coerceAtLeast(1))
         val maxConnsLimit = AtomicInteger(initialConns)
         if (trackProgress) {
             download.activeThreads = initialConns
         }
 
-        val totalSegments = initialPlaylist.segments.size
         coroutineScope {
             repeat(initialConns) { workerIdx ->
                 launch {
@@ -3476,7 +3477,7 @@ class Downloader(
         val segmentIndex = AtomicInteger(0)
         val lastUpdateMs = AtomicLong(System.currentTimeMillis())
         val host = hostFromUrl(media.segments.first().url).orEmpty()
-        val initialConns = calculateDynamicConcurrency(host)
+        val initialConns = calculateDynamicConcurrency(host).coerceAtMost(totalSegments.coerceAtLeast(1))
         val maxConnsLimit = AtomicInteger(initialConns)
         if (trackProgress) {
             download.activeThreads = initialConns
@@ -4252,14 +4253,14 @@ private const val ENGINE_HLS = "HLS"
 private const val ENGINE_DASH = "DASH"
 private const val ENGINE_TORRENT = "Torrent"
 private const val BACKUP_DIR_SUFFIX = "_bak"
-private const val MAX_GLOBAL_CONNECTIONS = 12
-private const val MAX_GLOBAL_EPISODES = 4
-private const val MAX_PER_SOURCE_EPISODES = 3
+private const val MAX_GLOBAL_CONNECTIONS = 64
+private const val MAX_GLOBAL_EPISODES = 10
+private const val MAX_PER_SOURCE_EPISODES = 10
 private const val KIB_BYTES = 1_024L
-private const val MAX_CONNS_PER_EPISODE = 4
-private const val LOW_RAM_CONNS_PER_EPISODE = 2
+private const val MAX_CONNS_PER_EPISODE = 32
+private const val LOW_RAM_CONNS_PER_EPISODE = 8
 private const val WRITE_BUFFER_BYTES = 512 * 1024
-private const val BUFFER_POOL_CAPACITY = 32
+private const val BUFFER_POOL_CAPACITY = 64
 private const val RANGE_CHUNK_BYTES = 1024L * 1024L
 private const val LARGE_RANGE_CHUNK_BYTES = 2L * 1024L * 1024L
 private const val LARGE_FILE_THRESHOLD_BYTES = 256L * 1024L * 1024L
@@ -4283,7 +4284,7 @@ private const val EXTERNAL_HANDOFF_DELAY_MS = 1_500L
 private const val CHANNEL_TRANSFER_CHUNK_BYTES = 4L * 1024L * 1024L
 private const val FFMPEG_SPACE_FACTOR = 1.5
 private const val MIN_DASH_THREADS = 3
-private const val MAX_DASH_THREADS = 16
+private const val MAX_DASH_THREADS = 8
 private const val MAX_LOG_BUFFER_CHARS = 2_000
 private const val LOG_BUFFER_TRIM_CHARS = 1_000
 private const val SECONDS_PER_HOUR = 3_600L
