@@ -134,12 +134,13 @@ object SubtitleDownloader {
             if (file == null || !file.exists() || file.length() <= 0L) return false
             val head = ByteArray(SUBTITLE_PROBE_BYTES)
             val read = file.openInputStream().use { it.read(head) }
-            read > 0 && DownloadHttpPolicy.isValidSubtitlePayload(
-                contentType = file.type,
-                headBytes = head,
-                length = read,
-                extension = getCleanExtension(filename),
-            )
+            read > 0 &&
+                DownloadHttpPolicy.isValidSubtitlePayload(
+                    contentType = file.type,
+                    headBytes = head,
+                    length = read,
+                    extension = getCleanExtension(filename),
+                )
             // ANZ <--
         } catch (e: Exception) {
             false
@@ -320,12 +321,13 @@ object SubtitleDownloader {
         if (!file.exists() || file.length() <= 0L) return false
         val head = ByteArray(SUBTITLE_PROBE_BYTES)
         val read = file.inputStream().use { it.read(head) }
-        return read > 0 && DownloadHttpPolicy.isValidSubtitlePayload(
-            contentType = contentType,
-            headBytes = head,
-            length = read,
-            extension = ext,
-        )
+        return read > 0 &&
+            DownloadHttpPolicy.isValidSubtitlePayload(
+                contentType = contentType,
+                headBytes = head,
+                length = read,
+                extension = ext,
+            )
     }
 
     private fun resolveUniqueUniFilename(
