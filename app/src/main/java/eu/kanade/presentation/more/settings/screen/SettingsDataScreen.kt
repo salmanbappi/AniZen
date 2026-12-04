@@ -58,6 +58,9 @@ import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveSyncService
+import kotlinx.coroutines.flow.collectLatest
+import tachiyomi.domain.storage.service.StorageManager.Companion.allowAccessStorage
+import tachiyomi.domain.storage.service.StorageManager.Companion.directoryAccessible
 import eu.kanade.tachiyomi.ui.storage.StorageScreen
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
@@ -148,6 +151,9 @@ object SettingsDataScreen : SearchableSettings {
                 }
 
                 UniFile.fromUri(context, uri)?.let {
+                    // ANZ -->
+                    storageDirPref.set("") // Trigger recompose
+                    // ANZ <--
                     storageDirPref.set(it.uri.toString())
                 }
             }
@@ -161,7 +167,20 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val storageDir by storageDirPref.collectAsState()
 
-        if (!storageDirPref.isSet()) {
+        // ANZ -->
+        var locationValid by remember(storageDir) {
+            mutableStateOf(directoryAccessible(context, storageDir))
+        }
+
+        LaunchedEffect(storageDir) {
+            storageDirPref.changes()
+                .collectLatest {
+                    locationValid = directoryAccessible(context, storageDir)
+                }
+        }
+
+        if (!locationValid) {
+            // ANZ <--
             return stringResource(MR.strings.no_location_set)
         }
 
@@ -177,14 +196,21 @@ object SettingsDataScreen : SearchableSettings {
     ): Preference.PreferenceItem.TextPreference {
         val context = LocalContext.current
         val pickStorageLocation = storageLocationPicker(storagePreferences.baseStorageDirectory())
+        // ANZ -->
+        val storagePref = storagePreferences.baseStorageDirectory()
+        // ANZ <--
 
         return Preference.PreferenceItem.TextPreference(
             title = stringResource(MR.strings.pref_storage_location),
-            subtitle = storageLocationText(storagePreferences.baseStorageDirectory()),
+            subtitle = storageLocationText(/* ANZ --> */storagePref/* ANZ <-- */),
             onClick = {
                 try {
-                    pickStorageLocation.launch(null)
-                } catch (e: ActivityNotFoundException) {
+                    // ANZ -->
+                    allowAccessStorage(context, storagePref) {
+                        // ANZ <--
+                        pickStorageLocation.launch(null)
+                    }
+                } catch (_: Exception) {
                     context.toast(MR.strings.file_picker_error)
                 }
             },
