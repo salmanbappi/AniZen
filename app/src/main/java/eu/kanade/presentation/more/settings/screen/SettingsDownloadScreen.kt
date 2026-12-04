@@ -79,7 +79,7 @@ object SettingsDownloadScreen : SearchableSettings {
             ),
             // ANZ -->
             Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.download_speed_limit),
+                title = "Download speed limit",
                 subtitle = when {
                     speedLimit <= 0 -> stringResource(MR.strings.off)
                     speedLimit >= KIB_PER_MIB -> {
@@ -316,8 +316,8 @@ object SettingsDownloadScreen : SearchableSettings {
                     max = MAX_CONCURRENT_DOWNLOADS,
                     steps = CONCURRENT_DOWNLOADS_STEPS,
                     showPill = true,
-                    title = "Concurrent downloads",
-                    subtitle = "Episodes to download simultaneously (up to 10)",
+                    title = "Concurrent source downloads",
+                    subtitle = null,
                     onValueChanged = { true },
                     onValueChangeFinished = { concurrentDownloadsPref.set(it) },
                 ),
@@ -327,8 +327,8 @@ object SettingsDownloadScreen : SearchableSettings {
                     max = MAX_DOWNLOAD_THREADS,
                     steps = 0,
                     showPill = true,
-                    title = "Download threads",
-                    subtitle = "Max connections per episode (up to 32, auto-scaled on rate limit or low RAM)",
+                    title = "Number of threads",
+                    subtitle = null,
                     onValueChanged = { true },
                     onValueChangeFinished = { downloadThreadsPref.set(it) },
                 ),
@@ -353,7 +353,9 @@ object SettingsDownloadScreen : SearchableSettings {
     ) {
         AlertDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text(stringResource(MR.strings.download_speed_limit)) },
+            // ANZ -->
+            title = { Text("Download speed limit") },
+            // ANZ <--
             text = {
                 Column {
                     Row(
@@ -364,7 +366,9 @@ object SettingsDownloadScreen : SearchableSettings {
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         OutlinedNumericChooser(
-                            label = stringResource(MR.strings.download_speed_limit),
+                            // ANZ -->
+                            label = "Download speed limit",
+                            // ANZ <--
                             placeholder = "0",
                             suffix = "KiB/s",
                             value = initialValue,
