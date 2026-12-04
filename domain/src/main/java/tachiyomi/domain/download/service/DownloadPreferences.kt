@@ -53,8 +53,10 @@ class DownloadPreferences(
     fun numberOfDownloads() = preferenceStore.getInt("download_slots", 1)
     fun downloadSpeedLimit() = preferenceStore.getInt("download_speed_limit", 0)
 
-    fun concurrentDownloads() = preferenceStore.getInt("concurrent_downloads", 1)
-    fun downloadThreads() = preferenceStore.getInt("download_threads", 8)
+    // ANZ -->
+    fun concurrentDownloads() = preferenceStore.getInt("concurrent_downloads", DEFAULT_CONCURRENT_DOWNLOADS)
+    fun downloadThreads() = preferenceStore.getInt("download_threads", DEFAULT_DOWNLOAD_THREADS)
+    // ANZ <--
 
     fun alwaysUseInternalDownloader() = preferenceStore.getBoolean("always_use_internal_downloader", false)
 
@@ -69,5 +71,10 @@ class DownloadPreferences(
 
     // ANZ -->
     fun remuxSidecarSubtitles() = preferenceStore.getBoolean("pref_remux_sidecar_subtitles", false)
+
+    companion object {
+        private const val DEFAULT_CONCURRENT_DOWNLOADS = 2
+        private const val DEFAULT_DOWNLOAD_THREADS = 4
+    }
     // ANZ <--
 }
