@@ -34,9 +34,9 @@ data class Download(
     val statusFlow = _statusFlow.asStateFlow()
 
     // ANZ -->
+    // ANZ <--
     @Transient
     @Volatile
-    // ANZ <--
     var status: State = State.NOT_DOWNLOADED
         set(value) {
             if (field == value) return
@@ -51,9 +51,9 @@ data class Download(
     val progressFlow = progressStateFlow.asStateFlow()
 
     // ANZ -->
+    // ANZ <--
     @Transient
     @Volatile
-    // ANZ <--
     var progress: Int = 0
         set(value) {
             // PRO-LEVEL: Prevent StateFlow flood by only updating on actual integer changes
@@ -125,6 +125,7 @@ data class Download(
 
     // PERFORMANCE: Atomic accumulators for lock-free metric updates
     private val totalBytesAccumulator = AtomicLong(0)
+
     // ANZ -->
     private val lastUpdateTime = AtomicLong(System.currentTimeMillis())
     private val lastBytesRead = AtomicLong(0)

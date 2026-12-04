@@ -250,7 +250,8 @@ object HlsPlaylistParser {
         val isMaster = lines.any { line ->
             val trimmed = line.trim()
             trimmed.startsWith("#EXT-X-STREAM-INF:") || trimmed.startsWith("#EXT-X-MEDIA:")
-        } && lines.none { it.trim().startsWith("#EXTINF:") }
+        } &&
+            lines.none { it.trim().startsWith("#EXTINF:") }
 
         return if (isMaster) {
             parseMaster(playlistUrl, lines)
