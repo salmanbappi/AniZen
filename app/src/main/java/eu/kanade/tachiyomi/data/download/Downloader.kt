@@ -719,17 +719,19 @@ class Downloader(
         val isTorrent = lowerUrl.startsWith("magnet:") ||
             lowerUrl.endsWith(".torrent") ||
             mime == "application/x-bittorrent"
-        val isDashType = video.type == VideoType.DASH || mime == "application/dash+xml"
-        val isDashUrl = lowerUrl.contains(".mpd") || (lowerUrl.contains("/playback/") && !lowerUrl.contains(".mp4"))
-        val isDash = isDashType || isDashUrl
-        val isHls = video.type == VideoType.HLS ||
+        val isExplicitDash = video.type == VideoType.DASH ||
+            mime == "application/dash+xml" ||
+            lowerUrl.contains(".mpd")
+        val isExplicitHls = video.type == VideoType.HLS ||
             mime == "application/vnd.apple.mpegurl" ||
             mime == "application/x-mpegurl" ||
             isHlsUrl(url)
+        val needsFfmpegMux = video.audioTracks.isNotEmpty() || video.ffmpegStreamArgs.isNotEmpty()
         return when {
             isTorrent -> ENGINE_TORRENT
-            isDash || video.audioTracks.isNotEmpty() || video.ffmpegStreamArgs.isNotEmpty() -> ENGINE_DASH
-            isHls -> ENGINE_HLS
+            isExplicitDash -> ENGINE_DASH
+            isExplicitHls -> if (video.ffmpegStreamArgs.isNotEmpty()) ENGINE_DASH else ENGINE_HLS
+            needsFfmpegMux -> ENGINE_DASH
             else -> ENGINE_NORMAL
         }
     }
@@ -1626,18 +1628,29 @@ class Downloader(
                         if (res.isSuccessful) RangeProbeResult.fromHeadResponse(res) else null
                     }
                 }
-                val finalProbe = if (headProbe != null && headProbe.supportsRange && headProbe.contentLength > 0L) {
+                if (headProbe != null && detectEngineType(video, headProbe.contentType) != ENGINE_NORMAL) {
+                    return headProbe
+                }
+                val mightBeSmallManifest = headProbe != null && headProbe.contentLength in 1L..MAX_MANIFEST_PROBE_BYTES
+                val needsRangeGet = headProbe == null ||
+                    !headProbe.supportsRange ||
+                    headProbe.contentLength <= 0L ||
+                    mightBeSmallManifest
+                val finalProbe = if (!needsRangeGet && headProbe != null) {
                     headProbe
                 } else {
                     globalConnectionSemaphore.withPermit {
                         val req = Request.Builder()
                             .url(video.videoUrl)
                             .headers(headers)
-                            .header("Range", "bytes=0-0")
+                            .header("Range", PROBE_RANGE_HEADER)
                             .build()
                         client.newCall(req).execute().use { res ->
                             checkProbeStatus(res, sourceKey, host, reqEpoch)
                             val sniff = readProbeSniffBytes(res)
+                            detectManifestReroute(sniff.first, sniff.second)?.let { rerouteType ->
+                                throw RerouteEngineException(rerouteType)
+                            }
                             if (DownloadHttpPolicy.isLikelyHtmlOrCorrupt(res.header("Content-Type"), sniff.first, sniff.second)) {
                                 throw CaptivePortalException("Probe received HTML/corrupt payload")
                             }
@@ -1663,6 +1676,8 @@ class Downloader(
                 store.update(download, force = true)
                 return finalProbe.copy(contentLength = resolvedSize)
             } catch (e: CancellationException) {
+                throw e
+            } catch (e: RerouteEngineException) {
                 throw e
             } catch (e: UrlExpiredHttpException) {
                 video = refreshExpiredVideoUrl(download, e.epoch, httpServerHolder)
@@ -1710,8 +1725,14 @@ class Downloader(
     private fun readProbeSniffBytes(res: Response): Pair<ByteArray, Int> {
         val body = res.body ?: return ByteArray(0) to 0
         val buf = ByteArray(PROBE_SNIFF_BYTES)
-        val read = body.byteStream().read(buf)
-        return buf to read.coerceAtLeast(0)
+        val stream = body.byteStream()
+        var total = 0
+        while (total < buf.size) {
+            val r = stream.read(buf, total, buf.size - total)
+            if (r <= 0) break
+            total += r
+        }
+        return buf to total
     }
 
     private suspend fun downloadDirectMultiRange(
@@ -2134,6 +2155,7 @@ class Downloader(
                             append = isResuming,
                             contentType = contentType,
                             validateHeader = actualStart == 0L,
+                            allowManifestReroute = !isTorrentStream && actualStart == 0L,
                             download = download,
                             initialOffset = actualStart,
                             totalSize = totalSize,
@@ -2159,6 +2181,7 @@ class Downloader(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RerouteEngineException) {
+                tempFile.delete()
                 throw e
             } catch (e: RetryFromScratchException) {
                 lastError = e
@@ -2200,6 +2223,7 @@ class Downloader(
         download: Download,
         initialOffset: Long,
         totalSize: Long,
+        allowManifestReroute: Boolean = false,
     ): Long {
         val batchBuffer = BufferPool.obtain()
         val rateLimiter = episodeRateLimiters[download.episode.id]
@@ -2220,9 +2244,7 @@ class Downloader(
 
                     if (batchPos == batchBuffer.size) {
                         if (!headerChecked) {
-                            if (DownloadHttpPolicy.isLikelyHtmlOrCorrupt(contentType, batchBuffer, batchPos)) {
-                                throw CaptivePortalException("HTML/corrupt response disguised as media")
-                            }
+                            validateInitialStreamBuffer(contentType, batchBuffer, batchPos, allowManifestReroute)
                             headerChecked = true
                         }
                         out.write(batchBuffer, 0, batchPos)
@@ -2244,8 +2266,8 @@ class Downloader(
                 }
 
                 if (batchPos > 0) {
-                    if (!headerChecked && DownloadHttpPolicy.isLikelyHtmlOrCorrupt(contentType, batchBuffer, batchPos)) {
-                        throw CaptivePortalException("HTML/corrupt response disguised as media")
+                    if (!headerChecked) {
+                        validateInitialStreamBuffer(contentType, batchBuffer, batchPos, allowManifestReroute)
                     }
                     out.write(batchBuffer, 0, batchPos)
                     bytesThisCall += batchPos
@@ -2626,29 +2648,59 @@ class Downloader(
         }
 
         val audioUri = selection.audioRendition?.uri
-        if (trackProgress && !audioUri.isNullOrBlank()) {
-            val audioFile = downloadHlsStreamToFile(
-                streamUrl = audioUri,
-                headers = activeHeaders,
-                sandboxDir = sandboxDir,
-                filename = "${filename}_hls_audio",
-                download = download,
-                partPrefix = "${filename}_audio_",
-                trackProgress = false,
-                httpServerHolder = httpServerHolder,
-            )
-            val muxedMkv = File(sandboxDir, "$filename.mkv")
+        val externalAudioTracks = if (trackProgress) download.video?.audioTracks.orEmpty() else emptyList()
+        if (trackProgress && (!audioUri.isNullOrBlank() || externalAudioTracks.isNotEmpty())) {
+            val audioFiles = mutableListOf<File>()
+            val audioLanguages = mutableListOf<String>()
+            val tempTrackFiles = mutableListOf<File>()
             try {
-                muxLocalTracksWithFFmpeg(
-                    download = download,
-                    videoFile = mergedRawFile,
-                    audioFiles = listOf(audioFile),
-                    outputFile = muxedMkv,
-                )
-                mergedRawFile.delete()
-                outputFile = muxedMkv
+                if (!audioUri.isNullOrBlank()) {
+                    val hlsAudioFile = downloadHlsStreamToFile(
+                        streamUrl = audioUri,
+                        headers = activeHeaders,
+                        sandboxDir = sandboxDir,
+                        filename = "${filename}_hls_audio",
+                        download = download,
+                        partPrefix = "${filename}_audio_",
+                        trackProgress = false,
+                        httpServerHolder = httpServerHolder,
+                    )
+                    tempTrackFiles.add(hlsAudioFile)
+                    audioFiles.add(hlsAudioFile)
+                    val renditionLabel = selection.audioRendition?.language
+                        ?: selection.audioRendition?.name.orEmpty()
+                    audioLanguages.add(renditionLabel)
+                }
+                externalAudioTracks.forEachIndexed { index, track ->
+                    val audioFile = resolveFFmpegInputFile(
+                        streamUrl = track.url,
+                        headers = activeHeaders,
+                        sandboxDir = sandboxDir,
+                        trackName = "${filename}_ext_audio_$index",
+                        download = download,
+                        tempFiles = tempTrackFiles,
+                        trackProgress = false,
+                        httpServerHolder = httpServerHolder,
+                    )
+                    if (audioFile != null && audioFile.exists()) {
+                        audioFiles.add(audioFile)
+                        audioLanguages.add(track.lang)
+                    }
+                }
+                if (audioFiles.isNotEmpty()) {
+                    val muxedMkv = File(sandboxDir, "$filename.mkv")
+                    muxLocalTracksWithFFmpeg(
+                        download = download,
+                        videoFile = mergedRawFile,
+                        audioFiles = audioFiles,
+                        outputFile = muxedMkv,
+                        audioLanguages = audioLanguages,
+                    )
+                    mergedRawFile.delete()
+                    outputFile = muxedMkv
+                }
             } finally {
-                audioFile.delete()
+                tempTrackFiles.forEach { it.delete() }
             }
         } else if (trackProgress && activePlaylist.hasDiscontinuity) {
             val remuxedMkv = File(sandboxDir, "$filename.mkv")
@@ -2981,14 +3033,20 @@ class Downloader(
                     networkHelper.downloadClient.newCall(req).execute().use { res ->
                         checkProbeStatus(res, sourceKey, host, download.urlEpoch)
                         if (!res.isSuccessful) throw IOException("Failed to fetch track: ${res.code}")
+                        val contentType = res.header("Content-Type")
+                        val mime = contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                        if (mime == "application/vnd.apple.mpegurl" || mime == "application/x-mpegurl") {
+                            throw RerouteEngineException(ENGINE_HLS)
+                        }
                         val expectedLen = res.header("Content-Length")?.toLongOrNull() ?: -1L
                         val body = res.body ?: throw IOException("Empty track body")
                         val written = streamBatchedToFile(
                             stream = body.byteStream(),
                             outFile = outFile,
                             append = false,
-                            contentType = res.header("Content-Type"),
+                            contentType = contentType,
                             validateHeader = true,
+                            allowManifestReroute = true,
                             download = download,
                             initialOffset = 0L,
                             totalSize = expectedLen,
@@ -3321,7 +3379,7 @@ class Downloader(
                 audioInputs.add(localAudioFile)
             }
             for ((index, track) in video.audioTracks.withIndex()) {
-                val resolvedPath = resolveFFmpegInputUrl(
+                val audioFile = resolveFFmpegInputFile(
                     streamUrl = track.url,
                     headers = currentHeaders,
                     sandboxDir = sandboxDir,
@@ -3331,8 +3389,7 @@ class Downloader(
                     trackProgress = false,
                     httpServerHolder = httpServerHolder,
                 )
-                val f = File(resolvedPath)
-                if (f.exists()) audioInputs.add(f)
+                if (audioFile != null && audioFile.exists()) audioInputs.add(audioFile)
             }
 
             val finalMkv = File(sandboxDir, "$filename.mkv")
@@ -3620,7 +3677,7 @@ class Downloader(
     }
 
     @Suppress("LongParameterList")
-    private suspend fun resolveFFmpegInputUrl(
+    private suspend fun resolveFFmpegInputFile(
         streamUrl: String,
         headers: Headers,
         sandboxDir: File,
@@ -3629,9 +3686,9 @@ class Downloader(
         tempFiles: MutableList<File>,
         trackProgress: Boolean,
         httpServerHolder: AtomicReference<HttpServer?>? = null,
-    ): String {
+    ): File? {
         if (!streamUrl.startsWith("http", ignoreCase = true) || streamUrl.contains(".mpd", ignoreCase = true)) {
-            return streamUrl
+            return null
         }
         val localFile = if (isHlsUrl(streamUrl)) {
             downloadHlsStreamToFile(
@@ -3645,15 +3702,53 @@ class Downloader(
                 httpServerHolder = httpServerHolder,
             )
         } else {
-            downloadDirectTrackToFile(
-                download = download,
-                streamUrl = streamUrl,
-                headers = headers,
-                sandboxDir = sandboxDir,
-                filename = trackName,
-            )
+            try {
+                downloadDirectTrackToFile(
+                    download = download,
+                    streamUrl = streamUrl,
+                    headers = headers,
+                    sandboxDir = sandboxDir,
+                    filename = trackName,
+                )
+            } catch (e: RerouteEngineException) {
+                if (e.newEngineType != ENGINE_HLS) throw e
+                downloadHlsStreamToFile(
+                    streamUrl = streamUrl,
+                    headers = headers,
+                    sandboxDir = sandboxDir,
+                    filename = trackName,
+                    download = download,
+                    partPrefix = "${trackName}_",
+                    trackProgress = trackProgress,
+                    httpServerHolder = httpServerHolder,
+                )
+            }
         }
         tempFiles.add(localFile)
+        return localFile
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun resolveFFmpegInputUrl(
+        streamUrl: String,
+        headers: Headers,
+        sandboxDir: File,
+        trackName: String,
+        download: Download,
+        tempFiles: MutableList<File>,
+        trackProgress: Boolean,
+        httpServerHolder: AtomicReference<HttpServer?>? = null,
+    ): String {
+        val localFile = resolveFFmpegInputFile(
+            streamUrl = streamUrl,
+            headers = headers,
+            sandboxDir = sandboxDir,
+            trackName = trackName,
+            download = download,
+            tempFiles = tempFiles,
+            trackProgress = trackProgress,
+            httpServerHolder = httpServerHolder,
+        ) ?: return streamUrl
         return UniFile.fromFile(localFile)?.toFFmpegString(context) ?: localFile.absolutePath
     }
     // ANZ <--
@@ -4170,6 +4265,8 @@ private const val LARGE_RANGE_CHUNK_BYTES = 2L * 1024L * 1024L
 private const val LARGE_FILE_THRESHOLD_BYTES = 256L * 1024L * 1024L
 private const val MULTI_RANGE_MIN_SIZE = 2L * 1024L * 1024L
 private const val PROBE_SNIFF_BYTES = 512
+private const val PROBE_RANGE_HEADER = "bytes=0-511"
+private const val MAX_MANIFEST_PROBE_BYTES = 1024L * 1024L
 private const val SKIP_SCRATCH_BYTES = 8 * 1024
 private const val AES_128_KEY_BYTES = 16
 private const val MAX_MASTER_PLAYLIST_DEPTH = 4
@@ -4231,6 +4328,33 @@ private val ACTIVE_OR_QUEUED_STATES = setOf(
 )
 
 private fun isActiveOrQueuedState(state: Download.State): Boolean = state in ACTIVE_OR_QUEUED_STATES
+
+private fun detectManifestReroute(bytes: ByteArray, length: Int): String? {
+    val len = minOf(length, PROBE_SNIFF_BYTES)
+    if (len <= 0) return null
+    val text = String(bytes, 0, len, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+    return when {
+        text.startsWith("#EXTM3U") -> ENGINE_HLS
+        text.contains("<MPD", ignoreCase = true) -> ENGINE_DASH
+        else -> null
+    }
+}
+
+private fun validateInitialStreamBuffer(
+    contentType: String?,
+    buffer: ByteArray,
+    length: Int,
+    allowManifestReroute: Boolean,
+) {
+    if (allowManifestReroute) {
+        detectManifestReroute(buffer, length)?.let { rerouteType ->
+            throw RerouteEngineException(rerouteType)
+        }
+    }
+    if (DownloadHttpPolicy.isLikelyHtmlOrCorrupt(contentType, buffer, length)) {
+        throw CaptivePortalException("HTML/corrupt response disguised as media")
+    }
+}
 
 private fun sourceKey(download: Download): String = "source:${download.source.id}"
 
