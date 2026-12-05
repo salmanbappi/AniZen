@@ -29,8 +29,14 @@ class DantotsuApiException(val statusCode: Int, message: String) : IOException(m
 
 class DantotsuCommentsApi(
     networkHelper: NetworkHelper,
-    private val json: Json,
+    json: Json,
 ) {
+    private val commentJson = Json(json) {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        coerceInputValues = true
+        isLenient = true
+    }
 
     private val client = networkHelper.client.newBuilder()
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -54,7 +60,7 @@ class DantotsuCommentsApi(
             .post(body)
             .build()
         val raw = executeWithGuards(request)
-        json.decodeFromString<DantotsuAuthResponse>(raw)
+        commentJson.decodeFromString<DantotsuAuthResponse>(raw)
     }
 
     suspend fun getCurrentUser(authToken: String): DantotsuUser = withIOContext {
@@ -62,7 +68,7 @@ class DantotsuCommentsApi(
             .get()
             .build()
         val raw = executeWithGuards(request)
-        json.decodeFromString<DantotsuUserResponse>(raw).user
+        commentJson.decodeFromString<DantotsuUserResponse>(raw).user
     }
 
     suspend fun getComments(
@@ -82,7 +88,7 @@ class DantotsuCommentsApi(
             .get()
             .build()
         val raw = executeWithGuards(request)
-        json.decodeFromString<DantotsuCommentsPage>(raw)
+        commentJson.decodeFromString<DantotsuCommentsPage>(raw)
     }
 
     suspend fun getReplies(
@@ -94,7 +100,7 @@ class DantotsuCommentsApi(
             .get()
             .build()
         val raw = executeWithGuards(request)
-        json.decodeFromString<DantotsuCommentsPage>(raw)
+        commentJson.decodeFromString<DantotsuCommentsPage>(raw)
     }
 
     suspend fun postComment(
@@ -119,10 +125,10 @@ class DantotsuCommentsApi(
             .build()
         val raw = executeWithGuards(request)
         runCatching {
-            val parsed = json.decodeFromString<DantotsuPostCommentResponse>(raw)
+            val parsed = commentJson.decodeFromString<DantotsuPostCommentResponse>(raw)
             parsed.comment
         }.getOrNull() ?: runCatching {
-            json.decodeFromString<DantotsuComment>(raw)
+            commentJson.decodeFromString<DantotsuComment>(raw)
         }.getOrNull()
     }
 

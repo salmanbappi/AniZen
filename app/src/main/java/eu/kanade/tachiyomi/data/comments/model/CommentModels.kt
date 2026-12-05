@@ -4,19 +4,54 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+
+object LenientIntSerializer : KSerializer<Int> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("LenientInt", PrimitiveKind.INT)
+
+    override fun deserialize(decoder: Decoder): Int {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeInt()
+        val element = jsonDecoder.decodeJsonElement()
+        if (element is JsonNull) return 0
+        val primitive = element as? JsonPrimitive ?: return 0
+        primitive.intOrNull?.let { return it }
+        primitive.booleanOrNull?.let { return if (it) 1 else 0 }
+        return primitive.content.toIntOrNull() ?: 0
+    }
+
+    override fun serialize(encoder: Encoder, value: Int) {
+        encoder.encodeInt(value)
+    }
+}
 
 @Immutable
 @Serializable
 data class DantotsuUser(
-    @SerialName("user_id") val userId: String,
-    val username: String,
+    @SerialName("user_id") val userId: String = "",
+    val username: String = "",
     @SerialName("profile_picture_url") val profilePictureUrl: String? = null,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("is_banned") val isBanned: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("is_mod") val isMod: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("is_admin") val isAdmin: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("total_votes") val totalVotes: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     val warnings: Int = 0,
 ) {
     val banned: Boolean get() = isBanned == 1
@@ -50,17 +85,24 @@ data class DantotsuComment(
     @SerialName("parent_comment_id") val parentCommentId: Long? = null,
     val content: String = "",
     val timestamp: String = "",
+    @Serializable(with = LenientIntSerializer::class)
     val deleted: Int = 0,
     val tag: Int? = null,
+    @Serializable(with = LenientIntSerializer::class)
     val upvotes: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     val downvotes: Int = 0,
     @SerialName("user_vote_type") val userVoteType: Int? = null,
     val username: String? = null,
     @SerialName("profile_picture_url") val profilePictureUrl: String? = null,
     val user: DantotsuCommentUserSummary? = null,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("is_mod") val isMod: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("is_admin") val isAdmin: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("reply_count") val replyCount: Int = 0,
+    @Serializable(with = LenientIntSerializer::class)
     @SerialName("total_votes") val totalVotes: Int = 0,
 ) {
     val resolvedUsername: String
@@ -87,6 +129,7 @@ data class DantotsuComment(
 @Serializable
 data class DantotsuCommentsPage(
     val comments: List<DantotsuComment> = emptyList(),
+    @Serializable(with = LenientIntSerializer::class)
     val totalPages: Int = 1,
 )
 
