@@ -45,9 +45,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+// ANZ -->
+import androidx.compose.material.icons.automirrored.outlined.Comment
+// ANZ <--
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
+// ANZ -->
+import androidx.compose.material3.FloatingActionButton
+// ANZ <--
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -69,6 +75,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+// ANZ -->
+import androidx.compose.ui.draw.clip
+// ANZ <--
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -125,6 +134,9 @@ import tachiyomi.domain.episode.model.Episode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.i18n.MR
+// ANZ -->
+import tachiyomi.i18n.ank.AMR
+// ANZ <--
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.SkeletonAnimeCard
 import tachiyomi.presentation.core.components.TwoPanelBox
@@ -192,6 +204,7 @@ fun AnimeScreen(
     onCommentsClicked: (() -> Unit)? = null,
     jumpToEpisodeNumber: Int? = null,
     onJumpEpisodeConsumed: () -> Unit = {},
+    commentsOverlay: @Composable () -> Unit = {},
     // ANZ <--
     onEditIntervalClicked: (() -> Unit)?,
     onToggleDiscoveryExpansion: () -> Unit,
@@ -274,6 +287,7 @@ fun AnimeScreen(
             onCommentsClicked = onCommentsClicked,
             jumpToEpisodeNumber = jumpToEpisodeNumber,
             onJumpEpisodeConsumed = onJumpEpisodeConsumed,
+            commentsOverlay = commentsOverlay,
             // ANZ <--
             onSettingsClicked = onSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -336,6 +350,7 @@ fun AnimeScreen(
             onCommentsClicked = onCommentsClicked,
             jumpToEpisodeNumber = jumpToEpisodeNumber,
             onJumpEpisodeConsumed = onJumpEpisodeConsumed,
+            commentsOverlay = commentsOverlay,
             // ANZ <--
             onEditIntervalClicked = onEditIntervalClicked,
             onToggleDiscoveryExpansion = onToggleDiscoveryExpansion,
@@ -408,6 +423,7 @@ private fun AnimeScreenSmallImpl(
     onCommentsClicked: (() -> Unit)? = null,
     jumpToEpisodeNumber: Int? = null,
     onJumpEpisodeConsumed: () -> Unit = {},
+    commentsOverlay: @Composable () -> Unit = {},
     // ANZ <--
     onEditIntervalClicked: (() -> Unit)?,
     onToggleDiscoveryExpansion: () -> Unit,
@@ -520,9 +536,14 @@ private fun AnimeScreenSmallImpl(
                 .background(MaterialTheme.colorScheme.background),
         ) {
             val scaffoldInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            val isFABVisible = remember(state.anime.fetchType, state.hasUnseenEpisodes, isAnySelected) {
-                state.anime.fetchType != FetchType.Seasons && !isAnySelected && state.hasUnseenEpisodes
+            // ANZ -->
+            val showPlayButton = remember(state.anime.fetchType, state.hasUnseenEpisodes) {
+                state.anime.fetchType != FetchType.Seasons && state.hasUnseenEpisodes
             }
+            val isFABVisible = remember(showPlayButton, isAnySelected, onCommentsClicked) {
+                !isAnySelected && (showPlayButton || onCommentsClicked != null)
+            }
+            // ANZ <--
             Scaffold(
                 hazeEnabled = false,
                 contentWindowInsets = scaffoldInsets,
@@ -537,6 +558,10 @@ private fun AnimeScreenSmallImpl(
                             isWatching = state.isWatching,
                             onContinueWatching = { onContinueWatching(null) },
                             shouldExpand = episodeListState.shouldExpandFAB(),
+                            // ANZ -->
+                            showPlayButton = showPlayButton,
+                            onCommentsClicked = onCommentsClicked,
+                            // ANZ <--
                         )
                     }
                 },
@@ -580,9 +605,6 @@ private fun AnimeScreenSmallImpl(
                         actionModeCounter = selectedEpisodeCount,
                         onSelectAll = { onAllEpisodeSelected(true) },
                         onInvertSelection = { onInvertSelection() },
-                        // ANZ -->
-                        onClickComments = onCommentsClicked,
-                        // ANZ <--
                     )
                 },
                 bottomBar = {
@@ -904,6 +926,9 @@ private fun AnimeScreenSmallImpl(
                     }
                 }
             }
+            // ANZ -->
+            commentsOverlay()
+            // ANZ <--
         }
     }
 }
@@ -960,6 +985,7 @@ fun AnimeScreenLargeImpl(
     onCommentsClicked: (() -> Unit)? = null,
     jumpToEpisodeNumber: Int? = null,
     onJumpEpisodeConsumed: () -> Unit = {},
+    commentsOverlay: @Composable () -> Unit = {},
     // ANZ <--
     onEditIntervalClicked: (() -> Unit)?,
     onToggleDiscoveryExpansion: () -> Unit,
@@ -1061,9 +1087,14 @@ fun AnimeScreenLargeImpl(
                 .background(MaterialTheme.colorScheme.background),
         ) {
             val scaffoldInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            val isFABVisible = remember(state.anime.fetchType, state.hasUnseenEpisodes, isAnySelected) {
-                state.anime.fetchType != FetchType.Seasons && !isAnySelected && state.hasUnseenEpisodes
+            // ANZ -->
+            val showPlayButton = remember(state.anime.fetchType, state.hasUnseenEpisodes) {
+                state.anime.fetchType != FetchType.Seasons && state.hasUnseenEpisodes
             }
+            val isFABVisible = remember(showPlayButton, isAnySelected, onCommentsClicked) {
+                !isAnySelected && (showPlayButton || onCommentsClicked != null)
+            }
+            // ANZ <--
             Scaffold(
                 hazeEnabled = false,
                 contentWindowInsets = scaffoldInsets,
@@ -1078,6 +1109,10 @@ fun AnimeScreenLargeImpl(
                             isWatching = state.isWatching,
                             onContinueWatching = { onContinueWatching(null) },
                             shouldExpand = episodeListState.shouldExpandFAB(),
+                            // ANZ -->
+                            showPlayButton = showPlayButton,
+                            onCommentsClicked = onCommentsClicked,
+                            // ANZ <--
                         )
                     }
                 },
@@ -1122,9 +1157,6 @@ fun AnimeScreenLargeImpl(
                         actionModeCounter = selectedEpisodeCount,
                         onSelectAll = { onAllEpisodeSelected(true) },
                         onInvertSelection = { onInvertSelection() },
-                        // ANZ -->
-                        onClickComments = onCommentsClicked,
-                        // ANZ <--
                     )
                 },
                 bottomBar = {
@@ -1450,6 +1482,9 @@ fun AnimeScreenLargeImpl(
                     }
                 }
             }
+            // ANZ -->
+            commentsOverlay()
+            // ANZ <--
         }
     }
 }
@@ -1862,6 +1897,10 @@ private fun DraggableAnimeFAB(
     isWatching: Boolean,
     onContinueWatching: () -> Unit,
     shouldExpand: Boolean,
+    // ANZ -->
+    showPlayButton: Boolean = true,
+    onCommentsClicked: (() -> Unit)? = null,
+    // ANZ <--
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val fabOnLeftPref = remember { uiPreferences.animeDetailsFabOnLeft() }
@@ -1882,6 +1921,49 @@ private fun DraggableAnimeFAB(
         label = "FAB Drag Offset",
     )
 
+    // ANZ -->
+    val dragModifier = Modifier
+        .onSizeChanged { fabWidth = it.width.toFloat() }
+        .offset { IntOffset(x = animatedDragOffset.roundToInt(), y = 0) }
+        .tvFocusHighlight(
+            shape = RoundedCornerShape(16.dp),
+            focusedScale = 1.08f,
+            borderWidth = 3.dp,
+            focusedBackgroundAlpha = 0.2f,
+        )
+        .pointerInput(isFabOnLeft, containerWidth, fabWidth) {
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    isDragging = true
+                },
+                onDragEnd = {
+                    isDragging = false
+                    val maxTravel = (containerWidth - 2 * paddingPx - fabWidth).coerceAtLeast(0f)
+                    val threshold = if (maxTravel > 0f) maxTravel / 3f else 100.dp.toPx()
+                    val toggled = if (isFabOnLeft) {
+                        dragOffset > threshold
+                    } else {
+                        dragOffset < -threshold
+                    }
+                    if (toggled) {
+                        scope.launch {
+                            fabOnLeftPref.set(!isFabOnLeft)
+                        }
+                    }
+                    dragOffset = 0f
+                },
+                onDragCancel = {
+                    isDragging = false
+                    dragOffset = 0f
+                },
+                onHorizontalDrag = { change, dragAmount ->
+                    change.consume()
+                    dragOffset += dragAmount
+                },
+            )
+        }
+    // ANZ <--
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1889,55 +1971,104 @@ private fun DraggableAnimeFAB(
             .padding(horizontal = 16.dp),
         contentAlignment = if (isFabOnLeft) Alignment.BottomStart else Alignment.BottomEnd,
     ) {
-        ExtendedFloatingActionButton(
-            modifier = Modifier
-                .onSizeChanged { fabWidth = it.width.toFloat() }
-                .offset { IntOffset(x = animatedDragOffset.roundToInt(), y = 0) }
-                .tvFocusHighlight(
-                    shape = RoundedCornerShape(16.dp),
-                    focusedScale = 1.08f,
-                    borderWidth = 3.dp,
-                    focusedBackgroundAlpha = 0.2f,
-                )
-                .pointerInput(isFabOnLeft, containerWidth, fabWidth) {
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            isDragging = true
-                        },
-                        onDragEnd = {
-                            isDragging = false
-                            val maxTravel = (containerWidth - 2 * paddingPx - fabWidth).coerceAtLeast(0f)
-                            val threshold = if (maxTravel > 0f) maxTravel / 3f else 100.dp.toPx()
-                            val toggled = if (isFabOnLeft) {
-                                dragOffset > threshold
-                            } else {
-                                dragOffset < -threshold
-                            }
-                            if (toggled) {
-                                scope.launch {
-                                    fabOnLeftPref.set(!isFabOnLeft)
+        // ANZ -->
+        when {
+            showPlayButton && onCommentsClicked != null -> {
+                Surface(
+                    modifier = dragModifier,
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shadowElevation = 6.dp,
+                    tonalElevation = 3.dp,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 20.dp,
+                                        bottomStart = 20.dp,
+                                        topEnd = 6.dp,
+                                        bottomEnd = 6.dp,
+                                    ),
+                                )
+                                .clickable(onClick = onCommentsClicked)
+                                .padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Comment,
+                                contentDescription = stringResource(AMR.strings.action_comments),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+
+                        Surface(
+                            onClick = onContinueWatching,
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                )
+                                AnimatedVisibility(visible = shouldExpand) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(
+                                                if (isWatching) MR.strings.action_resume else MR.strings.action_start,
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    }
                                 }
                             }
-                            dragOffset = 0f
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                            dragOffset = 0f
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            dragOffset += dragAmount
-                        },
+                        }
+                    }
+                }
+            }
+            !showPlayButton && onCommentsClicked != null -> {
+                FloatingActionButton(
+                    modifier = dragModifier,
+                    onClick = onCommentsClicked,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Comment,
+                        contentDescription = stringResource(AMR.strings.action_comments),
                     )
-                },
-            text = {
-                Text(text = stringResource(if (isWatching) MR.strings.action_resume else MR.strings.action_start))
-            },
-            icon = {
-                Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
-            },
-            onClick = { onContinueWatching() },
-            expanded = shouldExpand,
-        )
+                }
+            }
+            else -> {
+                ExtendedFloatingActionButton(
+                    modifier = dragModifier,
+                    text = {
+                        Text(
+                            text = stringResource(
+                                if (isWatching) MR.strings.action_resume else MR.strings.action_start,
+                            ),
+                        )
+                    },
+                    icon = {
+                        Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
+                    },
+                    onClick = { onContinueWatching() },
+                    expanded = shouldExpand,
+                )
+            }
+        }
+        // ANZ <--
     }
 }

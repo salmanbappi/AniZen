@@ -259,6 +259,43 @@ class AnimeScreen(
             screenModel.commentsController.clearTransientAlerts()
         }
 
+        // ANZ -->
+        val commentsActions = remember(screenModel, context) {
+            AnimeCommentsOverlayActions(
+                onDismiss = screenModel.commentsController::close,
+                onAnilistLogin = {
+                    context.openInBrowser(
+                        AnilistApi.authUrl(),
+                        forceDefaultBrowser = true,
+                    )
+                },
+                onSyncAuth = screenModel.commentsController::syncAnilistAuth,
+                onAcceptRules = screenModel.commentsController::acceptRules,
+                onRefresh = screenModel.commentsController::refreshFeed,
+                onLoadMore = screenModel.commentsController::loadNextPage,
+                onApplyFilter = screenModel.commentsController::applyFilter,
+                onSearchQuery = screenModel.commentsController::setSearchQuery,
+                onSearchMedia = screenModel.commentsController::searchMediaCandidates,
+                onSelectMedia = screenModel.commentsController::selectMediaOverride,
+                onVote = screenModel.commentsController::vote,
+                onReply = { screenModel.commentsController.setComposerContext(replyingTo = it) },
+                onEdit = { screenModel.commentsController.setComposerContext(editingComment = it) },
+                onDelete = screenModel.commentsController::deleteComment,
+                onReport = screenModel.commentsController::reportComment,
+                onToggleReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = false) },
+                onLoadMoreReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = true) },
+                onAttachImageUri = screenModel.commentsController::attachImageUri,
+                onRemoveAttachment = screenModel.commentsController::removeAttachment,
+                onCancelComposerContext = { screenModel.commentsController.setComposerContext() },
+                onSubmit = screenModel.commentsController::submit,
+                onDismissWarning = screenModel.commentsController::clearTransientAlerts,
+                onEpisodeJump = { epNumber ->
+                    screenModel.commentsController.close()
+                    jumpToEpisodeNumber = epNumber
+                },
+            )
+        }
+
         val onSeasonClicked = remember(navigator) {
             { item: tachiyomi.domain.anime.model.SeasonAnime ->
                 navigator.push(AnimeScreen(item.anime.id, fromSource = !item.anime.favorite))
@@ -315,6 +352,14 @@ class AnimeScreen(
             onCommentsClicked = screenModel::openCommentsOverlay,
             jumpToEpisodeNumber = jumpToEpisodeNumber,
             onJumpEpisodeConsumed = { jumpToEpisodeNumber = null },
+            commentsOverlay = {
+                AnimeCommentsOverlay(
+                    animeTitle = successState.anime.title,
+                    uiState = commentsState,
+                    hasAnilistAccount = trackerManager.aniList.isLoggedIn,
+                    actions = commentsActions,
+                )
+            },
             // ANZ <--
             onEditIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf { successState.anime.favorite },
             onToggleDiscoveryExpansion = screenModel::toggleDiscoveryExpansion,
@@ -602,50 +647,6 @@ class AnimeScreen(
                 )
             }
         }
-
-        // ANZ -->
-        val commentsActions = remember(screenModel, context) {
-            AnimeCommentsOverlayActions(
-                onDismiss = screenModel.commentsController::close,
-                onAnilistLogin = {
-                    context.openInBrowser(
-                        AnilistApi.authUrl(),
-                        forceDefaultBrowser = true,
-                    )
-                },
-                onSyncAuth = screenModel.commentsController::syncAnilistAuth,
-                onAcceptRules = screenModel.commentsController::acceptRules,
-                onRefresh = screenModel.commentsController::refreshFeed,
-                onLoadMore = screenModel.commentsController::loadNextPage,
-                onApplyFilter = screenModel.commentsController::applyFilter,
-                onSearchQuery = screenModel.commentsController::setSearchQuery,
-                onSearchMedia = screenModel.commentsController::searchMediaCandidates,
-                onSelectMedia = screenModel.commentsController::selectMediaOverride,
-                onVote = screenModel.commentsController::vote,
-                onReply = { screenModel.commentsController.setComposerContext(replyingTo = it) },
-                onEdit = { screenModel.commentsController.setComposerContext(editingComment = it) },
-                onDelete = screenModel.commentsController::deleteComment,
-                onReport = screenModel.commentsController::reportComment,
-                onToggleReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = false) },
-                onLoadMoreReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = true) },
-                onAttachImageUri = screenModel.commentsController::attachImageUri,
-                onRemoveAttachment = screenModel.commentsController::removeAttachment,
-                onCancelComposerContext = { screenModel.commentsController.setComposerContext() },
-                onSubmit = screenModel.commentsController::submit,
-                onDismissWarning = screenModel.commentsController::clearTransientAlerts,
-                onEpisodeJump = { epNumber ->
-                    screenModel.commentsController.close()
-                    jumpToEpisodeNumber = epNumber
-                },
-            )
-        }
-        AnimeCommentsOverlay(
-            animeTitle = successState.anime.title,
-            uiState = commentsState,
-            hasAnilistAccount = trackerManager.aniList.isLoggedIn,
-            actions = commentsActions,
-        )
-        // ANZ <--
     }
 
     private suspend fun continueWatching(
