@@ -37,6 +37,10 @@ import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
+// ANZ -->
+import eu.kanade.tachiyomi.data.comments.CommentsSessionController
+import eu.kanade.tachiyomi.data.comments.model.CommentEpisodeOption
+// ANZ <--
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.download.parseEpisodeNumberFromDir
@@ -2220,6 +2224,42 @@ class AnimeScreenModel(
     fun showEditAnimeInfoDialog() = updateSuccessState { it.copySuccess(dialog = Dialog.EditAnimeInfo(it.anime)) }
 
     // ANZ -->
+    // ANZ -->
+    val commentsController: CommentsSessionController by lazy {
+        CommentsSessionController(
+            scope = screenModelScope,
+            api = Injekt.get(),
+            prefs = Injekt.get(),
+            mediaResolver = Injekt.get(),
+            imageUploader = Injekt.get(),
+            trackerManager = trackerManager,
+        )
+    }
+
+    fun openCommentsOverlay() {
+        val state = successState ?: return
+        val ascendingEpisodes = state.processedEpisodes.sortedBy { it.episode.episodeNumber }
+        val episodeOptions = ascendingEpisodes.map { item ->
+            CommentEpisodeOption(
+                episodeNumber = floor(item.episode.episodeNumber).toInt(),
+                title = item.episode.name,
+                seen = item.episode.seen,
+                episodeId = item.episode.id,
+            )
+        }.distinctBy { it.episodeNumber }
+        val currentEp = ascendingEpisodes
+            .firstOrNull { !it.episode.seen }
+            ?.let { floor(it.episode.episodeNumber).toInt() }
+            ?: ascendingEpisodes.lastOrNull { it.episode.seen }
+                ?.let { floor(it.episode.episodeNumber).toInt() }
+        commentsController.open(
+            anime = state.anime,
+            trackItems = state.trackItems,
+            episodeOptions = episodeOptions,
+            currentEpisode = currentEp,
+        )
+    }
+
     fun showLocalScoreDialog() {
         val state = successState ?: return
         val localTrack = state.trackItems.find { it.tracker.id == TrackerManager.LOCAL }?.track

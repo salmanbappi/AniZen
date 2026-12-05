@@ -1,0 +1,723 @@
+package eu.kanade.presentation.anime.comments
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.data.comments.CommentAuthStep
+import eu.kanade.tachiyomi.data.comments.CommentsUiState
+import eu.kanade.tachiyomi.data.comments.model.CommentSort
+import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
+import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
+import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
+import eu.kanade.tachiyomi.util.system.copyToClipboard
+import tachiyomi.presentation.core.theme.active
+
+private const val INITIAL_SHEET_FRACTION = 0.72f
+private const val EXPANDED_SHEET_FRACTION = 0.95f
+private const val DRAG_THRESHOLD_PX = 90f
+private const val SHEET_ANIM_MS = 260
+private const val PREFETCH_REMAINING_ITEMS = 3
+
+@Immutable
+data class AnimeCommentsOverlayActions(
+    val onDismiss: () -> Unit,
+    val onAnilistLogin: () -> Unit,
+    val onSyncAuth: () -> Unit,
+    val onAcceptRules: () -> Unit,
+    val onRefresh: () -> Unit,
+    val onLoadMore: () -> Unit,
+    val onApplyFilter: (CommentSort, List<Int>, Boolean) -> Unit,
+    val onSearchQuery: (String) -> Unit,
+    val onSearchMedia: suspend (String) -> List<ResolvedCommentMedia>,
+    val onSelectMedia: (ResolvedCommentMedia) -> Unit,
+    val onVote: (Long, Int) -> Unit,
+    val onReply: (DantotsuComment) -> Unit,
+    val onEdit: (DantotsuComment) -> Unit,
+    val onDelete: (Long) -> Unit,
+    val onReport: (DantotsuComment) -> Unit,
+    val onToggleReplies: (Long) -> Unit,
+    val onLoadMoreReplies: (Long) -> Unit,
+    val onAttachImageUri: (Uri) -> Unit,
+    val onRemoveAttachment: (String) -> Unit,
+    val onCancelComposerContext: () -> Unit,
+    val onSubmit: (String, Boolean) -> Unit,
+    val onDismissWarning: () -> Unit,
+    val onEpisodeJump: (Int) -> Unit,
+)
+
+@Composable
+fun AnimeCommentsOverlay(
+    animeTitle: String,
+    uiState: CommentsUiState,
+    hasAnilistAccount: Boolean,
+    actions: AnimeCommentsOverlayActions,
+    modifier: Modifier = Modifier,
+) {
+    var sheetExpanded by remember { mutableStateOf(false) }
+    var showFilterDialog by remember { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
+    var showMediaPicker by remember { mutableStateOf(false) }
+    var showRulesInfo by remember { mutableStateOf(false) }
+    var pendingReport by remember { mutableStateOf<DantotsuComment?>(null) }
+    var lightboxUrl by remember { mutableStateOf<String?>(null) }
+
+    // Layer 3 -> Layer 2 -> Layer 1 BackHandler unwinding
+    BackHandler(enabled = uiState.isOpen) {
+        when {
+            lightboxUrl != null -> lightboxUrl = null
+            pendingReport != null -> pendingReport = null
+            showRulesInfo -> showRulesInfo = false
+            showMediaPicker -> showMediaPicker = false
+            showSearchDialog -> showSearchDialog = false
+            showFilterDialog -> showFilterDialog = false
+            uiState.pendingWarning != null -> actions.onDismissWarning()
+            else -> actions.onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = uiState.isOpen,
+        enter = fadeIn(tween(SHEET_ANIM_MS)),
+        exit = fadeOut(tween(SHEET_ANIM_MS)),
+        modifier = modifier.fillMaxSize(),
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val targetHeight by animateDpAsState(
+                targetValue = maxHeight * if (sheetExpanded) EXPANDED_SHEET_FRACTION else INITIAL_SHEET_FRACTION,
+                animationSpec = tween(durationMillis = SHEET_ANIM_MS, easing = FastOutSlowInEasing),
+                label = "comments_sheet_height",
+            )
+
+            // Layer 1 Scrim
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = actions.onDismiss,
+                    ),
+            )
+
+            // Layer 1 Bottom Sheet Overlay
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .statusBarsPadding()
+                    .widthIn(max = 620.dp)
+                    .fillMaxWidth()
+                    .height(targetHeight)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .animateEnterExit(
+                        enter = slideInVertically(tween(SHEET_ANIM_MS, easing = FastOutSlowInEasing)) { it },
+                        exit = slideOutVertically(tween(SHEET_ANIM_MS, easing = FastOutSlowInEasing)) { it },
+                    ),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+            ) {
+                CommentsSheetBody(
+                    animeTitle = animeTitle,
+                    uiState = uiState,
+                    hasAnilistAccount = hasAnilistAccount,
+                    actions = actions,
+                    onToggleExpandSheet = { sheetExpanded = !sheetExpanded },
+                    onDragSheet = { delta ->
+                        if (delta < -DRAG_THRESHOLD_PX) sheetExpanded = true
+                        if (delta > DRAG_THRESHOLD_PX) {
+                            if (sheetExpanded) sheetExpanded = false else actions.onDismiss()
+                        }
+                    },
+                    onOpenFilter = { showFilterDialog = true },
+                    onOpenSearch = { showSearchDialog = true },
+                    onOpenMediaPicker = { showMediaPicker = true },
+                    onOpenRules = { showRulesInfo = true },
+                    onRequestReport = { pendingReport = it },
+                    onOpenImage = { lightboxUrl = it },
+                )
+            }
+
+            // Layer 2 Sub-Overlays
+            if (showFilterDialog) {
+                CommentFilterDialog(
+                    currentFilter = uiState.filter,
+                    episodeOptions = uiState.episodeOptions,
+                    currentEpisode = uiState.currentWatchingEpisode,
+                    onApply = actions.onApplyFilter,
+                    onDismiss = { showFilterDialog = false },
+                )
+            }
+
+            if (showSearchDialog) {
+                CommentSearchDialog(
+                    initialQuery = uiState.filter.searchQuery,
+                    onSearch = actions.onSearchQuery,
+                    onDismiss = { showSearchDialog = false },
+                )
+            }
+
+            if (showMediaPicker) {
+                CommentMediaPickerDialog(
+                    initialQuery = uiState.resolvedMedia?.title ?: animeTitle,
+                    onSearchMedia = actions.onSearchMedia,
+                    onSelectMedia = actions.onSelectMedia,
+                    onDismiss = { showMediaPicker = false },
+                )
+            }
+
+            if (showRulesInfo) {
+                CommentRulesModal(onDismiss = { showRulesInfo = false })
+            }
+
+            uiState.pendingWarning?.let { warning ->
+                CommentPreSubmitWarningDialog(
+                    warning = warning,
+                    onPostAnyway = {
+                        actions.onSubmit(uiState.pendingSubmitText.orEmpty(), true)
+                    },
+                    onDismiss = actions.onDismissWarning,
+                )
+            }
+
+            pendingReport?.let { target ->
+                CommentReportDialog(
+                    comment = target,
+                    onConfirmReport = { actions.onReport(target) },
+                    onDismiss = { pendingReport = null },
+                )
+            }
+
+            // Layer 3 Fullscreen Image Lightbox
+            AnimatedVisibility(
+                visible = lightboxUrl != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                lightboxUrl?.let { url ->
+                    CommentImageLightbox(
+                        imageUrl = url,
+                        onDismiss = { lightboxUrl = null },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentsSheetBody(
+    animeTitle: String,
+    uiState: CommentsUiState,
+    hasAnilistAccount: Boolean,
+    actions: AnimeCommentsOverlayActions,
+    onToggleExpandSheet: () -> Unit,
+    onDragSheet: (Float) -> Unit,
+    onOpenFilter: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenMediaPicker: () -> Unit,
+    onOpenRules: () -> Unit,
+    onRequestReport: (DantotsuComment) -> Unit,
+    onOpenImage: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+
+    val visibleThreads = remember(uiState.threads, uiState.filter.searchQuery) {
+        filterThreadsByQuery(uiState.threads, uiState.filter.searchQuery)
+    }
+
+    val shouldLoadMore by remember(uiState.page, uiState.totalPages, uiState.isLoadingMore) {
+        derivedStateOf {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val total = listState.layoutInfo.totalItemsCount
+            total > 0 && lastVisible >= total - PREFETCH_REMAINING_ITEMS && uiState.page < uiState.totalPages
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore && uiState.authStep == CommentAuthStep.READY && !uiState.isLoadingFeed) {
+            actions.onLoadMore()
+        }
+    }
+
+    val rowCallbacks = remember(actions, context) {
+        CommentRowCallbacks(
+            onVote = actions.onVote,
+            onReply = actions.onReply,
+            onEdit = actions.onEdit,
+            onDelete = actions.onDelete,
+            onCopy = { text -> context.copyToClipboard("Comment", text) },
+            onReport = onRequestReport,
+            onToggleReplies = actions.onToggleReplies,
+            onLoadMoreReplies = actions.onLoadMoreReplies,
+            onEpisodeMentionClick = actions.onEpisodeJump,
+            onImageClick = onOpenImage,
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        SheetHeaderBar(
+            count = visibleThreads.size,
+            isFilterActive = !uiState.filter.isDefault,
+            isReady = uiState.authStep == CommentAuthStep.READY,
+            onDragDelta = onDragSheet,
+            onToggleExpand = onToggleExpandSheet,
+            onOpenFilter = onOpenFilter,
+            onOpenSearch = onOpenSearch,
+            onOpenRules = onOpenRules,
+            onDismiss = actions.onDismiss,
+        )
+
+        if (uiState.authStep == CommentAuthStep.READY) {
+            ActiveChipsRow(
+                resolvedTitle = uiState.resolvedMedia?.title,
+                uiState = uiState,
+                onOpenMediaPicker = onOpenMediaPicker,
+                onClearEpisodes = {
+                    actions.onApplyFilter(uiState.filter.sort, emptyList(), uiState.filter.blurProfanity)
+                },
+                onClearSearch = { actions.onSearchQuery("") },
+            )
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (uiState.authStep) {
+                CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
+                CommentAuthStep.NEEDS_ANILIST_LOGIN -> CommentAnilistAuthCard(
+                    isChecking = false,
+                    hasAnilistToken = false,
+                    errorMessage = uiState.authError,
+                    onLoginOrConnect = actions.onAnilistLogin,
+                )
+                CommentAuthStep.READY_TO_EXCHANGE -> CommentAnilistAuthCard(
+                    isChecking = false,
+                    hasAnilistToken = hasAnilistAccount,
+                    errorMessage = uiState.authError,
+                    onLoginOrConnect = actions.onSyncAuth,
+                )
+                CommentAuthStep.NEEDS_RULES_ACCEPTANCE -> CommentRulesGateCard(
+                    onAgree = actions.onAcceptRules,
+                    onDecline = actions.onDismiss,
+                )
+                CommentAuthStep.BANNED -> StatusPlaceholder(
+                    title = "Account restricted",
+                    subtitle = "This AniList account is currently restricted on Dantotsu Comment DB.",
+                    actionLabel = null,
+                    onAction = null,
+                )
+                CommentAuthStep.READY -> {
+                    when {
+                        uiState.isLoadingFeed -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
+                        uiState.mediaResolveFailed -> StatusPlaceholder(
+                            title = "Could not match \"$animeTitle\" on AniList",
+                            subtitle = "Pick the matching AniList title manually to load comments.",
+                            actionLabel = "Select AniList Entry",
+                            onAction = onOpenMediaPicker,
+                        )
+                        uiState.feedError != null -> StatusPlaceholder(
+                            title = "Unable to load comments",
+                            subtitle = uiState.feedError,
+                            actionLabel = "Retry",
+                            onAction = actions.onRefresh,
+                        )
+                        visibleThreads.isEmpty() -> StatusPlaceholder(
+                            title = if (uiState.filter.searchQuery.isNotBlank()) {
+                                "No matching comments"
+                            } else {
+                                "No comments yet"
+                            },
+                            subtitle = if (uiState.filter.searchQuery.isNotBlank()) {
+                                "Try clearing your search or episode filter."
+                            } else {
+                                "Start the discussion below."
+                            },
+                            actionLabel = if (uiState.filter.isDefault) null else "Reset filters",
+                            onAction = {
+                                actions.onApplyFilter(CommentSort.TOP, emptyList(), uiState.filter.blurProfanity)
+                                actions.onSearchQuery("")
+                            },
+                        )
+                        else -> LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 12.dp),
+                        ) {
+                            items(
+                                items = visibleThreads,
+                                key = { it.comment.commentId },
+                                contentType = { "comment_thread" },
+                            ) { thread ->
+                                CommentThreadItem(
+                                    thread = thread,
+                                    currentUserId = uiState.currentUser?.userId,
+                                    blurProfanity = uiState.filter.blurProfanity,
+                                    callbacks = rowCallbacks,
+                                )
+                            }
+                            if (uiState.isLoadingMore) {
+                                item(key = "comments_footer_skeleton") {
+                                    CommentFooterSkeleton()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (uiState.authStep == CommentAuthStep.READY && uiState.resolvedMedia != null) {
+            CommentComposerArea(
+                uiState = uiState,
+                callbacks = remember(actions) {
+                    CommentComposerCallbacks(
+                        onSubmit = { text -> actions.onSubmit(text, false) },
+                        onAttachImageUri = actions.onAttachImageUri,
+                        onRemoveAttachment = actions.onRemoveAttachment,
+                        onCancelContext = actions.onCancelComposerContext,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetHeaderBar(
+    count: Int,
+    isFilterActive: Boolean,
+    isReady: Boolean,
+    onDragDelta: (Float) -> Unit,
+    onToggleExpand: () -> Unit,
+    onOpenFilter: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenRules: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                var totalDrag = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onDragEnd = { onDragDelta(totalDrag) },
+                    onVerticalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 10.dp, bottom = 4.dp)
+                .size(width = 36.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                .clickable(onClick = onToggleExpand),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Comments",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                if (isReady && count > 0) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isReady) {
+                    IconButton(onClick = onOpenFilter) {
+                        Icon(
+                            imageVector = Icons.Outlined.FilterList,
+                            contentDescription = "Filter comments",
+                            tint = if (isFilterActive) {
+                                MaterialTheme.colorScheme.active
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = "Search comments",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onOpenRules) {
+                        Icon(
+                            imageVector = Icons.Outlined.Gavel,
+                            contentDescription = "Community rules",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close comments",
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveChipsRow(
+    resolvedTitle: String?,
+    uiState: CommentsUiState,
+    onOpenMediaPicker: () -> Unit,
+    onClearEpisodes: () -> Unit,
+    onClearSearch: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!resolvedTitle.isNullOrBlank()) {
+            InputChip(
+                selected = false,
+                onClick = onOpenMediaPicker,
+                label = {
+                    Text(
+                        text = resolvedTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = "Change matched AniList entry",
+                        modifier = Modifier.size(14.dp),
+                    )
+                },
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (uiState.filter.selectedEpisodes.isNotEmpty()) {
+            val epLabel = if (uiState.filter.selectedEpisodes.size == 1) {
+                "Ep ${uiState.filter.selectedEpisodes.first()}"
+            } else {
+                "${uiState.filter.selectedEpisodes.size} eps"
+            }
+            InputChip(
+                selected = true,
+                onClick = onClearEpisodes,
+                label = { Text(epLabel) },
+                trailingIcon = {
+                    Icon(Icons.Outlined.Close, contentDescription = "Clear episode filter", modifier = Modifier.size(14.dp))
+                },
+            )
+        }
+        if (uiState.filter.searchQuery.isNotBlank()) {
+            InputChip(
+                selected = true,
+                onClick = onClearSearch,
+                label = { Text("\"${uiState.filter.searchQuery}\"") },
+                trailingIcon = {
+                    Icon(Icons.Outlined.Close, contentDescription = "Clear search", modifier = Modifier.size(14.dp))
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusPlaceholder(
+    title: String,
+    subtitle: String,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(onClick = onAction) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentRulesModal(onDismiss: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .padding(24.dp)
+                .widthIn(max = 460.dp)
+                .clickable(onClick = {}),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            CommentRulesGateCard(onAgree = onDismiss, onDecline = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun CommentImageLightbox(
+    imageUrl: String,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.92f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = "Full image",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        )
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(12.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f)),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Close image",
+                tint = Color.White,
+            )
+        }
+    }
+}
+
+private fun filterThreadsByQuery(
+    threads: List<CommentThreadUi>,
+    query: String,
+): List<CommentThreadUi> {
+    if (query.isBlank()) return threads
+    return threads.filter { thread ->
+        thread.comment.content.contains(query, ignoreCase = true) ||
+            thread.comment.resolvedUsername.contains(query, ignoreCase = true) ||
+            thread.replies.any {
+                it.content.contains(query, ignoreCase = true) ||
+                    it.resolvedUsername.contains(query, ignoreCase = true)
+            }
+    }
+}

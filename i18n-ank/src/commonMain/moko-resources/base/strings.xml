@@ -275,4 +275,7 @@
     <string name="action_filter_unfinished_anime">Unfinished anime</string>
     <string name="action_filter_unfinished_episode">Unfinished episode</string>
     <string name="action_filter_non_library_entries">Non-library entries</string>
+
+    <!-- Comments -->
+    <string name="action_comments">Comments</string>
 </resources>

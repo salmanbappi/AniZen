@@ -189,6 +189,9 @@ fun AnimeScreen(
     onInvertSelection: () -> Unit,
     // ANZ -->
     onLocalScoreClicked: (() -> Unit)? = null,
+    onCommentsClicked: (() -> Unit)? = null,
+    jumpToEpisodeNumber: Int? = null,
+    onJumpEpisodeConsumed: () -> Unit = {},
     // ANZ <--
     onEditIntervalClicked: (() -> Unit)?,
     onToggleDiscoveryExpansion: () -> Unit,
@@ -268,6 +271,9 @@ fun AnimeScreen(
             onInvertSelection = onInvertSelection,
             // ANZ -->
             onLocalScoreClicked = onLocalScoreClicked,
+            onCommentsClicked = onCommentsClicked,
+            jumpToEpisodeNumber = jumpToEpisodeNumber,
+            onJumpEpisodeConsumed = onJumpEpisodeConsumed,
             // ANZ <--
             onSettingsClicked = onSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -327,6 +333,9 @@ fun AnimeScreen(
             onInvertSelection = onInvertSelection,
             // ANZ -->
             onLocalScoreClicked = onLocalScoreClicked,
+            onCommentsClicked = onCommentsClicked,
+            jumpToEpisodeNumber = jumpToEpisodeNumber,
+            onJumpEpisodeConsumed = onJumpEpisodeConsumed,
             // ANZ <--
             onEditIntervalClicked = onEditIntervalClicked,
             onToggleDiscoveryExpansion = onToggleDiscoveryExpansion,
@@ -396,6 +405,9 @@ private fun AnimeScreenSmallImpl(
     onInvertSelection: () -> Unit,
     // ANZ -->
     onLocalScoreClicked: (() -> Unit)? = null,
+    onCommentsClicked: (() -> Unit)? = null,
+    jumpToEpisodeNumber: Int? = null,
+    onJumpEpisodeConsumed: () -> Unit = {},
     // ANZ <--
     onEditIntervalClicked: (() -> Unit)?,
     onToggleDiscoveryExpansion: () -> Unit,
@@ -409,6 +421,9 @@ private fun AnimeScreenSmallImpl(
     val navigator = LocalNavigator.currentOrThrow
     val episodeListState = rememberLazyListState()
     val episodes = state.processedEpisodes
+    // ANZ -->
+    var highlightedEpisodeId by remember { mutableStateOf<Long?>(null) }
+    // ANZ <--
     val listItem = remember(state.episodeListItems, state.selectedSeason, state.anime.seasonGroupingMode, state.availableSeasons) {
         if (state.anime.seasonGroupingMode != LibraryPreferences.SeasonGrouping.Tabs || state.selectedSeason == null || state.availableSeasons.size <= 1) {
             state.episodeListItems
@@ -448,6 +463,23 @@ private fun AnimeScreenSmallImpl(
     val isAnySelected by remember(episodes) {
         derivedStateOf { episodes.fastAny { it.selected } }
     }
+
+    // ANZ -->
+    EpisodeJumpEffect(
+        jumpToEpisodeNumber = jumpToEpisodeNumber,
+        state = state,
+        listItem = listItem,
+        episodeListState = episodeListState,
+        headerCount = 1 +
+            (if (showSuggestions && !suggestionsInOverflow) 1 else 0) +
+            (if (state.anime.seasonGroupingMode == LibraryPreferences.SeasonGrouping.Tabs && state.availableSeasons.size > 1) 1 else 0) +
+            1 +
+            (if (state.airingTime > 0L) 1 else 0),
+        onSeasonSelected = onSeasonSelected,
+        onHighlightEpisode = { highlightedEpisodeId = it },
+        onJumpConsumed = onJumpEpisodeConsumed,
+    )
+    // ANZ <--
 
     val internalOnBackPressed = {
         if (isAnySelected) {
@@ -548,6 +580,9 @@ private fun AnimeScreenSmallImpl(
                         actionModeCounter = selectedEpisodeCount,
                         onSelectAll = { onAllEpisodeSelected(true) },
                         onInvertSelection = { onInvertSelection() },
+                        // ANZ -->
+                        onClickComments = onCommentsClicked,
+                        // ANZ <--
                     )
                 },
                 bottomBar = {
@@ -858,6 +893,9 @@ private fun AnimeScreenSmallImpl(
                                     onDownloadEpisode = onDownloadEpisode,
                                     onEpisodeSelected = onEpisodeSelected,
                                     onEpisodeSwipe = onEpisodeSwipe,
+                                    // ANZ -->
+                                    highlightedEpisodeId = highlightedEpisodeId,
+                                    // ANZ <--
                                 )
                             }
                             // ANZ -->
@@ -919,6 +957,9 @@ fun AnimeScreenLargeImpl(
     onInvertSelection: () -> Unit,
     // ANZ -->
     onLocalScoreClicked: (() -> Unit)? = null,
+    onCommentsClicked: (() -> Unit)? = null,
+    jumpToEpisodeNumber: Int? = null,
+    onJumpEpisodeConsumed: () -> Unit = {},
     // ANZ <--
     onEditIntervalClicked: (() -> Unit)?,
     onToggleDiscoveryExpansion: () -> Unit,
@@ -933,6 +974,9 @@ fun AnimeScreenLargeImpl(
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
     val episodes = state.processedEpisodes
+    // ANZ -->
+    var highlightedEpisodeId by remember { mutableStateOf<Long?>(null) }
+    // ANZ <--
     val listItem = remember(state.episodeListItems, state.selectedSeason, state.anime.seasonGroupingMode, state.availableSeasons) {
         if (state.anime.seasonGroupingMode != LibraryPreferences.SeasonGrouping.Tabs || state.selectedSeason == null || state.availableSeasons.size <= 1) {
             state.episodeListItems
@@ -972,6 +1016,23 @@ fun AnimeScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
     val episodeListState = rememberLazyListState()
     val infoScrollState = rememberScrollState()
+
+    // ANZ -->
+    EpisodeJumpEffect(
+        jumpToEpisodeNumber = jumpToEpisodeNumber,
+        state = state,
+        listItem = listItem,
+        episodeListState = episodeListState,
+        headerCount = (
+            if (state.anime.seasonGroupingMode == LibraryPreferences.SeasonGrouping.Tabs && state.availableSeasons.size > 1) 1 else 0
+            ) +
+            1 +
+            (if (state.airingTime > 0L) 1 else 0),
+        onSeasonSelected = onSeasonSelected,
+        onHighlightEpisode = { highlightedEpisodeId = it },
+        onJumpConsumed = onJumpEpisodeConsumed,
+    )
+    // ANZ <--
 
     val isFirstItemVisible by remember {
         derivedStateOf { episodeListState.firstVisibleItemIndex == 0 }
@@ -1061,6 +1122,9 @@ fun AnimeScreenLargeImpl(
                         actionModeCounter = selectedEpisodeCount,
                         onSelectAll = { onAllEpisodeSelected(true) },
                         onInvertSelection = { onInvertSelection() },
+                        // ANZ -->
+                        onClickComments = onCommentsClicked,
+                        // ANZ <--
                     )
                 },
                 bottomBar = {
@@ -1373,6 +1437,9 @@ fun AnimeScreenLargeImpl(
                                             onDownloadEpisode = onDownloadEpisode,
                                             onEpisodeSelected = onEpisodeSelected,
                                             onEpisodeSwipe = onEpisodeSwipe,
+                                            // ANZ -->
+                                            highlightedEpisodeId = highlightedEpisodeId,
+                                            // ANZ <--
                                         )
                                     }
                                     // ANZ -->
@@ -1403,6 +1470,9 @@ private fun EpisodeItemWrapper(
     onDownloadEpisode: ((List<EpisodeList.Item>, EpisodeDownloadAction) -> Unit)?,
     onEpisodeSelected: (EpisodeList.Item, Boolean, Boolean, Boolean) -> Unit,
     onEpisodeSwipe: (EpisodeList.Item, LibraryPreferences.EpisodeSwipeAction) -> Unit,
+    // ANZ -->
+    highlightedEpisodeId: Long? = null,
+    // ANZ <--
 ) {
     when (item) {
         is EpisodeList.Season -> {
@@ -1458,6 +1528,9 @@ private fun EpisodeItemWrapper(
                 summary = item.episode.summary.takeIf { showEpisodeSummary },
                 previewUrl = item.episode.previewUrl.takeIf { showEpisodeThumbnail },
                 thumbnailSize = (anime.episodeThumbnailSize + 1) / 5f,
+                // ANZ -->
+                highlighted = item.id == highlightedEpisodeId,
+                // ANZ <--
                 selected = item.selected,
                 isAnyEpisodeSelected = isAnyEpisodeSelected,
                 downloadIndicatorEnabled = !isAnyEpisodeSelected && !anime.isLocal(),
@@ -1649,6 +1722,49 @@ private fun DiscoveryHeader(
     }
 }
 
+// ANZ -->
+@Composable
+private fun EpisodeJumpEffect(
+    jumpToEpisodeNumber: Int?,
+    state: AnimeScreenModel.State.Success,
+    listItem: List<EpisodeList>,
+    episodeListState: androidx.compose.foundation.lazy.LazyListState,
+    headerCount: Int,
+    onSeasonSelected: (String?) -> Unit,
+    onHighlightEpisode: (Long?) -> Unit,
+    onJumpConsumed: () -> Unit,
+) {
+    LaunchedEffect(jumpToEpisodeNumber) {
+        val targetEpNum = jumpToEpisodeNumber ?: return@LaunchedEffect
+        val targetEpisodeItem = state.processedEpisodes.firstOrNull {
+            kotlin.math.floor(it.episode.episodeNumber).toInt() == targetEpNum
+        }
+        if (targetEpisodeItem != null) {
+            val hasTabs = state.anime.seasonGroupingMode == LibraryPreferences.SeasonGrouping.Tabs &&
+                state.availableSeasons.size > 1
+            if (hasTabs) {
+                val targetSeason = state.episodeToSeason[targetEpisodeItem.id]
+                if (targetSeason != null && targetSeason != state.selectedSeason) {
+                    onSeasonSelected(targetSeason)
+                    delay(80L)
+                }
+            }
+            val indexInEpisodes = listItem.indexOfFirst {
+                it is EpisodeList.Item && it.id == targetEpisodeItem.id
+            }
+            if (indexInEpisodes >= 0) {
+                delay(320L)
+                episodeListState.animateScrollToItem(headerCount + indexInEpisodes)
+                onHighlightEpisode(targetEpisodeItem.id)
+                delay(2400L)
+                onHighlightEpisode(null)
+            }
+        }
+        onJumpConsumed()
+    }
+}
+// ANZ <--
+
 private fun LazyListScope.sharedEpisodeItems(
     anime: Anime,
     source: Source,
@@ -1664,6 +1780,9 @@ private fun LazyListScope.sharedEpisodeItems(
     onDownloadEpisode: ((List<EpisodeList.Item>, EpisodeDownloadAction) -> Unit)?,
     onEpisodeSelected: (EpisodeList.Item, Boolean, Boolean, Boolean) -> Unit,
     onEpisodeSwipe: (EpisodeList.Item, LibraryPreferences.EpisodeSwipeAction) -> Unit,
+    // ANZ -->
+    highlightedEpisodeId: Long? = null,
+    // ANZ <--
 ) {
     itemsIndexed(
         items = episodes,
@@ -1697,6 +1816,9 @@ private fun LazyListScope.sharedEpisodeItems(
             onDownloadEpisode = onDownloadEpisode,
             onEpisodeSelected = onEpisodeSelected,
             onEpisodeSwipe = onEpisodeSwipe,
+            // ANZ -->
+            highlightedEpisodeId = highlightedEpisodeId,
+            // ANZ <--
         )
     }
 }

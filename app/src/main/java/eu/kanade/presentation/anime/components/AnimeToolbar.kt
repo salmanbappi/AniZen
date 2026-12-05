@@ -38,6 +38,9 @@ import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.components.UpIcon
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+// ANZ -->
+import tachiyomi.i18n.ank.AMR
+// ANZ <--
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -72,6 +75,9 @@ fun AnimeToolbar(
     onInvertSelection: () -> Unit,
     modifier: Modifier = Modifier,
     backgroundAlphaProvider: () -> Float = titleAlphaProvider,
+    // ANZ -->
+    onClickComments: (() -> Unit)? = null,
+    // ANZ <--
 ) {
     val statusBarPadding = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues()
     val topPadding = statusBarPadding.calculateTopPadding()
@@ -196,6 +202,16 @@ fun AnimeToolbar(
                                         onClick = onClickEditNotes,
                                     ),
                                 )
+                                // ANZ -->
+                                if (onClickComments != null) {
+                                    add(
+                                        AppBar.OverflowAction(
+                                            title = stringResource(AMR.strings.action_comments),
+                                            onClick = onClickComments,
+                                        ),
+                                    )
+                                }
+                                // ANZ <--
                                 // SY -->
                                 if (onClickMerge != null) {
                                     add(
