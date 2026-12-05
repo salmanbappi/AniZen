@@ -3,6 +3,7 @@ package eu.kanade.presentation.anime.comments
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -12,7 +13,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -53,18 +57,26 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.CommentAuthStep
@@ -74,13 +86,18 @@ import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.theme.active
+import kotlin.math.roundToInt
 
 private const val INITIAL_SHEET_FRACTION = 0.72f
 private const val EXPANDED_SHEET_FRACTION = 0.95f
-private const val DRAG_THRESHOLD_PX = 90f
-private const val SHEET_ANIM_MS = 260
+private const val SHEET_ANIM_MS = 240
+private const val DISMISS_ANIM_MS = 170
 private const val PREFETCH_REMAINING_ITEMS = 3
+private val DISMISS_DRAG_THRESHOLD_DP = 64.dp
+private val EXPAND_DRAG_THRESHOLD_DP = 40.dp
+private val DISMISS_FLING_VELOCITY_DP = 450.dp
 
 @Immutable
 data class AnimeCommentsOverlayActions(
@@ -146,17 +163,100 @@ fun AnimeCommentsOverlay(
         modifier = modifier.fillMaxSize(),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val scope = rememberCoroutineScope()
+            val density = LocalDensity.current
             val targetHeight by animateDpAsState(
                 targetValue = maxHeight * if (sheetExpanded) EXPANDED_SHEET_FRACTION else INITIAL_SHEET_FRACTION,
                 animationSpec = tween(durationMillis = SHEET_ANIM_MS, easing = FastOutSlowInEasing),
                 label = "comments_sheet_height",
             )
+            val sheetHeightPx = with(density) { targetHeight.toPx() }.coerceAtLeast(1f)
+            val dismissThresholdPx = with(density) { DISMISS_DRAG_THRESHOLD_DP.toPx() }
+            val expandThresholdPx = with(density) { EXPAND_DRAG_THRESHOLD_DP.toPx() }
+            val dismissVelocityPx = with(density) { DISMISS_FLING_VELOCITY_DP.toPx() }
+            val dismissOffset = remember { Animatable(0f) }
+            var upwardDragAccumulated by remember { mutableFloatStateOf(0f) }
+
+            LaunchedEffect(uiState.isOpen) {
+                if (uiState.isOpen) {
+                    dismissOffset.snapTo(0f)
+                    upwardDragAccumulated = 0f
+                }
+            }
+
+            val settleOrDismiss: (Float) -> Unit = { velocityY ->
+                scope.launch {
+                    val shouldDismiss = dismissOffset.value >= dismissThresholdPx || velocityY >= dismissVelocityPx
+                    if (shouldDismiss) {
+                        dismissOffset.animateTo(
+                            targetValue = sheetHeightPx,
+                            animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                        )
+                        actions.onDismiss()
+                    } else {
+                        dismissOffset.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                        )
+                    }
+                    upwardDragAccumulated = 0f
+                }
+            }
+
+            val sheetNestedScroll = remember(sheetHeightPx, dismissThresholdPx, dismissVelocityPx) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (source != NestedScrollSource.UserInput) return Offset.Zero
+                        val dy = available.y
+                        if (dy < 0f && dismissOffset.value > 0f) {
+                            val next = (dismissOffset.value + dy).coerceAtLeast(0f)
+                            val consumed = next - dismissOffset.value
+                            scope.launch { dismissOffset.snapTo(next) }
+                            return Offset(0f, consumed)
+                        }
+                        return Offset.Zero
+                    }
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (source != NestedScrollSource.UserInput) return Offset.Zero
+                        val dy = available.y
+                        if (dy > 0f) {
+                            val next = (dismissOffset.value + dy).coerceAtLeast(0f)
+                            scope.launch { dismissOffset.snapTo(next) }
+                            return Offset(0f, dy)
+                        }
+                        return Offset.Zero
+                    }
+
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        if (dismissOffset.value > 0f) {
+                            settleOrDismiss(available.y)
+                            return available
+                        }
+                        return Velocity.Zero
+                    }
+
+                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                        if (dismissOffset.value > 0f || available.y >= dismissVelocityPx) {
+                            settleOrDismiss(available.y)
+                            return available
+                        }
+                        return Velocity.Zero
+                    }
+                }
+            }
+
+            val scrimFactor = (1f - (dismissOffset.value / sheetHeightPx)).coerceIn(0f, 1f)
 
             // Layer 1 Scrim
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.56f))
+                    .background(Color.Black.copy(alpha = 0.56f * scrimFactor))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -172,6 +272,30 @@ fun AnimeCommentsOverlay(
                     .widthIn(max = 620.dp)
                     .fillMaxWidth()
                     .height(targetHeight)
+                    .offset { IntOffset(0, dismissOffset.value.roundToInt()) }
+                    .nestedScroll(sheetNestedScroll)
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta ->
+                            if (delta > 0f || dismissOffset.value > 0f) {
+                                upwardDragAccumulated = 0f
+                                val next = (dismissOffset.value + delta).coerceAtLeast(0f)
+                                scope.launch { dismissOffset.snapTo(next) }
+                            } else if (delta < 0f && !sheetExpanded) {
+                                upwardDragAccumulated += delta
+                                if (upwardDragAccumulated <= -expandThresholdPx) {
+                                    sheetExpanded = true
+                                    upwardDragAccumulated = 0f
+                                }
+                            }
+                        },
+                        onDragStopped = { velocity ->
+                            if (dismissOffset.value > 0f || velocity >= dismissVelocityPx) {
+                                settleOrDismiss(velocity)
+                            }
+                            upwardDragAccumulated = 0f
+                        },
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -191,12 +315,6 @@ fun AnimeCommentsOverlay(
                     hasAnilistAccount = hasAnilistAccount,
                     actions = actions,
                     onToggleExpandSheet = { sheetExpanded = !sheetExpanded },
-                    onDragSheet = { delta ->
-                        if (delta < -DRAG_THRESHOLD_PX) sheetExpanded = true
-                        if (delta > DRAG_THRESHOLD_PX) {
-                            if (sheetExpanded) sheetExpanded = false else actions.onDismiss()
-                        }
-                    },
                     onOpenFilter = { showFilterDialog = true },
                     onOpenSearch = { showSearchDialog = true },
                     onOpenMediaPicker = { showMediaPicker = true },
@@ -280,7 +398,6 @@ private fun CommentsSheetBody(
     hasAnilistAccount: Boolean,
     actions: AnimeCommentsOverlayActions,
     onToggleExpandSheet: () -> Unit,
-    onDragSheet: (Float) -> Unit,
     onOpenFilter: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenMediaPicker: () -> Unit,
@@ -329,7 +446,6 @@ private fun CommentsSheetBody(
             count = visibleThreads.size,
             isFilterActive = !uiState.filter.isDefault,
             isReady = uiState.authStep == CommentAuthStep.READY,
-            onDragDelta = onDragSheet,
             onToggleExpand = onToggleExpandSheet,
             onOpenFilter = onOpenFilter,
             onOpenSearch = onOpenSearch,
@@ -457,7 +573,6 @@ private fun SheetHeaderBar(
     count: Int,
     isFilterActive: Boolean,
     isReady: Boolean,
-    onDragDelta: (Float) -> Unit,
     onToggleExpand: () -> Unit,
     onOpenFilter: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -465,16 +580,7 @@ private fun SheetHeaderBar(
     onDismiss: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) {
-                var totalDrag = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { totalDrag = 0f },
-                    onDragEnd = { onDragDelta(totalDrag) },
-                    onVerticalDrag = { _, dragAmount -> totalDrag += dragAmount },
-                )
-            },
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
