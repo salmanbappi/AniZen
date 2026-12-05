@@ -89,11 +89,11 @@ class MyAnimeList(id: Long) :
         return track.score.toInt().toString()
     }
 
+    // ANZ -->
     private suspend fun add(track: Track): Track {
-        track.status = WATCHING
-        track.score = 0.0
         return api.updateItem(track)
     }
+    // ANZ <--
 
     override suspend fun update(track: Track, didWatchEpisode: Boolean): Track {
         if (track.status != COMPLETED) {
