@@ -90,6 +90,7 @@ import eu.kanade.tachiyomi.data.comments.CommentsUiState
 import eu.kanade.tachiyomi.data.comments.model.CommentAttachment
 import eu.kanade.tachiyomi.data.comments.model.CommentMentionSuggestion
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Immutable
 data class CommentComposerCallbacks(
@@ -171,7 +172,7 @@ fun CommentComposerArea(
         uiState.threads,
     ) {
         derivedStateOf {
-            val token = activeMentionToken ?: return@derivedStateOf null
+            val token = activeMentionToken ?: return@derivedStateOf persistentListOf()
             CommentMentionMatcher.filterSuggestions(
                 query = token.query,
                 episodes = uiState.episodeOptions,
@@ -180,6 +181,12 @@ fun CommentComposerArea(
                 threads = uiState.threads,
             )
         }
+    }
+    var lastMentionSuggestions by remember {
+        mutableStateOf<ImmutableList<CommentMentionSuggestion>>(persistentListOf())
+    }
+    if (mentionSuggestions.isNotEmpty()) {
+        lastMentionSuggestions = mentionSuggestions
     }
 
     val receiveContentListener = remember(callbacks.onAttachImageUri) {
@@ -210,12 +217,12 @@ fun CommentComposerArea(
             .imePadding(),
     ) {
         AnimatedVisibility(
-            visible = isExpanded && mentionSuggestions != null && mentionSuggestions!!.isNotEmpty(),
+            visible = isExpanded && mentionSuggestions.isNotEmpty(),
             enter = fadeIn() + slideInVertically { it / 4 },
             exit = fadeOut() + slideOutVertically { it / 4 },
         ) {
             MentionSuggestionPopup(
-                suggestions = mentionSuggestions!!,
+                suggestions = mentionSuggestions.ifEmpty { lastMentionSuggestions },
                 onSelect = { suggestion ->
                     val token = activeMentionToken ?: return@MentionSuggestionPopup
                     val (updated, newCursor) = CommentMentionMatcher.replaceToken(
