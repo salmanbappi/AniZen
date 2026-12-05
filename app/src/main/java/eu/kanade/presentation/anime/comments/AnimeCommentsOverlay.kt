@@ -24,19 +24,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
@@ -61,6 +65,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +75,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -163,24 +171,31 @@ fun AnimeCommentsOverlay(
         modifier = modifier.fillMaxSize(),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // ANZ -->
             val scope = rememberCoroutineScope()
             val density = LocalDensity.current
+            val imeVisible = WindowInsets.isImeVisible
+            val effectiveExpanded = sheetExpanded || imeVisible
+            val listState = rememberLazyListState()
             val targetHeight by animateDpAsState(
-                targetValue = maxHeight * if (sheetExpanded) EXPANDED_SHEET_FRACTION else INITIAL_SHEET_FRACTION,
+                targetValue = maxHeight * if (effectiveExpanded) EXPANDED_SHEET_FRACTION else INITIAL_SHEET_FRACTION,
                 animationSpec = tween(durationMillis = SHEET_ANIM_MS, easing = FastOutSlowInEasing),
                 label = "comments_sheet_height",
             )
             val sheetHeightPx = with(density) { targetHeight.toPx() }.coerceAtLeast(1f)
+            val latestSheetHeightPx by rememberUpdatedState(sheetHeightPx)
             val dismissThresholdPx = with(density) { DISMISS_DRAG_THRESHOLD_DP.toPx() }
             val expandThresholdPx = with(density) { EXPAND_DRAG_THRESHOLD_DP.toPx() }
             val dismissVelocityPx = with(density) { DISMISS_FLING_VELOCITY_DP.toPx() }
             val dismissOffset = remember { Animatable(0f) }
             var upwardDragAccumulated by remember { mutableFloatStateOf(0f) }
+            var allowNestedPullToDismiss by remember { mutableStateOf(false) }
 
             LaunchedEffect(uiState.isOpen) {
                 if (uiState.isOpen) {
                     dismissOffset.snapTo(0f)
                     upwardDragAccumulated = 0f
+                    allowNestedPullToDismiss = false
                 }
             }
 
@@ -189,7 +204,7 @@ fun AnimeCommentsOverlay(
                     val shouldDismiss = dismissOffset.value >= dismissThresholdPx || velocityY >= dismissVelocityPx
                     if (shouldDismiss) {
                         dismissOffset.animateTo(
-                            targetValue = sheetHeightPx,
+                            targetValue = latestSheetHeightPx,
                             animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
                         )
                         actions.onDismiss()
@@ -203,7 +218,7 @@ fun AnimeCommentsOverlay(
                 }
             }
 
-            val sheetNestedScroll = remember(sheetHeightPx, dismissThresholdPx, dismissVelocityPx) {
+            val sheetNestedScroll = remember(dismissThresholdPx, dismissVelocityPx) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
@@ -223,8 +238,13 @@ fun AnimeCommentsOverlay(
                         source: NestedScrollSource,
                     ): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
+                        if (consumed.y != 0f) {
+                            // Child scrolled during this gesture; stop at top rather than pulling sheet down.
+                            allowNestedPullToDismiss = false
+                            return Offset.Zero
+                        }
                         val dy = available.y
-                        if (dy > 0f) {
+                        if (dy > 0f && allowNestedPullToDismiss) {
                             val next = (dismissOffset.value + dy).coerceAtLeast(0f)
                             scope.launch { dismissOffset.snapTo(next) }
                             return Offset(0f, dy)
@@ -241,7 +261,9 @@ fun AnimeCommentsOverlay(
                     }
 
                     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                        if (dismissOffset.value > 0f || available.y >= dismissVelocityPx) {
+                        val canFlingDismiss = dismissOffset.value > 0f ||
+                            (allowNestedPullToDismiss && available.y >= dismissVelocityPx)
+                        if (canFlingDismiss) {
                             settleOrDismiss(available.y)
                             return available
                         }
@@ -273,6 +295,16 @@ fun AnimeCommentsOverlay(
                     .fillMaxWidth()
                     .height(targetHeight)
                     .offset { IntOffset(0, dismissOffset.value.roundToInt()) }
+                    .pointerInput(listState) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press && event.changes.count { it.pressed } == 1) {
+                                    allowNestedPullToDismiss = !listState.canScrollBackward
+                                }
+                            }
+                        }
+                    }
                     .nestedScroll(sheetNestedScroll)
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -281,7 +313,7 @@ fun AnimeCommentsOverlay(
                                 upwardDragAccumulated = 0f
                                 val next = (dismissOffset.value + delta).coerceAtLeast(0f)
                                 scope.launch { dismissOffset.snapTo(next) }
-                            } else if (delta < 0f && !sheetExpanded) {
+                            } else if (delta < 0f && !effectiveExpanded) {
                                 upwardDragAccumulated += delta
                                 if (upwardDragAccumulated <= -expandThresholdPx) {
                                     sheetExpanded = true
@@ -313,6 +345,7 @@ fun AnimeCommentsOverlay(
                     animeTitle = animeTitle,
                     uiState = uiState,
                     hasAnilistAccount = hasAnilistAccount,
+                    listState = listState,
                     actions = actions,
                     onToggleExpandSheet = { sheetExpanded = !sheetExpanded },
                     onOpenFilter = { showFilterDialog = true },
@@ -323,6 +356,7 @@ fun AnimeCommentsOverlay(
                     onOpenImage = { lightboxUrl = it },
                 )
             }
+            // ANZ <--
 
             // Layer 2 Sub-Overlays
             if (showFilterDialog) {
@@ -396,6 +430,7 @@ private fun CommentsSheetBody(
     animeTitle: String,
     uiState: CommentsUiState,
     hasAnilistAccount: Boolean,
+    listState: LazyListState,
     actions: AnimeCommentsOverlayActions,
     onToggleExpandSheet: () -> Unit,
     onOpenFilter: () -> Unit,
@@ -406,7 +441,13 @@ private fun CommentsSheetBody(
     onOpenImage: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val listState = rememberLazyListState()
+    // ANZ -->
+    val composerTextState = rememberTextFieldState()
+    var isComposerFocused by remember { mutableStateOf(false) }
+    val imeVisible = WindowInsets.isImeVisible
+    val isComposerActive = isComposerFocused || imeVisible ||
+        uiState.replyingTo != null || uiState.editingComment != null
+    // ANZ <--
 
     val visibleThreads = remember(uiState.threads, uiState.filter.searchQuery) {
         filterThreadsByQuery(uiState.threads, uiState.filter.searchQuery)
@@ -467,7 +508,8 @@ private fun CommentsSheetBody(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        // ANZ -->
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (uiState.authStep) {
                 CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
                 CommentAuthStep.NEEDS_ANILIST_LOGIN -> CommentAnilistAuthCard(
@@ -550,11 +592,23 @@ private fun CommentsSheetBody(
                     }
                 }
             }
+            if (uiState.authStep == CommentAuthStep.READY && uiState.resolvedMedia != null) {
+                val popupMaxHeight = (maxHeight * 0.48f).coerceIn(72.dp, 156.dp).coerceAtMost(maxHeight)
+                CommentMentionPopupHost(
+                    textFieldState = composerTextState,
+                    uiState = uiState,
+                    isComposerActive = isComposerActive,
+                    maxPopupHeight = popupMaxHeight,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
 
         if (uiState.authStep == CommentAuthStep.READY && uiState.resolvedMedia != null) {
             CommentComposerArea(
                 uiState = uiState,
+                textFieldState = composerTextState,
+                onFocusChanged = { isComposerFocused = it },
                 callbacks = remember(actions) {
                     CommentComposerCallbacks(
                         onSubmit = { text -> actions.onSubmit(text, false) },
@@ -565,6 +619,7 @@ private fun CommentsSheetBody(
                 },
             )
         }
+        // ANZ <--
     }
 }
 

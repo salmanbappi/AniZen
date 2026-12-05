@@ -75,14 +75,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.CommentMentionMatcher
@@ -104,13 +110,15 @@ private val QUICK_EMOJIS = listOf("❤️", "😂", "🎉", "😢", "😮", "�
 private val ATTACHMENT_THUMB_SIZE = 58.dp
 private const val MAX_COMPOSER_LINES = 5
 
+// ANZ -->
 @Composable
 fun CommentComposerArea(
     uiState: CommentsUiState,
     callbacks: CommentComposerCallbacks,
     modifier: Modifier = Modifier,
+    textFieldState: TextFieldState = rememberTextFieldState(),
+    onFocusChanged: (Boolean) -> Unit = {},
 ) {
-    val textFieldState = rememberTextFieldState()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -156,39 +164,6 @@ fun CommentComposerArea(
         uiState.attachments.isNotEmpty() ||
         textFieldState.text.isNotBlank()
 
-    val activeMentionToken by remember {
-        derivedStateOf {
-            CommentMentionMatcher.findActiveToken(
-                text = textFieldState.text.toString(),
-                cursor = textFieldState.selection.end,
-            )
-        }
-    }
-
-    val mentionSuggestions by remember(
-        uiState.episodeOptions,
-        uiState.currentWatchingEpisode,
-        uiState.replyingTo,
-        uiState.threads,
-    ) {
-        derivedStateOf {
-            val token = activeMentionToken ?: return@derivedStateOf persistentListOf()
-            CommentMentionMatcher.filterSuggestions(
-                query = token.query,
-                episodes = uiState.episodeOptions,
-                currentEpisodeNumber = uiState.currentWatchingEpisode,
-                replyTargetUsername = uiState.replyingTo?.resolvedUsername,
-                threads = uiState.threads,
-            )
-        }
-    }
-    var lastMentionSuggestions by remember {
-        mutableStateOf<ImmutableList<CommentMentionSuggestion>>(persistentListOf())
-    }
-    if (mentionSuggestions.isNotEmpty()) {
-        lastMentionSuggestions = mentionSuggestions
-    }
-
     val receiveContentListener = remember(callbacks.onAttachImageUri) {
         ReceiveContentListener { transferable ->
             if (!transferable.hasMediaType(MediaType.Image)) {
@@ -216,28 +191,6 @@ fun CommentComposerArea(
             .navigationBarsPadding()
             .imePadding(),
     ) {
-        AnimatedVisibility(
-            visible = isExpanded && mentionSuggestions.isNotEmpty(),
-            enter = fadeIn() + slideInVertically { it / 4 },
-            exit = fadeOut() + slideOutVertically { it / 4 },
-        ) {
-            MentionSuggestionPopup(
-                suggestions = mentionSuggestions.ifEmpty { lastMentionSuggestions },
-                onSelect = { suggestion ->
-                    val token = activeMentionToken ?: return@MentionSuggestionPopup
-                    val (updated, newCursor) = CommentMentionMatcher.replaceToken(
-                        text = textFieldState.text.toString(),
-                        token = token,
-                        insertText = suggestion.insertText,
-                    )
-                    textFieldState.edit {
-                        replace(0, length, updated)
-                        selection = TextRange(newCursor)
-                    }
-                },
-            )
-        }
-
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 4.dp,
@@ -335,6 +288,7 @@ fun CommentComposerArea(
                                             .focusRequester(focusRequester)
                                             .onFocusChanged { focusState ->
                                                 isFocused = focusState.isFocused
+                                                onFocusChanged(focusState.isFocused)
                                                 if (focusState.isFocused) {
                                                     forceExpanded = true
                                                 }
@@ -404,14 +358,97 @@ fun CommentComposerArea(
 }
 
 @Composable
+internal fun CommentMentionPopupHost(
+    textFieldState: TextFieldState,
+    uiState: CommentsUiState,
+    isComposerActive: Boolean,
+    maxPopupHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val activeMentionToken by remember(textFieldState) {
+        derivedStateOf {
+            CommentMentionMatcher.findActiveToken(
+                text = textFieldState.text.toString(),
+                cursor = textFieldState.selection.end,
+            )
+        }
+    }
+
+    val mentionSuggestions by remember(
+        textFieldState,
+        uiState.episodeOptions,
+        uiState.currentWatchingEpisode,
+        uiState.replyingTo,
+        uiState.threads,
+    ) {
+        derivedStateOf {
+            val token = activeMentionToken ?: return@derivedStateOf persistentListOf()
+            CommentMentionMatcher.filterSuggestions(
+                query = token.query,
+                episodes = uiState.episodeOptions,
+                currentEpisodeNumber = uiState.currentWatchingEpisode,
+                replyTargetUsername = uiState.replyingTo?.resolvedUsername,
+                threads = uiState.threads,
+            )
+        }
+    }
+    var lastMentionSuggestions by remember {
+        mutableStateOf<ImmutableList<CommentMentionSuggestion>>(persistentListOf())
+    }
+    if (mentionSuggestions.isNotEmpty()) {
+        lastMentionSuggestions = mentionSuggestions
+    }
+
+    AnimatedVisibility(
+        visible = isComposerActive && mentionSuggestions.isNotEmpty(),
+        enter = fadeIn() + slideInVertically { it / 4 },
+        exit = fadeOut() + slideOutVertically { it / 4 },
+        modifier = modifier,
+    ) {
+        MentionSuggestionPopup(
+            suggestions = mentionSuggestions.ifEmpty { lastMentionSuggestions },
+            maxHeight = maxPopupHeight,
+            onSelect = { suggestion ->
+                val token = activeMentionToken ?: return@MentionSuggestionPopup
+                val (updated, newCursor) = CommentMentionMatcher.replaceToken(
+                    text = textFieldState.text.toString(),
+                    token = token,
+                    insertText = suggestion.insertText,
+                )
+                textFieldState.edit {
+                    replace(0, length, updated)
+                    selection = TextRange(newCursor)
+                }
+            },
+        )
+    }
+}
+
+@Composable
 private fun MentionSuggestionPopup(
     suggestions: ImmutableList<CommentMentionSuggestion>,
+    maxHeight: Dp,
     onSelect: (CommentMentionSuggestion) -> Unit,
 ) {
+    // Prevent scrolling the mention dropdown from bubbling into sheet pull-to-dismiss.
+    val absorbSheetPull = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset = Offset(0f, available.y)
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+                Velocity(0f, available.y)
+        }
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .nestedScroll(absorbSheetPull),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 6.dp,
@@ -420,7 +457,7 @@ private fun MentionSuggestionPopup(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 220.dp)
+                .heightIn(max = maxHeight)
                 .animateContentSize(),
         ) {
             items(suggestions, key = { it.id }) { item ->
@@ -428,7 +465,7 @@ private fun MentionSuggestionPopup(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelect(item) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -472,6 +509,7 @@ private fun MentionSuggestionPopup(
         }
     }
 }
+// ANZ <--
 
 @Composable
 private fun AttachmentPreviewStrip(
