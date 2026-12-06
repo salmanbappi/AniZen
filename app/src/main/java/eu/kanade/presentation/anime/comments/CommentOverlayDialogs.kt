@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -187,6 +184,11 @@ fun CommentRulesGateCard(
                 )
             }
         }
+        // ANZ -->
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        )
+        // ANZ <--
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -203,16 +205,14 @@ fun CommentRulesGateCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+// ANZ -->
 @Composable
 fun CommentFilterDialog(
     currentFilter: CommentFilterState,
     episodeOptions: ImmutableList<CommentEpisodeOption>,
-    currentEpisode: Int?,
     onApply: (CommentSort, List<Int>, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var selectedSort by remember { mutableStateOf(currentFilter.sort) }
     var blurProfanity by remember { mutableStateOf(currentFilter.blurProfanity) }
     val selectedEpisodes = remember {
         mutableStateListOf<Int>().apply { addAll(currentFilter.selectedEpisodes) }
@@ -233,7 +233,7 @@ fun CommentFilterDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Filter & Sort Comments") },
+        title = { Text("Filter Comments") },
         text = {
             Column(
                 modifier = Modifier
@@ -241,25 +241,6 @@ fun CommentFilterDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = "Sort by",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    SortOptionChip("Newest", selectedSort == CommentSort.NEWEST) { selectedSort = CommentSort.NEWEST }
-                    SortOptionChip("Top", selectedSort == CommentSort.TOP) { selectedSort = CommentSort.TOP }
-                    SortOptionChip("Oldest", selectedSort == CommentSort.OLDEST) { selectedSort = CommentSort.OLDEST }
-                    SortOptionChip("Lowest", selectedSort == CommentSort.LOWEST_RATED) {
-                        selectedSort = CommentSort.LOWEST_RATED
-                    }
-                }
-
-                HorizontalDivider()
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -276,24 +257,7 @@ fun CommentFilterDialog(
                         }
                     }
                 }
-
-                if (currentEpisode != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = selectedEpisodes.isEmpty(),
-                            onClick = { selectedEpisodes.clear() },
-                            label = { Text("All episodes") },
-                        )
-                        FilterChip(
-                            selected = selectedEpisodes.size == 1 && selectedEpisodes.first() == currentEpisode,
-                            onClick = {
-                                selectedEpisodes.clear()
-                                selectedEpisodes.add(currentEpisode)
-                            },
-                            label = { Text("Current (Ep $currentEpisode)") },
-                        )
-                    }
-                }
+                // ANZ <--
 
                 if (episodeOptions.isNotEmpty()) {
                     OutlinedTextField(
@@ -381,7 +345,9 @@ fun CommentFilterDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onApply(selectedSort, selectedEpisodes.toList(), blurProfanity)
+                    // ANZ -->
+                    onApply(currentFilter.sort, selectedEpisodes.toList(), blurProfanity)
+                    // ANZ <--
                     onDismiss()
                 },
             ) {
@@ -394,11 +360,6 @@ fun CommentFilterDialog(
             }
         },
     )
-}
-
-@Composable
-private fun SortOptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
 }
 
 // ANZ -->

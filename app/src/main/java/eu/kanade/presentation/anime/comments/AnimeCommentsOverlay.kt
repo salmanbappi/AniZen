@@ -139,7 +139,6 @@ import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.launch
-import tachiyomi.presentation.core.theme.active
 import kotlin.math.roundToInt
 
 private const val INITIAL_SHEET_FRACTION = 0.72f
@@ -523,7 +522,6 @@ fun AnimeCommentsOverlay(
                 CommentFilterDialog(
                     currentFilter = uiState.filter,
                     episodeOptions = uiState.episodeOptions,
-                    currentEpisode = uiState.currentWatchingEpisode,
                     onApply = actions.onApplyFilter,
                     onDismiss = { showFilterDialog = false },
                 )
@@ -894,8 +892,6 @@ private fun SheetHeaderBar(
     triggers: SheetOverlayTriggers,
 ) {
     val isReady = uiState.authStep == CommentAuthStep.READY
-    val isFilterActive = !uiState.filter.isDefault
-    val isSearchActive = uiState.filter.searchQuery.isNotBlank()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -976,29 +972,9 @@ private fun SheetHeaderBar(
                                     },
                                 )
                             }
-                            IconButton(onClick = triggers.onOpenFilter) {
-                                Icon(
-                                    imageVector = Icons.Outlined.FilterList,
-                                    contentDescription = "Filter comments",
-                                    tint = if (isFilterActive) {
-                                        MaterialTheme.colorScheme.active
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                            IconButton(onClick = { triggers.onSearchExpandedChange(true) }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Search,
-                                    contentDescription = "Search comments",
-                                    tint = if (isSearchActive) {
-                                        MaterialTheme.colorScheme.active
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
+                            // ANZ -->
                             IconButton(onClick = triggers.onOpenRules) {
+                                // ANZ <--
                                 Icon(
                                     imageVector = Icons.Outlined.Gavel,
                                     contentDescription = "Community rules",

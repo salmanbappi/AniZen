@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -100,7 +99,6 @@ private val BRANCH_CURVE_RADIUS = 6.dp
 private val BRANCH_STROKE_WIDTH = 1.5.dp
 private val VOTE_COUNT_MIN_WIDTH = 12.dp
 private const val THREAD_LINE_ALPHA = 0.7f
-private const val THREAD_DIVIDER_ALPHA = 0.22f
 private const val PENDING_COMMENT_ALPHA = 0.72f
 private const val TIMESTAMP_ALPHA = 0.78f
 private const val DELETED_TEXT_ALPHA = 0.65f
@@ -227,10 +225,6 @@ fun CommentThreadItem(
                 )
             }
         }
-
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = THREAD_DIVIDER_ALPHA),
-        )
     }
     // ANZ <--
 }

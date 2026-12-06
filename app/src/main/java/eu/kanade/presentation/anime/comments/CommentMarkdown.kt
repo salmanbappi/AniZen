@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -67,10 +65,7 @@ private const val IMAGE_MAX_HEIGHT_DP = 240
 private const val IMAGE_BORDER_ALPHA = 0.45f
 private const val GIF_BADGE_ALPHA = 0.72f
 private const val GIF_BADGE_CORNER_DP = 6
-private const val SPOILER_CORNER_DP = 10
-private const val SPOILER_BORDER_REVEALED_ALPHA = 0.6f
-private const val SPOILER_BORDER_COLLAPSED_ALPHA = 0.35f
-private const val SPOILER_DIVIDER_ALPHA = 0.35f
+private const val SPOILER_CORNER_DP = 6
 // ANZ <--
 
 private val MARKDOWN_IMAGE_REGEX = Regex("""!\[([^\]]*)]\((https?://[^)\s]+)\)""")
@@ -344,100 +339,32 @@ private fun SpoilerChipBlock(
     var revealed by remember(content) { mutableStateOf(false) }
     // ANZ -->
     val shape = RoundedCornerShape(SPOILER_CORNER_DP.dp)
-    Surface(
+    val linkedSpoiler = remember(content) { linkifyMentions(content) }
+    Box(
         modifier = modifier
-            .defaultMinSize(minHeight = MIN_TOUCH_TARGET_DP.dp)
             .clip(shape)
-            .clickable { revealed = !revealed }
-            .animateContentSize(),
-        color = if (revealed) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        shape = shape,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(
-                alpha = if (revealed) SPOILER_BORDER_REVEALED_ALPHA else SPOILER_BORDER_COLLAPSED_ALPHA,
-            ),
-        ),
-    ) {
-        if (revealed) {
-            SpoilerRevealedContent(content = content)
-        } else {
-            SpoilerCollapsedContent()
-        }
-    }
-}
-
-@Composable
-private fun SpoilerRevealedContent(content: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Visibility,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(15.dp),
-                )
-                Text(
-                    text = "Spoiler",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = "Hide spoiler",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
+            .background(
+                color = if (revealed) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                shape = shape,
             )
-        }
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = SPOILER_DIVIDER_ALPHA),
-        )
-        val linkedSpoiler = remember(content) { linkifyMentions(content) }
+            .clickable { revealed = !revealed }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
         MarkdownRender(
             content = linkedSpoiler,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (revealed) Modifier else Modifier.alpha(0f),
         )
-    }
-}
-
-@Composable
-private fun SpoilerCollapsedContent() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = MIN_TOUCH_TARGET_DP.dp)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.VisibilityOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = "Tap to reveal spoiler",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (!revealed) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { revealed = true },
+            )
+        }
     }
     // ANZ <--
 }
