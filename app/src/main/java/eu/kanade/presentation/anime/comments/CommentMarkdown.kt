@@ -573,7 +573,7 @@ private fun truncateSegmentsForPreview(
     if (truncated) {
         val last = preview.lastOrNull()
         if (last is CommentSegment.MarkdownBlock && !last.text.endsWith("…")) {
-            preview[preview.lastIndex] = CommentSegment.MarkdownBlock("${last.text.trimEnd()}…")
+            preview[preview.lastIndex] = CommentSegment.MarkdownBlock(appendEllipsisSafely(last.text))
         }
     }
     return preview to truncated
@@ -703,7 +703,7 @@ private fun handleOverflowingToken(
     val trimmed = out.toString().trimEnd()
     if (trimmed.isNotEmpty()) {
         return TruncateResult(
-            text = "$trimmed…",
+            text = appendEllipsisSafely(trimmed),
             truncated = true,
             consumedVisibleChars = visibleChars,
             consumedLines = lines,
@@ -728,7 +728,7 @@ private fun handleLineOverflow(
     val hasTrailing = text.substring(index).isNotBlank()
     val trimmed = out.toString().trimEnd()
     return TruncateResult(
-        text = if (hasTrailing && trimmed.isNotEmpty()) "$trimmed…" else trimmed,
+        text = if (hasTrailing && trimmed.isNotEmpty()) appendEllipsisSafely(trimmed) else trimmed,
         truncated = hasTrailing,
         consumedVisibleChars = visibleChars,
         consumedLines = lines,
@@ -756,11 +756,26 @@ private fun handleCharOverflow(
     val snapped = raw.substring(0, snapIdx).trimEnd()
     val finalBody = snapped.ifEmpty { raw.trimEnd() }
     return TruncateResult(
-        text = "$finalBody…",
+        text = appendEllipsisSafely(finalBody),
         truncated = true,
         consumedVisibleChars = visibleChars,
         consumedLines = lines,
     )
+}
+
+private fun appendEllipsisSafely(rawText: String): String {
+    val trimmed = rawText.trimEnd()
+    if (trimmed.isEmpty()) return ""
+    if (trimmed.endsWith("…")) return trimmed
+    return if (endsWithBareUrl(trimmed)) "$trimmed …" else "$trimmed…"
+}
+
+private fun endsWithBareUrl(trimmed: String): Boolean {
+    val lastBareUrl = BARE_URL_TOKEN_REGEX.findAll(trimmed).lastOrNull() ?: return false
+    if (lastBareUrl.range.last != trimmed.lastIndex) return false
+    return INLINE_LINK_TOKEN_REGEX.findAll(trimmed).none { link ->
+        lastBareUrl.range.first >= link.range.first && lastBareUrl.range.last <= link.range.last
+    }
 }
 
 private fun findWordBoundarySnap(text: String, floor: Int): Int {
