@@ -460,8 +460,10 @@ private fun CommentsSheetBody(
     val composerTextState = rememberTextFieldState()
     var isComposerFocused by remember { mutableStateOf(false) }
     val imeVisible = WindowInsets.isImeVisible
-    val isComposerActive = isComposerFocused || imeVisible ||
-        uiState.replyingTo != null || uiState.editingComment != null
+    val isComposerActive = isComposerFocused ||
+        imeVisible ||
+        uiState.replyingTo != null ||
+        uiState.editingComment != null
     // ANZ <--
 
     val visibleThreads = remember(uiState.threads, uiState.filter.searchQuery) {
