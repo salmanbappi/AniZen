@@ -236,7 +236,11 @@ fun RenderPlayerButton(
                     )
                 },
                 onLongClick = { viewModel.showSheet(Sheets.AspectRatios) },
-                horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                // ANZ --> compact inside the shared glass pill
+                horizontalSpacing = if (grouped) MaterialTheme.padding.small else MaterialTheme.padding.mediumSmall,
+                verticalSpacing = if (grouped) MaterialTheme.padding.small else MaterialTheme.padding.medium,
+                iconSize = if (grouped) 18.dp else 22.dp,
+                // ANZ <--
             )
         }
         PlayerButton.VideoZoom -> {
