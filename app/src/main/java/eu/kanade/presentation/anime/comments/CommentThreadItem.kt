@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -366,10 +367,14 @@ private fun CommentNodeContent(
     callbacks: CommentRowCallbacks,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val isPending = comment.commentId <= 0L
     val isOwner = currentUserId != null && currentUserId == comment.userId
-    val formattedDate = rememberCommentTimestamp(comment.timestamp)
+    val formattedDate = if (isPending) "Sending…" else rememberCommentTimestamp(comment.timestamp)
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier = Modifier.alpha(if (isPending) 0.72f else 1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -406,7 +411,7 @@ private fun CommentNodeContent(
                 }
             }
 
-            if (!comment.isDeleted) {
+            if (!comment.isDeleted && !isPending) {
                 Box {
                     IconButton(
                         onClick = { menuExpanded = true },
@@ -475,6 +480,7 @@ private fun CommentNodeContent(
 
             CommentActionsRow(
                 comment = comment,
+                enabled = !isPending,
                 onVote = callbacks.onVote,
                 onReply = { callbacks.onReply(comment) },
             )
@@ -485,6 +491,7 @@ private fun CommentNodeContent(
 @Composable
 private fun CommentActionsRow(
     comment: DantotsuComment,
+    enabled: Boolean,
     onVote: (Long, Int) -> Unit,
     onReply: () -> Unit,
 ) {
@@ -499,7 +506,7 @@ private fun CommentActionsRow(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { onVote(comment.commentId, DantotsuComment.VOTE_UP) }
+                .clickable(enabled = enabled) { onVote(comment.commentId, DantotsuComment.VOTE_UP) }
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -522,7 +529,7 @@ private fun CommentActionsRow(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { onVote(comment.commentId, DantotsuComment.VOTE_DOWN) }
+                .clickable(enabled = enabled) { onVote(comment.commentId, DantotsuComment.VOTE_DOWN) }
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -545,7 +552,7 @@ private fun CommentActionsRow(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onReply)
+                .clickable(enabled = enabled, onClick = onReply)
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),

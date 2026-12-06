@@ -1,9 +1,15 @@
 package eu.kanade.tachiyomi.data.comments
 
+import eu.kanade.tachiyomi.data.comments.model.CommentFilterState
+import eu.kanade.tachiyomi.data.comments.model.CommentSort
+import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
+import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.DantotsuCommentsPage
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -54,5 +60,45 @@ class CommentModelsTest {
         assertEquals(0, comment.isMod)
         assertTrue(comment.admin)
         assertEquals(1, page.totalPages)
+    }
+
+    @Test
+    fun `parsePostedComment decodes Dantotsu ReturnedComment shape using id field`() {
+        val raw = """
+            {
+              "id": 99421,
+              "comment_id": null,
+              "user_id": "123456",
+              "media_id": 20,
+              "parent_comment_id": null,
+              "content": "Instant comment!",
+              "timestamp": "2026-12-06T05:30:00.000Z",
+              "deleted": 0,
+              "tag": 12
+            }
+        """.trimIndent()
+
+        val parsed = DantotsuCommentsApi.parsePostedComment(raw, commentJson)
+        assertNotNull(parsed)
+        assertEquals(99421L, parsed?.commentId)
+        assertEquals("Instant comment!", parsed?.content)
+        assertEquals(12, parsed?.tag)
+    }
+
+    @Test
+    fun `default filter sort is NEWEST and optimistic mutations replace and remove cleanly`() {
+        val defaultFilter = CommentFilterState()
+        assertEquals(CommentSort.NEWEST, defaultFilter.sort)
+        assertTrue(defaultFilter.isDefault)
+
+        val temp = DantotsuComment(commentId = -1L, content = "Sending")
+        val confirmed = DantotsuComment(commentId = 555L, content = "Sending")
+        val initial = persistentListOf(CommentThreadUi(comment = temp))
+
+        val replaced = CommentThreadMutations.replaceOptimisticComment(initial, -1L, confirmed)
+        assertEquals(555L, replaced.single().comment.commentId)
+
+        val removed = CommentThreadMutations.removeOptimisticComment(initial, -1L)
+        assertTrue(removed.isEmpty())
     }
 }

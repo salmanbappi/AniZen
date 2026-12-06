@@ -136,7 +136,16 @@ data class DantotsuCommentsPage(
 @Serializable
 data class DantotsuPostCommentResponse(
     val comment: DantotsuComment? = null,
+    val id: Long? = null,
     @SerialName("comment_id") val commentId: Long? = null,
+    @SerialName("user_id") val userId: String? = null,
+    @SerialName("media_id") val mediaId: Long? = null,
+    @SerialName("parent_comment_id") val parentCommentId: Long? = null,
+    val content: String? = null,
+    val timestamp: String? = null,
+    @Serializable(with = LenientIntSerializer::class)
+    val deleted: Int = 0,
+    val tag: Int? = null,
     val message: String? = null,
 )
 
@@ -203,11 +212,11 @@ data class CommentMentionSuggestion(
 
 @Immutable
 data class CommentFilterState(
-    val sort: CommentSort = CommentSort.TOP,
+    val sort: CommentSort = CommentSort.NEWEST,
     val selectedEpisodes: ImmutableList<Int> = persistentListOf(),
     val searchQuery: String = "",
     val blurProfanity: Boolean = true,
 ) {
     val isDefault: Boolean
-        get() = sort == CommentSort.TOP && selectedEpisodes.isEmpty() && searchQuery.isBlank()
+        get() = sort == CommentSort.NEWEST && selectedEpisodes.isEmpty() && searchQuery.isBlank()
 }

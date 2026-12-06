@@ -76,7 +76,7 @@ class DantotsuCommentsApi(
         mediaId: Long,
         page: Int,
         tag: Int? = null,
-        sort: CommentSort = CommentSort.TOP,
+        sort: CommentSort = CommentSort.NEWEST,
     ): DantotsuCommentsPage = withIOContext {
         val url = "$BASE_URL/comments/$mediaId/$page".toHttpUrl().newBuilder()
             .apply {
@@ -124,12 +124,7 @@ class DantotsuCommentsApi(
             .post(body)
             .build()
         val raw = executeWithGuards(request)
-        runCatching {
-            val parsed = commentJson.decodeFromString<DantotsuPostCommentResponse>(raw)
-            parsed.comment
-        }.getOrNull() ?: runCatching {
-            commentJson.decodeFromString<DantotsuComment>(raw)
-        }.getOrNull()
+        parsePostedComment(raw, commentJson)
     }
 
     suspend fun vote(
@@ -247,5 +242,28 @@ class DantotsuCommentsApi(
         private const val HTTP_OK_END = 299
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_TOO_MANY_REQUESTS = 429
+
+        // ANZ -->
+        internal fun parsePostedComment(raw: String, json: Json): DantotsuComment? {
+            runCatching {
+                val parsed = json.decodeFromString<DantotsuPostCommentResponse>(raw)
+                parsed.comment?.let { return it }
+                val resolvedId = (parsed.commentId ?: parsed.id)?.takeIf { it > 0L }
+                if (resolvedId != null && parsed.content != null) {
+                    return DantotsuComment(
+                        commentId = resolvedId,
+                        userId = parsed.userId.orEmpty(),
+                        mediaId = parsed.mediaId ?: 0L,
+                        parentCommentId = parsed.parentCommentId,
+                        content = parsed.content,
+                        timestamp = parsed.timestamp.orEmpty(),
+                        deleted = parsed.deleted,
+                        tag = parsed.tag,
+                    )
+                }
+            }
+            return runCatching { json.decodeFromString<DantotsuComment>(raw) }.getOrNull()
+        }
+        // ANZ <--
     }
 }

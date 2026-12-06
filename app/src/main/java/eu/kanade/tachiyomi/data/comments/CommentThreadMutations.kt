@@ -124,4 +124,37 @@ internal object CommentThreadMutations {
             thread
         }
     }.toImmutableList()
+
+    // ANZ -->
+    fun replaceOptimisticComment(
+        threads: ImmutableList<CommentThreadUi>,
+        tempId: Long,
+        confirmed: DantotsuComment,
+    ): ImmutableList<CommentThreadUi> = threads.map { thread ->
+        when {
+            thread.comment.commentId == tempId -> thread.copy(comment = confirmed)
+            thread.replies.any { it.commentId == tempId } -> thread.copy(
+                replies = thread.replies
+                    .map { reply -> if (reply.commentId == tempId) confirmed else reply }
+                    .distinctBy { it.commentId }
+                    .toImmutableList(),
+            )
+            else -> thread
+        }
+    }.toImmutableList()
+
+    fun removeOptimisticComment(
+        threads: ImmutableList<CommentThreadUi>,
+        tempId: Long,
+    ): ImmutableList<CommentThreadUi> = threads.mapNotNull { thread ->
+        when {
+            thread.comment.commentId == tempId -> null
+            thread.replies.any { it.commentId == tempId } -> thread.copy(
+                comment = thread.comment.copy(replyCount = (thread.comment.replyCount - 1).coerceAtLeast(0)),
+                replies = thread.replies.filterNot { it.commentId == tempId }.toImmutableList(),
+            )
+            else -> thread
+        }
+    }.toImmutableList()
+    // ANZ <--
 }

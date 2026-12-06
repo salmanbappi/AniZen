@@ -25,7 +25,9 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.model.Anime
+import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 enum class CommentAuthStep {
     CHECKING,
@@ -61,6 +63,7 @@ data class CommentsUiState(
     val pendingWarning: CommentProfanityFilter.PreSubmitWarning? = null,
     val pendingSubmitText: String? = null,
     val statusMessage: String? = null,
+    val scrollToTopNonce: Int = 0,
 )
 
 class CommentsSessionController(
@@ -85,6 +88,7 @@ class CommentsSessionController(
     private var currentAnime: Anime? = null
     private var currentTrackItems: List<TrackItem> = emptyList()
     private var loadJob: Job? = null
+    private val nextOptimisticId = AtomicLong(-1L)
 
     fun open(
         anime: Anime,
@@ -247,6 +251,7 @@ class CommentsSessionController(
     }
 
     fun vote(commentId: Long, targetVote: Int) {
+        if (commentId <= 0L) return
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         val prevThreads = _state.value.threads
         val prevVote = CommentThreadMutations.findComment(prevThreads, commentId)?.userVoteType ?: DantotsuComment.VOTE_NONE
@@ -275,6 +280,11 @@ class CommentsSessionController(
         replyingTo: DantotsuComment? = null,
         editingComment: DantotsuComment? = null,
     ) {
+        if ((replyingTo != null && replyingTo.commentId <= 0L) ||
+            (editingComment != null && editingComment.commentId <= 0L)
+        ) {
+            return
+        }
         _state.update { it.copy(replyingTo = replyingTo, editingComment = editingComment) }
     }
 
@@ -369,15 +379,15 @@ class CommentsSessionController(
         val editing = snapshot.editingComment
         val replying = snapshot.replyingTo
 
-        scope.launch {
-            _state.update {
-                it.copy(
-                    isSubmitting = true,
-                    pendingWarning = null,
-                    pendingSubmitText = null,
-                )
-            }
-            if (editing != null) {
+        if (editing != null) {
+            scope.launch {
+                _state.update {
+                    it.copy(
+                        isSubmitting = true,
+                        pendingWarning = null,
+                        pendingSubmitText = null,
+                    )
+                }
                 runCatching {
                     api.editComment(token, editing.commentId, combinedContent)
                 }.onSuccess {
@@ -386,7 +396,11 @@ class CommentsSessionController(
                             isSubmitting = false,
                             editingComment = null,
                             attachments = persistentListOf(),
-                            threads = CommentThreadMutations.updateContent(state.threads, editing.commentId, combinedContent),
+                            threads = CommentThreadMutations.updateContent(
+                                state.threads,
+                                editing.commentId,
+                                combinedContent,
+                            ),
                         )
                     }
                 }.onFailure { err ->
@@ -394,14 +408,51 @@ class CommentsSessionController(
                         it.copy(isSubmitting = false, statusMessage = err.message ?: "Failed to edit comment.")
                     }
                 }
-                return@launch
             }
+            return
+        }
 
-            // Keep 2-level YouTube threading: replies to a nested reply anchor to its root parent
-            val rootParentId = replying?.let { it.parentCommentId ?: it.commentId }
-            val activeTag = snapshot.filter.selectedEpisodes.singleOrNull()
-                ?: CommentThreadMutations.extractEpisodeTag(combinedContent)
+        // ANZ -->
+        // Keep 2-level YouTube threading: replies to a nested reply anchor to its root parent
+        val rootParentId = replying?.let { it.parentCommentId ?: it.commentId }
+        val activeTag = snapshot.filter.selectedEpisodes.singleOrNull()
+            ?: CommentThreadMutations.extractEpisodeTag(combinedContent)
+        val optimisticId = nextOptimisticId.getAndDecrement()
+        val optimisticComment = DantotsuComment(
+            commentId = optimisticId,
+            userId = user.userId,
+            mediaId = mediaId,
+            parentCommentId = rootParentId,
+            content = combinedContent,
+            timestamp = Instant.now().toString(),
+            tag = activeTag,
+            username = user.username,
+            profilePictureUrl = user.profilePictureUrl,
+            isMod = user.isMod,
+            isAdmin = user.isAdmin,
+            totalVotes = user.totalVotes,
+        )
 
+        // Insert optimistically right away (TikTok/YouTube/Discord feel) with no full-feed reload.
+        _state.update { state ->
+            val updatedThreads = if (rootParentId != null) {
+                CommentThreadMutations.appendReply(state.threads, rootParentId, optimisticComment)
+            } else {
+                (listOf(CommentThreadUi(comment = optimisticComment)) + state.threads)
+                    .distinctBy { it.comment.commentId }
+                    .toImmutableList()
+            }
+            state.copy(
+                replyingTo = null,
+                attachments = persistentListOf(),
+                pendingWarning = null,
+                pendingSubmitText = null,
+                threads = updatedThreads,
+                scrollToTopNonce = if (rootParentId == null) state.scrollToTopNonce + 1 else state.scrollToTopNonce,
+            )
+        }
+
+        scope.launch {
             runCatching {
                 api.postComment(
                     authToken = token,
@@ -412,37 +463,34 @@ class CommentsSessionController(
                     parentCommentId = rootParentId,
                 )
             }.onSuccess { created ->
-                _state.update {
-                    it.copy(
-                        isSubmitting = false,
-                        replyingTo = null,
-                        attachments = persistentListOf(),
+                if (created != null) {
+                    val confirmed = created.copy(
+                        username = created.username?.takeIf { it.isNotBlank() } ?: user.username,
+                        profilePictureUrl = created.profilePictureUrl ?: user.profilePictureUrl,
+                        isMod = if (created.isMod != 0) created.isMod else user.isMod,
+                        isAdmin = if (created.isAdmin != 0) created.isAdmin else user.isAdmin,
+                        totalVotes = if (created.totalVotes != 0) created.totalVotes else user.totalVotes,
                     )
-                }
-                if (rootParentId != null) {
-                    if (created != null) {
-                        _state.update { state ->
-                            state.copy(threads = CommentThreadMutations.appendReply(state.threads, rootParentId, created))
-                        }
-                    } else {
-                        loadRepliesPage(rootParentId, page = 1)
-                    }
-                } else if (created != null) {
                     _state.update { state ->
-                        val newList = (listOf(CommentThreadUi(comment = created)) + state.threads)
-                            .distinctBy { it.comment.commentId }
-                            .toImmutableList()
-                        state.copy(threads = newList)
+                        state.copy(
+                            threads = CommentThreadMutations.replaceOptimisticComment(
+                                state.threads,
+                                optimisticId,
+                                confirmed,
+                            ),
+                        )
                     }
-                } else {
-                    resolveMediaAndLoadFirstPage(skipResolve = true)
                 }
             }.onFailure { err ->
-                _state.update {
-                    it.copy(isSubmitting = false, statusMessage = err.message ?: "Failed to post comment.")
+                _state.update { state ->
+                    state.copy(
+                        threads = CommentThreadMutations.removeOptimisticComment(state.threads, optimisticId),
+                        statusMessage = err.message ?: "Failed to post comment.",
+                    )
                 }
             }
         }
+        // ANZ <--
     }
 
     fun clearTransientAlerts() {
@@ -450,6 +498,7 @@ class CommentsSessionController(
     }
 
     fun deleteComment(commentId: Long) {
+        if (commentId <= 0L) return
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         scope.launch {
             runCatching {
@@ -465,6 +514,7 @@ class CommentsSessionController(
     }
 
     fun reportComment(comment: DantotsuComment) {
+        if (comment.commentId <= 0L) return
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         val reporter = _state.value.currentUser?.username ?: return
         val mediaName = _state.value.resolvedMedia?.title ?: currentAnime?.title ?: "Unknown"

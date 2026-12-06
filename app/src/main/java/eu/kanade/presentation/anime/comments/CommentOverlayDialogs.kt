@@ -230,8 +230,8 @@ fun CommentFilterDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    SortOptionChip("Top", selectedSort == CommentSort.TOP) { selectedSort = CommentSort.TOP }
                     SortOptionChip("Newest", selectedSort == CommentSort.NEWEST) { selectedSort = CommentSort.NEWEST }
+                    SortOptionChip("Top", selectedSort == CommentSort.TOP) { selectedSort = CommentSort.TOP }
                     SortOptionChip("Oldest", selectedSort == CommentSort.OLDEST) { selectedSort = CommentSort.OLDEST }
                     SortOptionChip("Lowest", selectedSort == CommentSort.LOWEST_RATED) {
                         selectedSort = CommentSort.LOWEST_RATED

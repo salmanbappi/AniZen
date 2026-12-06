@@ -482,6 +482,14 @@ private fun CommentsSheetBody(
         }
     }
 
+    // ANZ -->
+    LaunchedEffect(uiState.scrollToTopNonce) {
+        if (uiState.scrollToTopNonce > 0) {
+            listState.animateScrollToItem(0)
+        }
+    }
+    // ANZ <--
+
     val rowCallbacks = remember(actions, context) {
         CommentRowCallbacks(
             onVote = actions.onVote,
@@ -577,7 +585,7 @@ private fun CommentsSheetBody(
                             },
                             actionLabel = if (uiState.filter.isDefault) null else "Reset filters",
                             onAction = {
-                                actions.onApplyFilter(CommentSort.TOP, emptyList(), uiState.filter.blurProfanity)
+                                actions.onApplyFilter(CommentSort.NEWEST, emptyList(), uiState.filter.blurProfanity)
                                 actions.onSearchQuery("")
                             },
                         )
