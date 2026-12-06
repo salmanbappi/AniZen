@@ -70,7 +70,7 @@ class CommentImageUploader(
             .build()
     }
 
-    private val fallbackHosts: List<suspend (PreparedPayload) -> Result<String>> = listOf(
+    private val fallbackHosts: List<(PreparedPayload) -> Result<String>> = listOf(
         ::uploadToCatbox,
         ::uploadToImgbb,
         ::uploadToPomf,
