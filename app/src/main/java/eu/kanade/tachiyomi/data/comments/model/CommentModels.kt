@@ -180,9 +180,11 @@ data class CommentThreadUi(
     // ANZ <--
 ) {
     // ANZ -->
+    private val hasPendingReplyPages: Boolean
+        get() = repliesExpanded && repliesPage < repliesTotalPages
+
     val hasMoreReplies: Boolean
-        get() = !repliesExhausted &&
-            (comment.replyCount > replies.size || (repliesExpanded && repliesPage < repliesTotalPages))
+        get() = !repliesExhausted && (comment.replyCount > replies.size || hasPendingReplyPages)
     // ANZ <--
 }
 

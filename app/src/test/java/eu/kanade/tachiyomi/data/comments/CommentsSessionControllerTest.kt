@@ -354,6 +354,35 @@ class CommentsSessionControllerTest {
     }
 
     @Test
+    fun `submit keeps composerEpisodeTag synced when single-episode filter is active`() = runTest {
+        val h = createHarness(this)
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = any(), sort = any())
+        } returns DantotsuCommentsPage(comments = emptyList(), totalPages = 1)
+        coEvery {
+            h.api.postComment(
+                authToken = "jwt-token",
+                userId = "u-1",
+                mediaId = 20L,
+                content = "Nice ep 5!",
+                tag = 5,
+                parentCommentId = null,
+            )
+        } returns DantotsuComment(commentId = 88L, content = "Nice ep 5!", tag = 5)
+
+        openSession(h)
+        h.controller.applyFilter(CommentSort.NEWEST, listOf(5), blurProfanity = true)
+        advanceUntilIdle()
+        assertEquals(5, h.controller.state.value.composerEpisodeTag)
+
+        h.controller.submit("Nice ep 5!")
+        advanceUntilIdle()
+
+        assertEquals(5, h.controller.state.value.composerEpisodeTag)
+        assertEquals(1, h.controller.state.value.composerClearNonce)
+    }
+
+    @Test
     fun `submit keeps draft on warning and restores draft, attachments, reply, and tag on post failure`() = runTest {
         val h = createHarness(this)
         val parent = DantotsuComment(commentId = 40L, userId = "u-2", username = "Mikasa", content = "Parent")

@@ -603,7 +603,7 @@ class CommentsSessionController(
             state.copy(
                 replyingTo = null,
                 attachments = persistentListOf(),
-                composerEpisodeTag = null,
+                composerEpisodeTag = state.filter.selectedEpisodes.singleOrNull(),
                 pendingWarning = null,
                 pendingSubmitText = null,
                 composerClearNonce = state.composerClearNonce + 1,
