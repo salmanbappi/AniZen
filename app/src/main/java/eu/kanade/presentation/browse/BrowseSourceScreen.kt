@@ -232,6 +232,9 @@ fun BrowseSourceScreen(
     selection: ImmutableList<Anime>,
     favoriteIds: ImmutableSet<Long>,
     entries: Int = 0,
+    // ANZ -->
+    onNavigateUp: () -> Unit = {},
+    // ANZ <--
 ) {
     if (source == null) {
         EmptyScreen(
@@ -246,7 +249,9 @@ fun BrowseSourceScreen(
             topBar = { scrollBehavior ->
                 AppBar(
                     title = source.name,
-                    navigateUp = {},
+                    // ANZ -->
+                    navigateUp = onNavigateUp,
+                    // ANZ <--
                     scrollBehavior = scrollBehavior,
                 )
             },

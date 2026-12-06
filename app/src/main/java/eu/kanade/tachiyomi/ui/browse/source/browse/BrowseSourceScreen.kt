@@ -91,6 +91,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.Constants
@@ -176,13 +177,14 @@ data class BrowseSourceScreen(
             )
         }
 
-        val pagingFlow by screenModel.animePagerFlowFlow.collectAsState()
-        val animeList = pagingFlow.collectAsLazyPagingItems()
-
+        // ANZ -->
         if (screenModel.source is StubSource) {
+            val emptyList = remember {
+                emptyFlow<androidx.paging.PagingData<kotlinx.coroutines.flow.StateFlow<Anime>>>()
+            }.collectAsLazyPagingItems()
             eu.kanade.presentation.browse.BrowseSourceScreen(
                 source = screenModel.source,
-                animeList = animeList,
+                animeList = emptyList,
                 columns = screenModel.getColumnsPreference(LocalConfiguration.current.orientation),
                 displayMode = screenModel.displayMode,
                 snackbarHostState = snackbarHostState,
@@ -196,9 +198,14 @@ data class BrowseSourceScreen(
                 selection = persistentListOf(),
                 favoriteIds = persistentSetOf(),
                 entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation),
+                onNavigateUp = navigateUp,
             )
             return
         }
+
+        val pagingFlow by screenModel.animePagerFlowFlow.collectAsState()
+        val animeList = pagingFlow.collectAsLazyPagingItems()
+        // ANZ <--
 
         val entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation)
         val hazeEnabled by uiPreferences.hazeEnabled().collectAsStatePref()
