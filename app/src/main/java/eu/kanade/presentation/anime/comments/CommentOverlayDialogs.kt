@@ -2,13 +2,13 @@ package eu.kanade.presentation.anime.comments
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,36 +16,48 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.comments.CommentProfanityFilter
@@ -55,7 +67,15 @@ import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+
+// ANZ -->
+private val DIALOG_MEDIA_LIST_MAX_HEIGHT = 260.dp
+private val DIALOG_MEDIA_EMPTY_MIN_HEIGHT = 120.dp
+private val DIALOG_CARD_CORNER = 12.dp
+private const val DELETE_PREVIEW_MAX_LINES = 2
+private val MARKDOWN_IMAGE_PREVIEW_REGEX = Regex("""!\[[^\]]*]\([^)]+\)""")
+// ANZ <--
 
 private val DANTOTSU_RULES = listOf(
     "No racism, discrimination, or hate speech.",
@@ -282,6 +302,15 @@ fun CommentFilterDialog(
                         singleLine = true,
                         placeholder = { Text("Filter episode number or title") },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        // ANZ -->
+                        trailingIcon = {
+                            if (episodeQuery.isNotEmpty()) {
+                                IconButton(onClick = { episodeQuery = "" }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Clear episode search")
+                                }
+                            }
+                        },
+                        // ANZ <--
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Column(
@@ -372,73 +401,59 @@ private fun SortOptionChip(label: String, selected: Boolean, onClick: () -> Unit
     FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
 }
 
-@Composable
-fun CommentSearchDialog(
-    initialQuery: String,
-    onSearch: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by remember { mutableStateOf(initialQuery) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Search comments") },
-        text = {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text("Words to search for") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSearch(query)
-                    onDismiss()
-                },
-            ) {
-                Text("Search")
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        query = ""
-                        onSearch("")
-                        onDismiss()
-                    },
-                ) {
-                    Text("Clear")
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
-                }
-            }
-        },
-    )
-}
-
+// ANZ -->
 @Composable
 fun CommentMediaPickerDialog(
     initialQuery: String,
     onSearchMedia: suspend (String) -> List<ResolvedCommentMedia>,
     onSelectMedia: (ResolvedCommentMedia) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val keyboardController = LocalSoftwareKeyboardController.current
     var query by remember { mutableStateOf(initialQuery) }
+    var submittedQuery by remember { mutableStateOf(initialQuery.trim()) }
     var results by remember { mutableStateOf<List<ResolvedCommentMedia>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var hasSearched by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var searchNonce by remember { mutableIntStateOf(if (initialQuery.isNotBlank()) 1 else 0) }
+
+    val triggerSearch = {
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty() && !isSearching) {
+            keyboardController?.hide()
+            submittedQuery = trimmed
+            searchNonce++
+        }
+    }
+
+    LaunchedEffect(searchNonce) {
+        if (searchNonce == 0 || submittedQuery.isBlank()) return@LaunchedEffect
+        isSearching = true
+        errorMessage = null
+        runCatching { onSearchMedia(submittedQuery) }
+            .onSuccess { items ->
+                results = items
+                hasSearched = true
+            }
+            .onFailure { err ->
+                if (err is CancellationException) throw err
+                results = emptyList()
+                hasSearched = true
+                errorMessage = err.message?.takeIf { it.isNotBlank() } ?: "Couldn't search AniList right now."
+            }
+        isSearching = false
+    }
 
     AlertDialog(
+        modifier = modifier,
         onDismissRequest = onDismiss,
         title = { Text("Match AniList Entry") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -451,55 +466,150 @@ fun CommentMediaPickerDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         placeholder = { Text("Search AniList title") },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { triggerSearch() }),
                     )
                     Button(
                         enabled = !isSearching && query.isNotBlank(),
-                        onClick = {
-                            scope.launch {
-                                isSearching = true
-                                results = onSearchMedia(query)
-                                isSearching = false
-                            }
-                        },
+                        onClick = triggerSearch,
                     ) {
                         Text("Find")
                     }
                 }
-                if (isSearching) {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
-                        items(results, key = { it.mediaId }) { item ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        onSelectMedia(item)
-                                        onDismiss()
-                                    },
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                when {
+                    isSearching -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = DIALOG_MEDIA_EMPTY_MIN_HEIGHT),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                Text(
+                                    text = "Searching AniList…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    errorMessage != null -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = DIALOG_MEDIA_EMPTY_MIN_HEIGHT),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = errorMessage.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Button(onClick = triggerSearch) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
                                     )
-                                    val meta = listOfNotNull(
-                                        item.format,
-                                        item.episodes?.let { "$it eps" },
-                                        "ID ${item.mediaId}",
-                                    ).joinToString(" · ")
-                                    Text(
-                                        text = meta,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Text("Retry")
                                 }
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+                    }
+                    !hasSearched -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = DIALOG_MEDIA_EMPTY_MIN_HEIGHT),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Enter an anime title to search AniList.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    results.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = DIALOG_MEDIA_EMPTY_MIN_HEIGHT),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "No AniList matches found for \"$submittedQuery\".",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = "Try removing season numbers or using an alternate title.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = DIALOG_MEDIA_LIST_MAX_HEIGHT),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(results, key = { it.mediaId }) { item ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(DIALOG_CARD_CORNER))
+                                        .clickable {
+                                            onSelectMedia(item)
+                                            onDismiss()
+                                        },
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        val meta = listOfNotNull(
+                                            item.format,
+                                            item.episodes?.let { "$it eps" },
+                                            "ID ${item.mediaId}",
+                                        ).joinToString(" · ")
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -519,33 +629,136 @@ fun CommentPreSubmitWarningDialog(
     warning: CommentProfanityFilter.PreSubmitWarning,
     onPostAnyway: () -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val reason = buildString {
-        if (warning.hasRepoOrExtensionViolation) {
-            append("Mentioning or requesting extension repos violates Dantotsu Rule #7. ")
-        }
-        if (warning.hasSevereProfanity) {
-            append("Strong profanity may trigger an automatic ban on the Dantotsu comment server.")
-        }
-    }
+    val isBlocked = warning.hasRepoOrExtensionViolation
     AlertDialog(
+        modifier = modifier,
         onDismissRequest = onDismiss,
-        title = { Text("Check before posting") },
-        text = { Text(reason.trim()) },
+        icon = {
+            Icon(
+                imageVector = if (isBlocked) Icons.Outlined.Block else Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+            )
+        },
+        title = {
+            Text(if (isBlocked) "Blocked by Rule #7" else "Language warning")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isBlocked) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(DIALOG_CARD_CORNER),
+                    ) {
+                        Text(
+                            text = "Mentioning or requesting extension repositories violates Dantotsu Rule #7 and cannot be posted.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                    if (warning.hasSevereProfanity) {
+                        Text(
+                            text = "Your draft also contains strong profanity flagged by server moderation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Strong profanity may trigger an automatic ban on Dantotsu Comment DB. " +
+                            "Please review your wording before posting.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
         confirmButton = {
-            if (!warning.hasRepoOrExtensionViolation) {
+            Button(onClick = onDismiss) {
+                Text("Edit comment")
+            }
+        },
+        dismissButton = {
+            if (!isBlocked) {
                 TextButton(onClick = onPostAnyway) {
                     Text("Post anyway")
                 }
             }
         },
+    )
+}
+
+@Composable
+fun CommentDeleteDialog(
+    comment: DantotsuComment,
+    onConfirmDelete: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val previewText = remember(comment.content) {
+        MARKDOWN_IMAGE_PREVIEW_REGEX.replace(comment.content, "[Image]")
+            .replace('\n', ' ')
+            .trim()
+    }
+    AlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.DeleteOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
+        title = { Text("Delete comment?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "This permanently removes your comment from Dantotsu Comment DB.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (previewText.isNotEmpty()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(DIALOG_CARD_CORNER),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = previewText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = DELETE_PREVIEW_MAX_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onConfirmDelete()
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("Delete")
+            }
+        },
         dismissButton = {
-            Button(onClick = onDismiss) {
-                Text("Edit comment")
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
             }
         },
     )
 }
+// ANZ <--
 
 @Composable
 fun CommentReportDialog(

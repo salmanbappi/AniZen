@@ -27,14 +27,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,13 +51,17 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.GifBox
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +75,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,6 +94,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +103,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.CommentMentionMatcher
+import eu.kanade.tachiyomi.data.comments.CommentProfanityFilter
 import eu.kanade.tachiyomi.data.comments.CommentsUiState
 import eu.kanade.tachiyomi.data.comments.model.CommentAttachment
 import eu.kanade.tachiyomi.data.comments.model.CommentMentionSuggestion
@@ -103,14 +114,37 @@ import kotlinx.collections.immutable.persistentListOf
 data class CommentComposerCallbacks(
     val onSubmit: (String) -> Unit,
     val onAttachImageUri: (Uri) -> Unit,
+    // ANZ -->
+    val onRetryAttachment: (String) -> Unit,
+    // ANZ <--
     val onGifClick: () -> Unit,
     val onRemoveAttachment: (String) -> Unit,
     val onCancelContext: () -> Unit,
+    // ANZ -->
+    val onSetEpisodeTag: (Int?) -> Unit,
+    // ANZ <--
 )
 
 private val QUICK_EMOJIS = listOf("❤️", "😂", "🎉", "😢", "😮", "😅", "😊")
-private val ATTACHMENT_THUMB_SIZE = 58.dp
+
+// ANZ -->
+private val TOUCH_TARGET_SIZE = 48.dp
+private val ATTACHMENT_SLOT_WIDTH = 76.dp
+private val ATTACHMENT_SLOT_HEIGHT = 72.dp
+private val ATTACHMENT_THUMB_SIZE = 64.dp
+private val ATTACHMENT_ERROR_MIN_WIDTH = 156.dp
+private val ATTACHMENT_ERROR_MAX_WIDTH = 228.dp
+private val ATTACHMENT_REMOVE_BADGE_SIZE = 20.dp
+private val SEND_BUTTON_VISUAL_SIZE = 36.dp
+private val EMOJI_TOUCH_WIDTH = 44.dp
 private const val MAX_COMPOSER_LINES = 5
+private const val SPOILER_PREFIX = "~!"
+private const val SPOILER_WORD = "spoiler"
+private const val SPOILER_SUFFIX = "!~"
+private val MARKDOWN_IMAGE_TAG_REGEX = Regex("""!\[[^\]]*]\([^)]+\)""")
+private val SPOILER_PREVIEW_REGEX = Regex("""~!(.+?)!~|\|\|(.+?)\|\|""", RegexOption.DOT_MATCHES_ALL)
+private val WHITESPACE_COLLAPSE_REGEX = Regex("""\s+""")
+// ANZ <--
 
 // ANZ -->
 @Composable
@@ -126,6 +160,10 @@ fun CommentComposerArea(
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
     var forceExpanded by remember { mutableStateOf(false) }
+    var showEmojiStrip by remember { mutableStateOf(true) }
+    var autoInsertedReplyPrefix by remember { mutableStateOf<String?>(null) }
+    var lastClearNonce by remember { mutableIntStateOf(uiState.composerClearNonce) }
+    var lastRestoreNonce by remember { mutableIntStateOf(uiState.composerRestoreNonce) }
     val imeVisible = WindowInsets.isImeVisible
 
     val pickImageLauncher = rememberLauncherForActivityResult(
@@ -137,13 +175,45 @@ fun CommentComposerArea(
         }
     }
 
+    LaunchedEffect(uiState.composerClearNonce) {
+        if (uiState.composerClearNonce != lastClearNonce) {
+            lastClearNonce = uiState.composerClearNonce
+            autoInsertedReplyPrefix = null
+            textFieldState.setTextAndPlaceCursorAtEnd("")
+            forceExpanded = false
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+
+    LaunchedEffect(uiState.composerRestoreNonce) {
+        if (uiState.composerRestoreNonce > 0 && uiState.composerRestoreNonce != lastRestoreNonce) {
+            lastRestoreNonce = uiState.composerRestoreNonce
+            val restoredText = uiState.composerRestoreText ?: return@LaunchedEffect
+            autoInsertedReplyPrefix = null
+            textFieldState.setTextAndPlaceCursorAtEnd(restoredText)
+            forceExpanded = true
+            focusRequester.requestFocus()
+        }
+    }
+
     LaunchedEffect(uiState.replyingTo?.commentId) {
-        val target = uiState.replyingTo ?: return@LaunchedEffect
+        val target = uiState.replyingTo
+        if (target == null) {
+            autoInsertedReplyPrefix = null
+            return@LaunchedEffect
+        }
         if (target.parentCommentId != null) {
             val prefix = "@${target.resolvedUsername} "
-            if (!textFieldState.text.toString().startsWith(prefix)) {
+            val currentText = textFieldState.text.toString()
+            if (currentText.isEmpty() || currentText == autoInsertedReplyPrefix) {
                 textFieldState.setTextAndPlaceCursorAtEnd(prefix)
+                autoInsertedReplyPrefix = prefix
+            } else {
+                autoInsertedReplyPrefix = null
             }
+        } else {
+            autoInsertedReplyPrefix = null
         }
         forceExpanded = true
         focusRequester.requestFocus()
@@ -152,19 +222,17 @@ fun CommentComposerArea(
 
     LaunchedEffect(uiState.editingComment?.commentId) {
         val editing = uiState.editingComment ?: return@LaunchedEffect
+        autoInsertedReplyPrefix = null
         textFieldState.setTextAndPlaceCursorAtEnd(editing.content)
         forceExpanded = true
         focusRequester.requestFocus()
         keyboardController?.show()
     }
 
-    val isExpanded = isFocused ||
-        imeVisible ||
-        forceExpanded ||
-        uiState.replyingTo != null ||
-        uiState.editingComment != null ||
-        uiState.attachments.isNotEmpty() ||
-        textFieldState.text.isNotBlank()
+    val hasActiveContext = uiState.replyingTo != null || uiState.editingComment != null
+    val hasDraftContent = uiState.attachments.isNotEmpty() || textFieldState.text.isNotBlank()
+    val isComposerFocusedOrVisible = isFocused || imeVisible || forceExpanded
+    val isExpanded = isComposerFocusedOrVisible || hasActiveContext || hasDraftContent
 
     val receiveContentListener = remember(callbacks.onAttachImageUri) {
         ReceiveContentListener { transferable ->
@@ -183,8 +251,12 @@ fun CommentComposerArea(
         }
     }
 
-    val canSend = (textFieldState.text.isNotBlank() || uiState.attachments.any { it.uploadedUrl != null }) &&
-        uiState.attachments.none { it.isUploading } &&
+    val hasUploadingAttachment = uiState.attachments.any { it.isUploading }
+    val hasFailedAttachment = uiState.attachments.any { it.errorMessage != null }
+    val hasSendableContent = textFieldState.text.isNotBlank() || uiState.attachments.any { it.uploadedUrl != null }
+    val canSend = hasSendableContent &&
+        !hasUploadingAttachment &&
+        !hasFailedAttachment &&
         !uiState.isSubmitting
 
     Column(
@@ -205,7 +277,7 @@ fun CommentComposerArea(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 AnimatedVisibility(
-                    visible = uiState.replyingTo != null || uiState.editingComment != null,
+                    visible = hasActiveContext,
                     enter = fadeIn() + slideInVertically { it / 2 },
                     exit = fadeOut() + slideOutVertically { it / 2 },
                 ) {
@@ -214,18 +286,40 @@ fun CommentComposerArea(
                         uiState.replyingTo != null -> "Replying to @${uiState.replyingTo.resolvedUsername}"
                         else -> ""
                     }
+                    val preview = uiState.replyingTo?.let { target ->
+                        formatReplyPreview(target.content, uiState.filter.blurProfanity).takeIf { it.isNotEmpty() }
+                    }
                     ContextBannerRow(
                         label = label,
+                        preview = preview,
+                        isEditing = uiState.editingComment != null,
                         onCancel = {
                             if (uiState.editingComment != null) {
                                 textFieldState.setTextAndPlaceCursorAtEnd("")
+                            } else if (uiState.replyingTo != null) {
+                                val current = textFieldState.text.toString()
+                                val inserted = autoInsertedReplyPrefix
+                                if (inserted != null && (current == inserted || current == inserted.trimEnd())) {
+                                    textFieldState.setTextAndPlaceCursorAtEnd("")
+                                }
                             }
+                            autoInsertedReplyPrefix = null
                             callbacks.onCancelContext()
                         },
                     )
                 }
 
-                AnimatedVisibility(visible = isExpanded) {
+                val showEpisodeTagStrip = uiState.editingComment == null &&
+                    (uiState.composerEpisodeTag != null || (isExpanded && uiState.currentWatchingEpisode != null))
+                AnimatedVisibility(visible = showEpisodeTagStrip) {
+                    ComposerEpisodeTagStrip(
+                        activeTag = uiState.composerEpisodeTag,
+                        currentEpisode = uiState.currentWatchingEpisode,
+                        onSetTag = callbacks.onSetEpisodeTag,
+                    )
+                }
+
+                AnimatedVisibility(visible = isExpanded && showEmojiStrip) {
                     QuickEmojiStrip(
                         onEmojiClick = { emoji -> insertAtCursor(textFieldState, emoji) },
                     )
@@ -234,7 +328,7 @@ fun CommentComposerArea(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = if (isExpanded) 8.dp else 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = if (isExpanded) Alignment.Top else Alignment.CenterVertically,
                 ) {
@@ -253,8 +347,10 @@ fun CommentComposerArea(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    horizontal = 12.dp,
-                                    vertical = if (isExpanded) 10.dp else 6.dp,
+                                    start = 14.dp,
+                                    end = if (isExpanded) 12.dp else 2.dp,
+                                    top = if (isExpanded) 10.dp else 0.dp,
+                                    bottom = if (isExpanded) 10.dp else 0.dp,
                                 ),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -263,18 +359,32 @@ fun CommentComposerArea(
                                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
                                 exit = fadeOut() + scaleOut(targetScale = 0.92f),
                             ) {
-                                AttachmentPreviewStrip(
-                                    attachments = uiState.attachments,
-                                    onRemove = callbacks.onRemoveAttachment,
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    AttachmentPreviewStrip(
+                                        attachments = uiState.attachments,
+                                        onRetry = callbacks.onRetryAttachment,
+                                        onRemove = callbacks.onRemoveAttachment,
+                                    )
+                                    if (hasFailedAttachment) {
+                                        Text(
+                                            text = "Tap failed attachment to retry or remove before sending",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
                             }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Box(modifier = Modifier.weight(1f)) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(vertical = if (isExpanded) 0.dp else 12.dp),
+                                ) {
                                     BasicTextField(
                                         state = textFieldState,
                                         lineLimits = TextFieldLineLimits.MultiLine(
@@ -318,12 +428,7 @@ fun CommentComposerArea(
                                         },
                                         onGifClick = callbacks.onGifClick,
                                         onEmojiClick = {
-                                            forceExpanded = true
-                                            focusRequester.requestFocus()
-                                            keyboardController?.show()
-                                        },
-                                        onMentionClick = {
-                                            insertAtCursor(textFieldState, "@")
+                                            showEmojiStrip = true
                                             forceExpanded = true
                                             focusRequester.requestFocus()
                                             keyboardController?.show()
@@ -339,20 +444,18 @@ fun CommentComposerArea(
                     ExpandedComposerToolbar(
                         canSend = canSend,
                         isSubmitting = uiState.isSubmitting,
+                        isEmojiStripVisible = showEmojiStrip,
                         onImageClick = {
                             pickImageLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
                         },
                         onGifClick = callbacks.onGifClick,
-                        onSpoilerClick = { insertAtCursor(textFieldState, "~!spoiler!~") },
+                        onEmojiClick = { showEmojiStrip = !showEmojiStrip },
+                        onSpoilerClick = { insertSpoiler(textFieldState) },
                         onMentionClick = { insertAtCursor(textFieldState, "@") },
                         onSendClick = {
-                            val content = textFieldState.text.toString()
-                            callbacks.onSubmit(content)
-                            textFieldState.setTextAndPlaceCursorAtEnd("")
-                            forceExpanded = false
-                            focusManager.clearFocus()
+                            callbacks.onSubmit(textFieldState.text.toString())
                         },
                     )
                 }
@@ -468,6 +571,7 @@ private fun MentionSuggestionPopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = TOUCH_TARGET_SIZE)
                         .clickable { onSelect(item) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -515,9 +619,95 @@ private fun MentionSuggestionPopup(
 }
 // ANZ <--
 
+// ANZ -->
+@Composable
+private fun ComposerEpisodeTagStrip(
+    activeTag: Int?,
+    currentEpisode: Int?,
+    onSetTag: (Int?) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (activeTag != null) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = TOUCH_TARGET_SIZE)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button) { onSetTag(null) },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tag,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "Posting to: Ep $activeTag",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear episode tag",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        } else if (currentEpisode != null) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = TOUCH_TARGET_SIZE)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button) { onSetTag(currentEpisode) },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "Tag Ep $currentEpisode",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AttachmentPreviewStrip(
     attachments: ImmutableList<CommentAttachment>,
+    onRetry: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
     LazyRow(
@@ -525,65 +715,118 @@ private fun AttachmentPreviewStrip(
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(attachments, key = { it.id }) { attachment ->
-            Box(
-                modifier = Modifier
-                    .size(ATTACHMENT_THUMB_SIZE)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            ) {
-                if (attachment.previewUri != null) {
-                    AsyncImage(
-                        model = attachment.previewUri,
-                        contentDescription = attachment.fileName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                if (attachment.isUploading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.45f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White,
-                        )
-                    }
-                } else if (attachment.errorMessage != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ErrorOutline,
-                            contentDescription = attachment.errorMessage,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-
-                Box(
+            if (attachment.errorMessage != null) {
+                Surface(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(3.dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .clickable { onRemove(attachment.id) },
-                    contentAlignment = Alignment.Center,
+                        .height(ATTACHMENT_SLOT_HEIGHT)
+                        .widthIn(min = ATTACHMENT_ERROR_MIN_WIDTH, max = ATTACHMENT_ERROR_MAX_WIDTH),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "Remove attachment",
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = TOUCH_TARGET_SIZE)
+                                .clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                                .clickable(role = Role.Button) { onRetry(attachment.id) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Retry upload",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Upload failed",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "Tap to retry",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { onRemove(attachment.id) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Remove failed attachment",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(width = ATTACHMENT_SLOT_WIDTH, height = ATTACHMENT_SLOT_HEIGHT),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .size(ATTACHMENT_THUMB_SIZE)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    ) {
+                        if (attachment.previewUri != null) {
+                            AsyncImage(
+                                model = attachment.previewUri,
+                                contentDescription = attachment.fileName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        if (attachment.isUploading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(TOUCH_TARGET_SIZE)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { onRemove(attachment.id) },
+                        contentAlignment = Alignment.TopEnd,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp, end = 2.dp)
+                                .size(ATTACHMENT_REMOVE_BADGE_SIZE)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.78f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Remove attachment",
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -593,32 +836,52 @@ private fun AttachmentPreviewStrip(
 @Composable
 private fun ContextBannerRow(
     label: String,
+    preview: String?,
+    isEditing: Boolean,
     onCancel: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
         Icon(
-            imageVector = Icons.Outlined.Close,
-            contentDescription = "Cancel",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onCancel),
+            imageVector = if (isEditing) Icons.Outlined.Edit else Icons.AutoMirrored.Outlined.Reply,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
         )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!preview.isNullOrBlank()) {
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        IconButton(onClick = onCancel) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Cancel",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -630,22 +893,27 @@ private fun QuickEmojiStrip(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         QUICK_EMOJIS.forEach { emoji ->
-            Text(
-                text = emoji,
-                style = MaterialTheme.typography.titleMedium,
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onEmojiClick(emoji) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            )
+                    .defaultMinSize(minWidth = EMOJI_TOUCH_WIDTH, minHeight = TOUCH_TARGET_SIZE)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { onEmojiClick(emoji) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = emoji,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
         }
     }
 }
+// ANZ <--
 
 // ANZ -->
 @Composable
@@ -653,42 +921,30 @@ private fun CompactComposerIcons(
     onImageClick: () -> Unit,
     onGifClick: () -> Unit,
     onEmojiClick: () -> Unit,
-    onMentionClick: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        IconButton(onClick = onImageClick, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Outlined.Image,
-                contentDescription = "Attach image",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        IconButton(onClick = onGifClick, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Outlined.GifBox,
-                contentDescription = "Attach GIF",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        IconButton(onClick = onEmojiClick, modifier = Modifier.size(30.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onEmojiClick) {
             Icon(
                 imageVector = Icons.Outlined.EmojiEmotions,
                 contentDescription = "Emoji",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
-        IconButton(onClick = onMentionClick, modifier = Modifier.size(30.dp)) {
+        IconButton(onClick = onImageClick) {
             Icon(
-                imageVector = Icons.Outlined.AlternateEmail,
-                contentDescription = "Mention episode",
+                imageVector = Icons.Outlined.Image,
+                contentDescription = "Attach image",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        IconButton(onClick = onGifClick) {
+            Icon(
+                imageVector = Icons.Outlined.GifBox,
+                contentDescription = "Attach GIF",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -698,8 +954,10 @@ private fun CompactComposerIcons(
 private fun ExpandedComposerToolbar(
     canSend: Boolean,
     isSubmitting: Boolean,
+    isEmojiStripVisible: Boolean,
     onImageClick: () -> Unit,
     onGifClick: () -> Unit,
+    onEmojiClick: () -> Unit,
     onSpoilerClick: () -> Unit,
     onMentionClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -707,15 +965,12 @@ private fun ExpandedComposerToolbar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            .padding(start = 4.dp, end = 8.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onImageClick, modifier = Modifier.size(36.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onImageClick) {
                 Icon(
                     imageVector = Icons.Outlined.Image,
                     contentDescription = "Attach image",
@@ -723,7 +978,7 @@ private fun ExpandedComposerToolbar(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            IconButton(onClick = onGifClick, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onGifClick) {
                 Icon(
                     imageVector = Icons.Outlined.GifBox,
                     contentDescription = "Attach GIF",
@@ -731,7 +986,19 @@ private fun ExpandedComposerToolbar(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            IconButton(onClick = onSpoilerClick, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onEmojiClick) {
+                Icon(
+                    imageVector = Icons.Outlined.EmojiEmotions,
+                    contentDescription = if (isEmojiStripVisible) "Hide quick emoji" else "Show quick emoji",
+                    tint = if (isEmojiStripVisible) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            IconButton(onClick = onSpoilerClick) {
                 Icon(
                     imageVector = Icons.Outlined.VisibilityOff,
                     contentDescription = "Insert spoiler tag",
@@ -739,53 +1006,57 @@ private fun ExpandedComposerToolbar(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            IconButton(onClick = onMentionClick, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onMentionClick) {
                 Icon(
                     imageVector = Icons.Outlined.AlternateEmail,
-                    contentDescription = "Mention episode",
+                    contentDescription = "Mention episode or user",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             }
         }
-        // ANZ <--
 
-        Surface(
-            onClick = { if (canSend) onSendClick() },
-            enabled = canSend,
-            shape = CircleShape,
-            color = if (canSend) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            },
+        Box(
+            modifier = Modifier
+                .size(TOUCH_TARGET_SIZE)
+                .clip(CircleShape)
+                .clickable(enabled = canSend, role = Role.Button, onClick = onSendClick),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.size(36.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
+            Surface(
+                modifier = Modifier.size(SEND_BUTTON_VISUAL_SIZE),
+                shape = CircleShape,
+                color = if (canSend) {
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "Send comment",
-                        tint = if (canSend) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = "Send comment",
+                            tint = if (canSend) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
+// ANZ <--
 
 private fun insertAtCursor(state: TextFieldState, insertion: String) {
     state.edit {
@@ -795,3 +1066,34 @@ private fun insertAtCursor(state: TextFieldState, insertion: String) {
         selection = TextRange(start + insertion.length)
     }
 }
+
+// ANZ -->
+private fun insertSpoiler(state: TextFieldState) {
+    val currentText = state.text.toString()
+    state.edit {
+        val start = selection.min.coerceIn(0, length)
+        val end = selection.max.coerceIn(start, length)
+        if (start != end) {
+            val selectedText = currentText.substring(start, end)
+            val wrapped = "$SPOILER_PREFIX$selectedText$SPOILER_SUFFIX"
+            replace(start, end, wrapped)
+            selection = TextRange(start + wrapped.length)
+        } else {
+            val placeholder = "$SPOILER_PREFIX$SPOILER_WORD$SPOILER_SUFFIX"
+            replace(start, end, placeholder)
+            selection = TextRange(
+                start + SPOILER_PREFIX.length,
+                start + SPOILER_PREFIX.length + SPOILER_WORD.length,
+            )
+        }
+    }
+}
+
+private fun formatReplyPreview(content: String, blurProfanity: Boolean): String {
+    val masked = if (blurProfanity) CommentProfanityFilter.maskForDisplay(content) else content
+    return MARKDOWN_IMAGE_TAG_REGEX.replace(masked, "[Image]")
+        .replace(SPOILER_PREVIEW_REGEX, "[Spoiler]")
+        .replace(WHITESPACE_COLLAPSE_REGEX, " ")
+        .trim()
+}
+// ANZ <--

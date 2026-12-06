@@ -253,12 +253,6 @@ class AnimeScreen(
             onPauseOrDispose { }
         }
 
-        LaunchedEffect(commentsState.statusMessage) {
-            val message = commentsState.statusMessage ?: return@LaunchedEffect
-            context.toast(message)
-            screenModel.commentsController.clearTransientAlerts()
-        }
-
         // ANZ -->
         val commentsActions = remember(screenModel, context) {
             AnimeCommentsOverlayActions(
@@ -273,6 +267,7 @@ class AnimeScreen(
                 onAcceptRules = screenModel.commentsController::acceptRules,
                 onRefresh = screenModel.commentsController::refreshFeed,
                 onLoadMore = screenModel.commentsController::loadNextPage,
+                onRetryLoadMore = screenModel.commentsController::retryLoadMore,
                 onApplyFilter = screenModel.commentsController::applyFilter,
                 onSearchQuery = screenModel.commentsController::setSearchQuery,
                 onSearchMedia = screenModel.commentsController::searchMediaCandidates,
@@ -284,19 +279,24 @@ class AnimeScreen(
                 onReport = screenModel.commentsController::reportComment,
                 onToggleReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = false) },
                 onLoadMoreReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = true) },
+                onRetryReplies = screenModel.commentsController::retryReplies,
                 onAttachImageUri = screenModel.commentsController::attachImageUri,
+                onRetryAttachment = screenModel.commentsController::retryAttachmentUpload,
                 onSearchGifs = screenModel.commentsController::searchGifs,
                 onAttachGifUrl = screenModel.commentsController::attachGifUrl,
                 onRemoveAttachment = screenModel.commentsController::removeAttachment,
                 onCancelComposerContext = { screenModel.commentsController.setComposerContext() },
+                onSetComposerEpisodeTag = screenModel.commentsController::setComposerEpisodeTag,
                 onSubmit = screenModel.commentsController::submit,
                 onDismissWarning = screenModel.commentsController::clearTransientAlerts,
+                onClearStatusMessage = screenModel.commentsController::clearStatusMessage,
                 onEpisodeJump = { epNumber ->
                     screenModel.commentsController.close()
                     jumpToEpisodeNumber = epNumber
                 },
             )
         }
+        // ANZ <--
 
         val onSeasonClicked = remember(navigator) {
             { item: tachiyomi.domain.anime.model.SeasonAnime ->
