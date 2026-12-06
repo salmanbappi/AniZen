@@ -775,20 +775,24 @@ private fun CommentsSheetBody(
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .pointerInput(focusManager, keyboardController) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.type == PointerEventType.Press) {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
+                .fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(focusManager, keyboardController) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press) {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                }
                             }
                         }
-                    }
-                },
-        ) {
-            when (uiState.authStep) {
+                    },
+            ) {
+                when (uiState.authStep) {
                 CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
                 CommentAuthStep.NEEDS_ANILIST_LOGIN -> CommentAnilistAuthCard(
                     isChecking = false,
@@ -886,6 +890,7 @@ private fun CommentsSheetBody(
                         }
                     }
                 }
+            }
             }
             if (hasComposer) {
                 val popupMaxHeight = (maxHeight * 0.48f).coerceIn(72.dp, 156.dp).coerceAtMost(maxHeight)
