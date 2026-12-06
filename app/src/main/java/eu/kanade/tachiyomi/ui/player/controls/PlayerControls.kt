@@ -117,6 +117,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import android.content.res.Configuration
 import eu.kanade.tachiyomi.ui.player.PlayerButton
+import eu.kanade.tachiyomi.ui.player.controls.components.GlassButtonGroup
+import eu.kanade.tachiyomi.ui.player.controls.components.GlassGroupDivider
 import eu.kanade.tachiyomi.ui.player.parseButtons
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -193,6 +195,22 @@ fun PlayerControls(
     val bottomRightButtonsList = remember(bottomRightButtons) { parseButtons(bottomRightButtons) }
     val portraitBottomButtonsList = remember(portraitBottomButtons) { parseButtons(portraitBottomButtons) }
 
+    // ANZ --> landscape buttons row (now above the seekbar): speed and aspect together in one glass pill,
+    // any other button after them, and the chapter marker last (most episodes have no chapters)
+    val bottomRowGroupButtons = remember(bottomLeftButtonsList, bottomRightButtonsList) {
+        (bottomLeftButtonsList + bottomRightButtonsList)
+            .filter { it == PlayerButton.PlaybackSpeed || it == PlayerButton.AspectRatio }
+            .distinct()
+            .sortedBy { if (it == PlayerButton.PlaybackSpeed) 0 else 1 }
+    }
+    val bottomRowOtherButtons = remember(bottomLeftButtonsList, bottomRightButtonsList) {
+        val rest = (bottomLeftButtonsList + bottomRightButtonsList)
+            .filter { it != PlayerButton.PlaybackSpeed && it != PlayerButton.AspectRatio }
+            .distinct()
+        rest.filter { it != PlayerButton.CurrentChapter } + rest.filter { it == PlayerButton.CurrentChapter }
+    }
+    // ANZ <--
+
     val customButtons by viewModel.customButtons.collectAsState()
     val customButton by viewModel.primaryButton.collectAsState()
 
@@ -255,9 +273,9 @@ fun PlayerControls(
                     topLeftControls, topRightControls, castButton,
                     volumeSlider, brightnessSlider,
                     unlockControlsButton,
-                    bottomRightControls, bottomLeftControls,
+                    bottomLeftControls,
                     centerControls, seekbar, playerUpdates,
-                    portraitBottomBar, thumbnail,
+                    portraitBottomBar, thumbnail, skipPrompt,
                 ) = createRefs()
 
                 val hasPreviousEpisode by viewModel.hasPreviousEpisode.collectAsState()
@@ -453,6 +471,59 @@ fun PlayerControls(
                     )
                 }
                 // ANZ <--
+                // ANZ --> the skip prompt / custom action button now lives on its own: it stays above the bottom
+                // buttons row (landscape) or above the seekbar (portrait), right edge aligned with the duration
+                // time text, body extending left of it
+                val skipIntroButton by viewModel.skipIntroText.collectAsState()
+                val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
+                val actionButton = customButton
+                // Ink width of the duration time text, reported by the seekbar's timer;
+                // the text is centered in its slot, so its right edge sits
+                // (slotWidth - inkWidth) / 2 left of the slot's right edge
+                var durationInkWidthPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                val pillEndInset = with(LocalDensity.current) {
+                    (videoTimerWidth - durationInkWidthPx.toDp()) / 2
+                }.coerceAtLeast(0.dp)
+                AnimatedVisibility(
+                    visible = (controlsShown || seekBarShown) && !areControlsLocked && !isLongPressing &&
+                        (skipIntroButton != null || (actionButton != null && customButtonTitle.isNotEmpty())),
+                    enter = fadeIn(playerControlsEnterAnimationSpec()) +
+                        expandVertically(expandFrom = Alignment.Bottom),
+                    exit = fadeOut(playerControlsExitAnimationSpec()) +
+                        shrinkVertically(shrinkTowards = Alignment.Bottom),
+                    modifier = Modifier
+                        .constrainAs(skipPrompt) {
+                            if (isLandscape) {
+                                bottom.linkTo(bottomLeftControls.top)
+                            } else {
+                                bottom.linkTo(seekbar.top)
+                            }
+                            end.linkTo(seekbar.end)
+                        }
+                        .padding(end = pillEndInset)
+                        .offset(y = spacing.small),
+                ) {
+                    val skipIntroLabel = skipIntroButton
+                    if (skipIntroLabel != null) {
+                        // icon only: the text (e.g. "+85 s") stays just as the accessibility label
+                        GlassIconButton(
+                            icon = Icons.Rounded.SkipNext,
+                            contentDescription = skipIntroLabel,
+                            onClick = viewModel::onSkipIntro,
+                            onLongClick = viewModel::onSkipIntro,
+                            pulse = false,
+                        )
+                    } else if (actionButton != null && customButtonTitle.isNotEmpty()) {
+                        FilledControlsButton(
+                            text = customButtonTitle,
+                            iconOnly = true,
+                            onClick = { actionButton.execute(viewModel.mpv) },
+                            onLongClick = { actionButton.executeLongPress(viewModel.mpv) },
+                        )
+                    }
+                }
+                // ANZ <--
+
                 AnimatedVisibility(
                     visible = (controlsShown || seekBarShown) && !areControlsLocked && !isLongPressing,
                     enter = if (!reduceMotion) {
@@ -469,61 +540,15 @@ fun PlayerControls(
                     },
                     modifier = Modifier.constrainAs(seekbar) {
                         if (isLandscape) {
-                            bottom.linkTo(bottomLeftControls.top)
+                            // ANZ --> the seekbar takes the bottom row; the buttons row sits right above it
+                            bottom.linkTo(parent.bottom, spacing.medium)
+                            // ANZ <--
                         } else {
                             bottom.linkTo(portraitBottomBar.top)
                         }
-                    }.offset(y = spacing.medium),
+                    }.offset(y = if (isLandscape) 0.dp else spacing.medium),
                 ) {
                     Column {
-                        // Skip intro prompt / custom action button, anchored to the seekbar:
-                        // it slides in and out with it, right edge aligned with the duration
-                        // time text, body extending left of it
-                        val skipIntroButton by viewModel.skipIntroText.collectAsState()
-                        val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
-                        val actionButton = customButton
-                        // Ink width of the duration time text, reported by the seekbar's timer;
-                        // the text is centered in its slot, so its right edge sits
-                        // (slotWidth - inkWidth) / 2 left of the slot's right edge
-                        var durationInkWidthPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-                        val pillEndInset = with(LocalDensity.current) {
-                            (videoTimerWidth - durationInkWidthPx.toDp()) / 2
-                        }.coerceAtLeast(0.dp)
-                        AnimatedVisibility(
-                            visible = skipIntroButton != null ||
-                                (actionButton != null && customButtonTitle.isNotEmpty()),
-                            enter = fadeIn(playerControlsEnterAnimationSpec()) +
-                                expandVertically(expandFrom = Alignment.Bottom),
-                            exit = fadeOut(playerControlsExitAnimationSpec()) +
-                                shrinkVertically(shrinkTowards = Alignment.Bottom),
-                            modifier = Modifier
-                                .align(Alignment.End)
-                                .padding(end = pillEndInset)
-                                .offset(y = spacing.small),
-                        ) {
-                            val skipIntroLabel = skipIntroButton
-                            if (skipIntroLabel != null) {
-                                // ANZ --> icon only: the text (e.g. "+85 s") stays just as the accessibility label
-                                GlassIconButton(
-                                    icon = Icons.Rounded.SkipNext,
-                                    contentDescription = skipIntroLabel,
-                                    onClick = viewModel::onSkipIntro,
-                                    onLongClick = viewModel::onSkipIntro,
-                                    pulse = false,
-                                )
-                                // ANZ <--
-                            } else if (actionButton != null && customButtonTitle.isNotEmpty()) {
-                                // ANZ -->
-                                FilledControlsButton(
-                                    text = customButtonTitle,
-                                    iconOnly = true,
-                                    onClick = { actionButton.execute(viewModel.mpv) },
-                                    onLongClick = { actionButton.executeLongPress(viewModel.mpv) },
-                                )
-                                // ANZ <--
-                            }
-                        }
-
                         val invertDuration by playerPreferences.invertDuration().collectAsState()
                         // ANZ -->
                         val readAhead by viewModel.demuxerCacheTime.collectAsState()
@@ -695,35 +720,8 @@ fun PlayerControls(
                     }
                 }
 
-                // Bottom right controls
-                AnimatedVisibility(
-                    controlsShown && !areControlsLocked && !isLongPressing && isLandscape,
-                    enter = if (!reduceMotion) {
-                        slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
-                            fadeIn(playerControlsEnterAnimationSpec())
-                    } else {
-                        fadeIn(playerControlsEnterAnimationSpec())
-                    },
-                    exit = if (!reduceMotion) {
-                        slideOutHorizontally(playerControlsExitAnimationSpec()) { it } +
-                            fadeOut(playerControlsExitAnimationSpec())
-                    } else {
-                        fadeOut(playerControlsExitAnimationSpec())
-                    },
-                    modifier = Modifier.constrainAs(bottomRightControls) {
-                        bottom.linkTo(parent.bottom, spacing.medium)
-                        end.linkTo(seekbar.end)
-                    },
-                ) {
-                    BottomRightPlayerControls(
-                        buttons = bottomRightButtonsList,
-                        viewModel = viewModel,
-                        castManager = castManager,
-                        onBackPress = onBackPress,
-                        onCastClick = { showCastSheet = true },
-                    )
-                }
-                // Bottom left controls
+                // ANZ --> Bottom buttons row (landscape): sits right above the seekbar. Speed + aspect share one
+                // glass pill; the chapter marker (when the episode has chapters) comes after them
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked && !isLongPressing && isLandscape,
                     enter = if (!reduceMotion) {
@@ -739,20 +737,46 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec())
                     },
                     modifier = Modifier.constrainAs(bottomLeftControls) {
-                        bottom.linkTo(parent.bottom, spacing.medium)
+                        bottom.linkTo(seekbar.top)
                         start.linkTo(seekbar.start)
+                        end.linkTo(seekbar.end)
                         width = Dimension.fillToConstraints
-                        end.linkTo(bottomRightControls.start)
                     },
                 ) {
-                    BottomLeftPlayerControls(
-                        buttons = bottomLeftButtonsList,
-                        viewModel = viewModel,
-                        castManager = castManager,
-                        onBackPress = onBackPress,
-                        onCastClick = { showCastSheet = true },
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = spacing.extraSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                    ) {
+                        if (bottomRowGroupButtons.isNotEmpty()) {
+                            GlassButtonGroup {
+                                bottomRowGroupButtons.forEachIndexed { index, button ->
+                                    if (index > 0) GlassGroupDivider()
+                                    RenderPlayerButton(
+                                        button = button,
+                                        viewModel = viewModel,
+                                        castManager = castManager,
+                                        onBackPress = onBackPress,
+                                        onCastClick = { showCastSheet = true },
+                                        grouped = true,
+                                    )
+                                }
+                            }
+                        }
+                        bottomRowOtherButtons.forEach { button ->
+                            RenderPlayerButton(
+                                button = button,
+                                viewModel = viewModel,
+                                castManager = castManager,
+                                onBackPress = onBackPress,
+                                onCastClick = { showCastSheet = true },
+                            )
+                        }
+                    }
                 }
+                // ANZ <--
 
                 val thumbnailImage by viewModel.thumbnailImage.collectAsState()
                 ThumbnailPreview(
@@ -765,7 +789,9 @@ fun PlayerControls(
                     durationS = (duration ?: 0).toLong(),
                     chapters = chaptersList,
                     modifier = Modifier.fillMaxWidth().constrainAs(thumbnail) {
-                        bottom.linkTo(seekbar.top, spacing.medium)
+                        // ANZ --> above the skip prompt (which follows the buttons row / seekbar)
+                        bottom.linkTo(skipPrompt.top, spacing.medium)
+                        // ANZ <--
                     },
                 )
             }

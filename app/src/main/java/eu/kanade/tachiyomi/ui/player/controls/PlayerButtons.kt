@@ -79,6 +79,9 @@ fun RenderPlayerButton(
     onBackPress: () -> Unit,
     onCastClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ --> grouped: drawn inside a GlassButtonGroup, so the speed button skips its own pill background
+    grouped: Boolean = false,
+    // ANZ <--
 ) {
     val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
     val castState by castManager.castState.collectAsState()
@@ -160,7 +163,8 @@ fun RenderPlayerButton(
             val currentSpeed = playbackSpeed ?: viewModel.playerPreferences.playerSpeed().get()
             ControlsButton(
                 text = stringResource(MR.strings.player_speed, currentSpeed),
-                liquidGlass = true,
+                liquidGlass = !grouped,
+                flat = grouped,
                 onClick = {
                     val newSpeed = if (currentSpeed >= 2f) 0.25f else (currentSpeed + 0.25f).toFixed(2)
                     // ANZ -->
