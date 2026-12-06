@@ -178,6 +178,7 @@ data class CommentAttachment(
     val mimeType: String,
     val previewUri: Uri?,
     val uploadedUrl: String? = null,
+    val markdownAlt: String = "image",
     val isUploading: Boolean = true,
     val errorMessage: String? = null,
 )

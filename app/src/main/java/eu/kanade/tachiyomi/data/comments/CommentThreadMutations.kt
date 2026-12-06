@@ -95,7 +95,7 @@ internal object CommentThreadMutations {
     fun buildFinalContent(rawText: String, attachments: List<CommentAttachment>): String {
         val text = rawText.trim()
         val imageLines = attachments.mapNotNull { att ->
-            att.uploadedUrl?.let { url -> "![image]($url)" }
+            att.uploadedUrl?.let { url -> "![${att.markdownAlt}]($url)" }
         }
         return when {
             text.isNotEmpty() && imageLines.isNotEmpty() -> "$text\n\n${imageLines.joinToString("\n")}"

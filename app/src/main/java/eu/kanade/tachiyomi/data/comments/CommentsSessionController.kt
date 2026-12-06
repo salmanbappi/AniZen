@@ -69,6 +69,7 @@ class CommentsSessionController(
     private val prefs: CommentsPreferences,
     private val mediaResolver: CommentMediaResolver,
     private val imageUploader: CommentImageUploader,
+    private val klipyGifClient: KlipyGifClient,
     private val trackerManager: TrackerManager,
 ) {
 
@@ -311,6 +312,25 @@ class CommentsSessionController(
                 )
             }
         }
+    }
+
+    fun attachGifUrl(url: String) {
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) return
+        val attachment = CommentAttachment(
+            id = UUID.randomUUID().toString(),
+            fileName = "GIF",
+            mimeType = "image/gif",
+            previewUri = Uri.parse(trimmed),
+            uploadedUrl = trimmed,
+            markdownAlt = "gif",
+            isUploading = false,
+        )
+        _state.update { it.copy(attachments = (it.attachments + attachment).toImmutableList()) }
+    }
+
+    suspend fun searchGifs(query: String): Result<List<KlipyGifItem>> {
+        return klipyGifClient.loadGifs(query)
     }
 
     fun removeAttachment(id: String) {

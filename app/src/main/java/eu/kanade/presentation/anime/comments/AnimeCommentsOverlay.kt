@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.CommentAuthStep
 import eu.kanade.tachiyomi.data.comments.CommentsUiState
+import eu.kanade.tachiyomi.data.comments.KlipyGifItem
 import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
@@ -127,6 +128,8 @@ data class AnimeCommentsOverlayActions(
     val onToggleReplies: (Long) -> Unit,
     val onLoadMoreReplies: (Long) -> Unit,
     val onAttachImageUri: (Uri) -> Unit,
+    val onSearchGifs: suspend (String) -> Result<List<KlipyGifItem>>,
+    val onAttachGifUrl: (String) -> Unit,
     val onRemoveAttachment: (String) -> Unit,
     val onCancelComposerContext: () -> Unit,
     val onSubmit: (String, Boolean) -> Unit,
@@ -146,6 +149,7 @@ fun AnimeCommentsOverlay(
     var showFilterDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showMediaPicker by remember { mutableStateOf(false) }
+    var showGifPicker by remember { mutableStateOf(false) }
     var showRulesInfo by remember { mutableStateOf(false) }
     var pendingReport by remember { mutableStateOf<DantotsuComment?>(null) }
     var lightboxUrl by remember { mutableStateOf<String?>(null) }
@@ -155,6 +159,7 @@ fun AnimeCommentsOverlay(
         when {
             lightboxUrl != null -> lightboxUrl = null
             pendingReport != null -> pendingReport = null
+            showGifPicker -> showGifPicker = false
             showRulesInfo -> showRulesInfo = false
             showMediaPicker -> showMediaPicker = false
             showSearchDialog -> showSearchDialog = false
@@ -351,6 +356,7 @@ fun AnimeCommentsOverlay(
                     onOpenFilter = { showFilterDialog = true },
                     onOpenSearch = { showSearchDialog = true },
                     onOpenMediaPicker = { showMediaPicker = true },
+                    onOpenGifPicker = { showGifPicker = true },
                     onOpenRules = { showRulesInfo = true },
                     onRequestReport = { pendingReport = it },
                     onOpenImage = { lightboxUrl = it },
@@ -388,6 +394,14 @@ fun AnimeCommentsOverlay(
 
             if (showRulesInfo) {
                 CommentRulesModal(onDismiss = { showRulesInfo = false })
+            }
+
+            if (showGifPicker) {
+                CommentGifPickerModal(
+                    onSearchGifs = actions.onSearchGifs,
+                    onSelectGif = actions.onAttachGifUrl,
+                    onDismiss = { showGifPicker = false },
+                )
             }
 
             uiState.pendingWarning?.let { warning ->
@@ -436,6 +450,7 @@ private fun CommentsSheetBody(
     onOpenFilter: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenMediaPicker: () -> Unit,
+    onOpenGifPicker: () -> Unit,
     onOpenRules: () -> Unit,
     onRequestReport: (DantotsuComment) -> Unit,
     onOpenImage: (String) -> Unit,
@@ -613,6 +628,7 @@ private fun CommentsSheetBody(
                     CommentComposerCallbacks(
                         onSubmit = { text -> actions.onSubmit(text, false) },
                         onAttachImageUri = actions.onAttachImageUri,
+                        onGifClick = onOpenGifPicker,
                         onRemoveAttachment = actions.onRemoveAttachment,
                         onCancelContext = actions.onCancelComposerContext,
                     )

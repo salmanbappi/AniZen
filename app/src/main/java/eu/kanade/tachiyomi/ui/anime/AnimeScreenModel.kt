@@ -2232,6 +2232,7 @@ class AnimeScreenModel(
             prefs = Injekt.get(),
             mediaResolver = Injekt.get(),
             imageUploader = Injekt.get(),
+            klipyGifClient = Injekt.get(),
             trackerManager = trackerManager,
         )
     }

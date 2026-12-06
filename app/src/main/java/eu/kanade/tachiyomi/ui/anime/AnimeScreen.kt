@@ -285,6 +285,8 @@ class AnimeScreen(
                 onToggleReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = false) },
                 onLoadMoreReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = true) },
                 onAttachImageUri = screenModel.commentsController::attachImageUri,
+                onSearchGifs = screenModel.commentsController::searchGifs,
+                onAttachGifUrl = screenModel.commentsController::attachGifUrl,
                 onRemoveAttachment = screenModel.commentsController::removeAttachment,
                 onCancelComposerContext = { screenModel.commentsController.setComposerContext() },
                 onSubmit = screenModel.commentsController::submit,

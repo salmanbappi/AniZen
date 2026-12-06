@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.GifBox
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,6 +103,7 @@ import kotlinx.collections.immutable.persistentListOf
 data class CommentComposerCallbacks(
     val onSubmit: (String) -> Unit,
     val onAttachImageUri: (Uri) -> Unit,
+    val onGifClick: () -> Unit,
     val onRemoveAttachment: (String) -> Unit,
     val onCancelContext: () -> Unit,
 )
@@ -314,6 +316,7 @@ fun CommentComposerArea(
                                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                                             )
                                         },
+                                        onGifClick = callbacks.onGifClick,
                                         onEmojiClick = {
                                             forceExpanded = true
                                             focusRequester.requestFocus()
@@ -341,6 +344,7 @@ fun CommentComposerArea(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
                         },
+                        onGifClick = callbacks.onGifClick,
                         onSpoilerClick = { insertAtCursor(textFieldState, "~!spoiler!~") },
                         onMentionClick = { insertAtCursor(textFieldState, "@") },
                         onSendClick = {
@@ -643,9 +647,11 @@ private fun QuickEmojiStrip(
     }
 }
 
+// ANZ -->
 @Composable
 private fun CompactComposerIcons(
     onImageClick: () -> Unit,
+    onGifClick: () -> Unit,
     onEmojiClick: () -> Unit,
     onMentionClick: () -> Unit,
 ) {
@@ -657,6 +663,14 @@ private fun CompactComposerIcons(
             Icon(
                 imageVector = Icons.Outlined.Image,
                 contentDescription = "Attach image",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        IconButton(onClick = onGifClick, modifier = Modifier.size(30.dp)) {
+            Icon(
+                imageVector = Icons.Outlined.GifBox,
+                contentDescription = "Attach GIF",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
@@ -685,6 +699,7 @@ private fun ExpandedComposerToolbar(
     canSend: Boolean,
     isSubmitting: Boolean,
     onImageClick: () -> Unit,
+    onGifClick: () -> Unit,
     onSpoilerClick: () -> Unit,
     onMentionClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -708,6 +723,14 @@ private fun ExpandedComposerToolbar(
                     modifier = Modifier.size(20.dp),
                 )
             }
+            IconButton(onClick = onGifClick, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.GifBox,
+                    contentDescription = "Attach GIF",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             IconButton(onClick = onSpoilerClick, modifier = Modifier.size(36.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.VisibilityOff,
@@ -725,6 +748,7 @@ private fun ExpandedComposerToolbar(
                 )
             }
         }
+        // ANZ <--
 
         Surface(
             onClick = { if (canSend) onSendClick() },
