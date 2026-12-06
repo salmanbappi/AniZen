@@ -116,6 +116,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -282,11 +283,6 @@ fun AnimeCommentsOverlay(
             val density = LocalDensity.current
             val imeVisible = WindowInsets.isImeVisible
             val effectiveExpanded = sheetExpanded
-            LaunchedEffect(imeVisible) {
-                if (imeVisible) {
-                    sheetExpanded = true
-                }
-            }
             val listState = rememberLazyListState()
             val peekHeightPx = with(density) { (maxHeight * INITIAL_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
             val expandedHeightPx = with(density) { (maxHeight * EXPANDED_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
@@ -737,6 +733,9 @@ private fun CommentsSheetBody(
         uiState.filter.searchQuery.isBlank()
     val hasComposer = isReady && uiState.resolvedMedia != null
 
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
     Column(modifier = Modifier.fillMaxSize()) {
         SheetHeaderBar(
             uiState = uiState,
@@ -774,7 +773,22 @@ private fun CommentsSheetBody(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(focusManager, keyboardController) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }
+                        }
+                    }
+                },
+        ) {
             when (uiState.authStep) {
                 CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
                 CommentAuthStep.NEEDS_ANILIST_LOGIN -> CommentAnilistAuthCard(

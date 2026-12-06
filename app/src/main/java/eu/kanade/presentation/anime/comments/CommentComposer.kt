@@ -158,6 +158,15 @@ fun CommentComposerArea(
     var lastClearNonce by remember { mutableIntStateOf(uiState.composerClearNonce) }
     var lastRestoreNonce by remember { mutableIntStateOf(uiState.composerRestoreNonce) }
     val imeVisible = WindowInsets.isImeVisible
+    var wasImeVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(imeVisible) {
+        if (wasImeVisible && !imeVisible) {
+            forceExpanded = false
+            focusManager.clearFocus()
+        }
+        wasImeVisible = imeVisible
+    }
 
     val pickImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -388,9 +397,7 @@ fun CommentComposerArea(
                                             .onFocusChanged { focusState ->
                                                 isFocused = focusState.isFocused
                                                 onFocusChanged(focusState.isFocused)
-                                                if (focusState.isFocused) {
-                                                    forceExpanded = true
-                                                }
+                                                forceExpanded = focusState.isFocused
                                             }
                                             .contentReceiver(receiveContentListener),
                                         decorator = { innerTextField ->
