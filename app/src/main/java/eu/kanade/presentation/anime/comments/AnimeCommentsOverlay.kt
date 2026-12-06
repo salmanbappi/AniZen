@@ -793,104 +793,104 @@ private fun CommentsSheetBody(
                     },
             ) {
                 when (uiState.authStep) {
-                CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
-                CommentAuthStep.NEEDS_ANILIST_LOGIN -> CommentAnilistAuthCard(
-                    isChecking = false,
-                    hasAnilistToken = false,
-                    errorMessage = uiState.authError,
-                    onLoginOrConnect = actions.onAnilistLogin,
-                )
-                CommentAuthStep.READY_TO_EXCHANGE -> CommentAnilistAuthCard(
-                    isChecking = false,
-                    hasAnilistToken = hasAnilistAccount,
-                    errorMessage = uiState.authError,
-                    onLoginOrConnect = actions.onSyncAuth,
-                )
-                CommentAuthStep.NEEDS_RULES_ACCEPTANCE -> CommentRulesGateCard(
-                    onAgree = actions.onAcceptRules,
-                    onDecline = actions.onDismiss,
-                )
-                CommentAuthStep.BANNED -> StatusPlaceholder(
-                    title = "Account restricted",
-                    subtitle = "This AniList account is currently restricted on Dantotsu Comment DB.",
-                    actionLabel = null,
-                    onAction = null,
-                )
-                CommentAuthStep.READY -> {
-                    when {
-                        uiState.isLoadingFeed -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
-                        uiState.mediaResolveFailed -> StatusPlaceholder(
-                            title = "Could not match \"$animeTitle\" on AniList",
-                            subtitle = "Pick the matching AniList title manually to load comments.",
-                            actionLabel = "Select AniList Entry",
-                            onAction = triggers.onOpenMediaPicker,
-                        )
-                        uiState.feedError != null -> StatusPlaceholder(
-                            title = "Unable to load comments",
-                            subtitle = uiState.feedError,
-                            actionLabel = "Retry",
-                            onAction = actions.onRefresh,
-                        )
-                        visibleThreads.isEmpty() -> {
-                            EmptyCommentsPlaceholder(
-                                uiState = uiState,
-                                onLoadMore = actions.onLoadMore,
-                                onRetryLoadMore = actions.onRetryLoadMore,
-                                onClearSearch = { actions.onSearchQuery("") },
-                                onResetFilters = {
-                                    actions.onApplyFilter(CommentSort.NEWEST, emptyList(), uiState.filter.blurProfanity)
-                                    actions.onSearchQuery("")
-                                },
+                    CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
+                    CommentAuthStep.NEEDS_ANILIST_LOGIN -> CommentAnilistAuthCard(
+                        isChecking = false,
+                        hasAnilistToken = false,
+                        errorMessage = uiState.authError,
+                        onLoginOrConnect = actions.onAnilistLogin,
+                    )
+                    CommentAuthStep.READY_TO_EXCHANGE -> CommentAnilistAuthCard(
+                        isChecking = false,
+                        hasAnilistToken = hasAnilistAccount,
+                        errorMessage = uiState.authError,
+                        onLoginOrConnect = actions.onSyncAuth,
+                    )
+                    CommentAuthStep.NEEDS_RULES_ACCEPTANCE -> CommentRulesGateCard(
+                        onAgree = actions.onAcceptRules,
+                        onDecline = actions.onDismiss,
+                    )
+                    CommentAuthStep.BANNED -> StatusPlaceholder(
+                        title = "Account restricted",
+                        subtitle = "This AniList account is currently restricted on Dantotsu Comment DB.",
+                        actionLabel = null,
+                        onAction = null,
+                    )
+                    CommentAuthStep.READY -> {
+                        when {
+                            uiState.isLoadingFeed -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
+                            uiState.mediaResolveFailed -> StatusPlaceholder(
+                                title = "Could not match \"$animeTitle\" on AniList",
+                                subtitle = "Pick the matching AniList title manually to load comments.",
+                                actionLabel = "Select AniList Entry",
+                                onAction = triggers.onOpenMediaPicker,
                             )
-                        }
-                        else -> LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 12.dp),
-                        ) {
-                            items(
-                                items = visibleThreads,
-                                key = { it.comment.commentId },
-                                contentType = { "comment_thread" },
-                            ) { thread ->
-                                CommentThreadItem(
-                                    thread = thread,
-                                    currentUserId = uiState.currentUser?.userId,
-                                    blurProfanity = uiState.filter.blurProfanity,
-                                    callbacks = rowCallbacks,
+                            uiState.feedError != null -> StatusPlaceholder(
+                                title = "Unable to load comments",
+                                subtitle = uiState.feedError,
+                                actionLabel = "Retry",
+                                onAction = actions.onRefresh,
+                            )
+                            visibleThreads.isEmpty() -> {
+                                EmptyCommentsPlaceholder(
+                                    uiState = uiState,
+                                    onLoadMore = actions.onLoadMore,
+                                    onRetryLoadMore = actions.onRetryLoadMore,
+                                    onClearSearch = { actions.onSearchQuery("") },
+                                    onResetFilters = {
+                                        actions.onApplyFilter(CommentSort.NEWEST, emptyList(), uiState.filter.blurProfanity)
+                                        actions.onSearchQuery("")
+                                    },
                                 )
                             }
-                            when {
-                                uiState.isLoadingMore -> {
-                                    item(key = "comments_footer_skeleton") {
-                                        CommentFooterSkeleton()
-                                    }
+                            else -> LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 12.dp),
+                            ) {
+                                items(
+                                    items = visibleThreads,
+                                    key = { it.comment.commentId },
+                                    contentType = { "comment_thread" },
+                                ) { thread ->
+                                    CommentThreadItem(
+                                        thread = thread,
+                                        currentUserId = uiState.currentUser?.userId,
+                                        blurProfanity = uiState.filter.blurProfanity,
+                                        callbacks = rowCallbacks,
+                                    )
                                 }
-                                uiState.loadMoreError != null -> {
-                                    item(key = "comments_footer_error") {
-                                        CommentLoadMoreErrorFooter(
-                                            message = uiState.loadMoreError.orEmpty(),
-                                            onRetry = actions.onRetryLoadMore,
-                                        )
+                                when {
+                                    uiState.isLoadingMore -> {
+                                        item(key = "comments_footer_skeleton") {
+                                            CommentFooterSkeleton()
+                                        }
                                     }
-                                }
-                                uiState.hasMorePages && uiState.filter.searchQuery.isNotBlank() -> {
-                                    item(key = "comments_footer_search_more") {
-                                        CommentSearchLoadMoreFooter(
-                                            onLoadMore = actions.onLoadMore,
-                                        )
+                                    uiState.loadMoreError != null -> {
+                                        item(key = "comments_footer_error") {
+                                            CommentLoadMoreErrorFooter(
+                                                message = uiState.loadMoreError.orEmpty(),
+                                                onRetry = actions.onRetryLoadMore,
+                                            )
+                                        }
                                     }
-                                }
-                                !uiState.hasMorePages && uiState.filter.searchQuery.isBlank() -> {
-                                    item(key = "comments_footer_end") {
-                                        CommentEndOfFeedFooter()
+                                    uiState.hasMorePages && uiState.filter.searchQuery.isNotBlank() -> {
+                                        item(key = "comments_footer_search_more") {
+                                            CommentSearchLoadMoreFooter(
+                                                onLoadMore = actions.onLoadMore,
+                                            )
+                                        }
+                                    }
+                                    !uiState.hasMorePages && uiState.filter.searchQuery.isBlank() -> {
+                                        item(key = "comments_footer_end") {
+                                            CommentEndOfFeedFooter()
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
             }
             if (hasComposer) {
                 val popupMaxHeight = (maxHeight * 0.48f).coerceIn(72.dp, 156.dp).coerceAtMost(maxHeight)
