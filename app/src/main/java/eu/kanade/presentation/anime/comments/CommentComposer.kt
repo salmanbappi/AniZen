@@ -21,7 +21,6 @@ import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +41,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -57,7 +55,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.GifBox
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
@@ -125,8 +122,6 @@ data class CommentComposerCallbacks(
     // ANZ <--
 )
 
-private val QUICK_EMOJIS = listOf("❤️", "😂", "🎉", "😢", "😮", "😅", "😊")
-
 // ANZ -->
 private val TOUCH_TARGET_SIZE = 48.dp
 private val ATTACHMENT_SLOT_WIDTH = 76.dp
@@ -136,7 +131,6 @@ private val ATTACHMENT_ERROR_MIN_WIDTH = 156.dp
 private val ATTACHMENT_ERROR_MAX_WIDTH = 228.dp
 private val ATTACHMENT_REMOVE_BADGE_SIZE = 20.dp
 private val SEND_BUTTON_VISUAL_SIZE = 36.dp
-private val EMOJI_TOUCH_WIDTH = 44.dp
 private const val MAX_COMPOSER_LINES = 5
 private const val SPOILER_PREFIX = "~!"
 private const val SPOILER_WORD = "spoiler"
@@ -160,7 +154,6 @@ fun CommentComposerArea(
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
     var forceExpanded by remember { mutableStateOf(false) }
-    var showEmojiStrip by remember { mutableStateOf(true) }
     var autoInsertedReplyPrefix by remember { mutableStateOf<String?>(null) }
     var lastClearNonce by remember { mutableIntStateOf(uiState.composerClearNonce) }
     var lastRestoreNonce by remember { mutableIntStateOf(uiState.composerRestoreNonce) }
@@ -319,12 +312,6 @@ fun CommentComposerArea(
                     )
                 }
 
-                AnimatedVisibility(visible = isExpanded && showEmojiStrip) {
-                    QuickEmojiStrip(
-                        onEmojiClick = { emoji -> insertAtCursor(textFieldState, emoji) },
-                    )
-                }
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -427,12 +414,6 @@ fun CommentComposerArea(
                                             )
                                         },
                                         onGifClick = callbacks.onGifClick,
-                                        onEmojiClick = {
-                                            showEmojiStrip = true
-                                            forceExpanded = true
-                                            focusRequester.requestFocus()
-                                            keyboardController?.show()
-                                        },
                                     )
                                 }
                             }
@@ -444,14 +425,12 @@ fun CommentComposerArea(
                     ExpandedComposerToolbar(
                         canSend = canSend,
                         isSubmitting = uiState.isSubmitting,
-                        isEmojiStripVisible = showEmojiStrip,
                         onImageClick = {
                             pickImageLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
                         },
                         onGifClick = callbacks.onGifClick,
-                        onEmojiClick = { showEmojiStrip = !showEmojiStrip },
                         onSpoilerClick = { insertSpoiler(textFieldState) },
                         onMentionClick = { insertAtCursor(textFieldState, "@") },
                         onSendClick = {
@@ -885,34 +864,6 @@ private fun ContextBannerRow(
     }
 }
 
-@Composable
-private fun QuickEmojiStrip(
-    onEmojiClick: (String) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        QUICK_EMOJIS.forEach { emoji ->
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = EMOJI_TOUCH_WIDTH, minHeight = TOUCH_TARGET_SIZE)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button) { onEmojiClick(emoji) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = emoji,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        }
-    }
-}
 // ANZ <--
 
 // ANZ -->
@@ -920,17 +871,8 @@ private fun QuickEmojiStrip(
 private fun CompactComposerIcons(
     onImageClick: () -> Unit,
     onGifClick: () -> Unit,
-    onEmojiClick: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onEmojiClick) {
-            Icon(
-                imageVector = Icons.Outlined.EmojiEmotions,
-                contentDescription = "Emoji",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
         IconButton(onClick = onImageClick) {
             Icon(
                 imageVector = Icons.Outlined.Image,
@@ -954,10 +896,8 @@ private fun CompactComposerIcons(
 private fun ExpandedComposerToolbar(
     canSend: Boolean,
     isSubmitting: Boolean,
-    isEmojiStripVisible: Boolean,
     onImageClick: () -> Unit,
     onGifClick: () -> Unit,
-    onEmojiClick: () -> Unit,
     onSpoilerClick: () -> Unit,
     onMentionClick: () -> Unit,
     onSendClick: () -> Unit,
@@ -983,18 +923,6 @@ private fun ExpandedComposerToolbar(
                     imageVector = Icons.Outlined.GifBox,
                     contentDescription = "Attach GIF",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            IconButton(onClick = onEmojiClick) {
-                Icon(
-                    imageVector = Icons.Outlined.EmojiEmotions,
-                    contentDescription = if (isEmojiStripVisible) "Hide quick emoji" else "Show quick emoji",
-                    tint = if (isEmojiStripVisible) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
                     modifier = Modifier.size(20.dp),
                 )
             }

@@ -281,7 +281,12 @@ fun AnimeCommentsOverlay(
             val scope = rememberCoroutineScope()
             val density = LocalDensity.current
             val imeVisible = WindowInsets.isImeVisible
-            val effectiveExpanded = sheetExpanded || imeVisible
+            val effectiveExpanded = sheetExpanded
+            LaunchedEffect(imeVisible) {
+                if (imeVisible) {
+                    sheetExpanded = true
+                }
+            }
             val listState = rememberLazyListState()
             val peekHeightPx = with(density) { (maxHeight * INITIAL_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
             val expandedHeightPx = with(density) { (maxHeight * EXPANDED_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
