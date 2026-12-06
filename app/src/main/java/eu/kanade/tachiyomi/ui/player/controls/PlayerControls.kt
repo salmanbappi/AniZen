@@ -494,7 +494,8 @@ fun PlayerControls(
                     modifier = Modifier
                         .constrainAs(skipPrompt) {
                             if (isLandscape) {
-                                bottom.linkTo(bottomLeftControls.top)
+                                // fixed height above the seekbar = where the skip button has always been
+                                bottom.linkTo(seekbar.top, 56.dp)
                             } else {
                                 bottom.linkTo(seekbar.top)
                             }
