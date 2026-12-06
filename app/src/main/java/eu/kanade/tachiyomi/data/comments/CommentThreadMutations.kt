@@ -149,10 +149,15 @@ internal object CommentThreadMutations {
     ): ImmutableList<CommentThreadUi> = threads.mapNotNull { thread ->
         when {
             thread.comment.commentId == tempId -> null
-            thread.replies.any { it.commentId == tempId } -> thread.copy(
-                comment = thread.comment.copy(replyCount = (thread.comment.replyCount - 1).coerceAtLeast(0)),
-                replies = thread.replies.filterNot { it.commentId == tempId }.toImmutableList(),
-            )
+            thread.replies.any { it.commentId == tempId } -> {
+                val updatedReplies = thread.replies.filterNot { it.commentId == tempId }.toImmutableList()
+                val updatedReplyCount = (thread.comment.replyCount - 1).coerceAtLeast(0)
+                thread.copy(
+                    comment = thread.comment.copy(replyCount = updatedReplyCount),
+                    replies = updatedReplies,
+                    repliesExpanded = if (updatedReplies.isEmpty()) false else thread.repliesExpanded,
+                )
+            }
             else -> thread
         }
     }.toImmutableList()

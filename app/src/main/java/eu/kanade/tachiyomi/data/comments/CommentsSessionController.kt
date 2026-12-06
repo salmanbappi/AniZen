@@ -53,6 +53,11 @@ data class CommentsUiState(
     val threads: ImmutableList<CommentThreadUi> = persistentListOf(),
     val page: Int = 1,
     val totalPages: Int = 1,
+    // ANZ -->
+    val hasMorePages: Boolean = false,
+    val isCountExact: Boolean = false,
+    val loadMoreError: String? = null,
+    // ANZ <--
     val filter: CommentFilterState = CommentFilterState(),
     val episodeOptions: ImmutableList<CommentEpisodeOption> = persistentListOf(),
     val currentWatchingEpisode: Int? = null,
@@ -64,8 +69,17 @@ data class CommentsUiState(
     val pendingSubmitText: String? = null,
     val statusMessage: String? = null,
     val scrollToTopNonce: Int = 0,
+    // ANZ -->
+    val composerEpisodeTag: Int? = null,
+    val composerClearNonce: Int = 0,
+    val composerRestoreText: String? = null,
+    val composerRestoreNonce: Int = 0,
+    // ANZ <--
 )
 
+// ANZ -->
+@Suppress("TooManyFunctions")
+// ANZ <--
 class CommentsSessionController(
     private val scope: CoroutineScope,
     private val api: DantotsuCommentsApi,
@@ -88,6 +102,11 @@ class CommentsSessionController(
     private var currentAnime: Anime? = null
     private var currentTrackItems: List<TrackItem> = emptyList()
     private var loadJob: Job? = null
+    // ANZ -->
+    private var loadMoreJob: Job? = null
+    private var exhaustedEpisodeTags: Set<Int> = emptySet()
+    private var hasExplicitComposerTag: Boolean = false
+    // ANZ <--
     private val nextOptimisticId = AtomicLong(-1L)
 
     fun open(
@@ -96,18 +115,45 @@ class CommentsSessionController(
         episodeOptions: List<CommentEpisodeOption>,
         currentEpisode: Int?,
     ) {
+        // ANZ -->
+        val switchingAnime = currentAnime?.id != anime.id
+        if (switchingAnime) {
+            exhaustedEpisodeTags = emptySet()
+            hasExplicitComposerTag = false
+        }
+        // ANZ <--
         currentAnime = anime
         currentTrackItems = trackItems
         _state.update {
-            it.copy(
+            // ANZ -->
+            val base = if (switchingAnime) {
+                it.copy(
+                    resolvedMedia = null,
+                    threads = persistentListOf(),
+                    page = 1,
+                    totalPages = 1,
+                    hasMorePages = false,
+                    isCountExact = false,
+                    replyingTo = null,
+                    editingComment = null,
+                    attachments = persistentListOf(),
+                    composerEpisodeTag = null,
+                    composerRestoreText = null,
+                )
+            } else {
+                it
+            }
+            base.copy(
                 isOpen = true,
                 authError = null,
                 feedError = null,
+                loadMoreError = null,
                 mediaResolveFailed = false,
                 episodeOptions = episodeOptions.toImmutableList(),
                 currentWatchingEpisode = currentEpisode,
                 filter = it.filter.copy(blurProfanity = prefs.blurProfanity().get()),
             )
+            // ANZ <--
         }
         evaluateSessionAndLoad()
     }
@@ -119,6 +165,9 @@ class CommentsSessionController(
                 pendingWarning = null,
                 pendingSubmitText = null,
                 statusMessage = null,
+                // ANZ -->
+                composerRestoreText = null,
+                // ANZ <--
             )
         }
     }
@@ -163,33 +212,86 @@ class CommentsSessionController(
         }
     }
 
+    // ANZ -->
     fun loadNextPage() {
         val snapshot = _state.value
-        if (snapshot.isLoadingFeed || snapshot.isLoadingMore || snapshot.page >= snapshot.totalPages) return
+        if (snapshot.isLoadingFeed || snapshot.isLoadingMore || snapshot.loadMoreError != null) return
+        if (!snapshot.hasMorePages || snapshot.page >= snapshot.totalPages) return
         val mediaId = snapshot.resolvedMedia?.mediaId ?: return
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         val nextPage = snapshot.page + 1
 
-        scope.launch {
-            _state.update { it.copy(isLoadingMore = true, feedError = null) }
+        loadMoreJob?.cancel()
+        loadMoreJob = scope.launch {
+            _state.update { it.copy(isLoadingMore = true, loadMoreError = null) }
             runCatching {
-                feedLoader.fetchPageWithFilter(token, mediaId, nextPage, snapshot.filter)
-            }.onSuccess { (items, totalPages) ->
-                val merged = (_state.value.threads + items.map { CommentThreadUi(comment = it) })
+                feedLoader.fetchPageWithFilter(
+                    token = token,
+                    mediaId = mediaId,
+                    page = nextPage,
+                    filter = snapshot.filter,
+                    exhaustedTags = exhaustedEpisodeTags,
+                )
+            }.onSuccess { result ->
+                val latest = _state.value
+                if (latest.resolvedMedia?.mediaId != mediaId ||
+                    latest.filter.sort != snapshot.filter.sort ||
+                    latest.filter.selectedEpisodes != snapshot.filter.selectedEpisodes
+                ) {
+                    return@onSuccess
+                }
+                exhaustedEpisodeTags = result.perTagExhausted
+                val isClientSideFiltered =
+                    snapshot.filter.selectedEpisodes.size > CommentFeedLoader.MAX_DIRECT_MULTI_TAG_REQUESTS
+                val merged = (latest.threads + result.comments.map { CommentThreadUi(comment = it) })
                     .distinctBy { it.comment.commentId }
                     .toImmutableList()
-                _state.update {
-                    it.copy(
-                        isLoadingMore = false,
-                        threads = merged,
-                        page = nextPage,
-                        totalPages = totalPages.coerceAtLeast(nextPage),
-                    )
+                val hasNewItems = merged.size > latest.threads.size
+                if (result.comments.isEmpty() || !hasNewItems) {
+                    if (isClientSideFiltered && result.hasMore) {
+                        _state.update {
+                            it.copy(
+                                isLoadingMore = false,
+                                page = nextPage,
+                                totalPages = result.totalPages.coerceAtLeast(nextPage),
+                                hasMorePages = true,
+                                isCountExact = false,
+                                loadMoreError = null,
+                            )
+                        }
+                    } else {
+                        _state.update {
+                            it.copy(
+                                isLoadingMore = false,
+                                hasMorePages = false,
+                                isCountExact = !isClientSideFiltered,
+                                totalPages = snapshot.page,
+                                loadMoreError = null,
+                            )
+                        }
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            isLoadingMore = false,
+                            threads = merged,
+                            page = nextPage,
+                            totalPages = result.totalPages.coerceAtLeast(nextPage),
+                            hasMorePages = result.hasMore,
+                            isCountExact = !result.hasMore && !isClientSideFiltered,
+                            loadMoreError = null,
+                        )
+                    }
                 }
             }.onFailure { err ->
                 handleApiError(err, isInitialLoad = false)
             }
         }
+    }
+
+    fun retryLoadMore() {
+        _state.update { it.copy(loadMoreError = null) }
+        loadNextPage()
     }
 
     fun loadReplies(parentCommentId: Long, loadNextPage: Boolean = false) {
@@ -198,12 +300,13 @@ class CommentsSessionController(
             updateThread(parentCommentId) { it.copy(repliesExpanded = false) }
             return
         }
+        if (current.isLoadingReplies) return
         if (!loadNextPage && current.replies.isNotEmpty()) {
             updateThread(parentCommentId) { it.copy(repliesExpanded = true) }
             return
         }
         val targetPage = if (loadNextPage) {
-            if (current.isLoadingReplies || current.repliesPage >= current.repliesTotalPages) return
+            if (current.repliesPage >= current.repliesTotalPages) return
             current.repliesPage + 1
         } else {
             1
@@ -211,24 +314,39 @@ class CommentsSessionController(
         loadRepliesPage(parentCommentId, page = targetPage)
     }
 
+    fun retryReplies(parentCommentId: Long) {
+        val current = _state.value.threads.firstOrNull { it.comment.commentId == parentCommentId } ?: return
+        if (current.isLoadingReplies) return
+        val targetPage = if (current.replies.isEmpty()) 1 else current.repliesPage + 1
+        loadRepliesPage(parentCommentId, page = targetPage)
+    }
+
     fun applyFilter(sort: CommentSort, selectedEpisodes: List<Int>, blurProfanity: Boolean) {
         prefs.blurProfanity().set(blurProfanity)
         val normalizedEpisodes = selectedEpisodes.distinct().sorted().toImmutableList()
         val prev = _state.value.filter
-        val needsReload = prev.sort != sort || prev.selectedEpisodes != normalizedEpisodes
+        val episodesChanged = prev.selectedEpisodes != normalizedEpisodes
+        val needsReload = prev.sort != sort || episodesChanged
         _state.update {
+            val nextComposerTag = if (episodesChanged && !hasExplicitComposerTag) {
+                normalizedEpisodes.singleOrNull()
+            } else {
+                it.composerEpisodeTag
+            }
             it.copy(
                 filter = it.filter.copy(
                     sort = sort,
                     selectedEpisodes = normalizedEpisodes,
                     blurProfanity = blurProfanity,
                 ),
+                composerEpisodeTag = nextComposerTag,
             )
         }
         if (needsReload && _state.value.authStep == CommentAuthStep.READY) {
             resolveMediaAndLoadFirstPage(skipResolve = _state.value.resolvedMedia != null)
         }
     }
+    // ANZ <--
 
     fun setSearchQuery(query: String) {
         _state.update { it.copy(filter = it.filter.copy(searchQuery = query.trim())) }
@@ -288,6 +406,12 @@ class CommentsSessionController(
         _state.update { it.copy(replyingTo = replyingTo, editingComment = editingComment) }
     }
 
+    // ANZ -->
+    fun setComposerEpisodeTag(tag: Int?) {
+        hasExplicitComposerTag = tag != null
+        _state.update { it.copy(composerEpisodeTag = tag) }
+    }
+
     fun attachImageUri(uri: Uri) {
         val id = UUID.randomUUID().toString()
         val placeholder = CommentAttachment(
@@ -298,7 +422,24 @@ class CommentsSessionController(
             isUploading = true,
         )
         _state.update { it.copy(attachments = (it.attachments + placeholder).toImmutableList()) }
+        uploadAttachment(id, uri)
+    }
 
+    fun retryAttachmentUpload(id: String) {
+        val target = _state.value.attachments.firstOrNull { it.id == id } ?: return
+        if (target.isUploading) return
+        val uri = target.previewUri ?: return
+        _state.update { state ->
+            state.copy(
+                attachments = state.attachments.map { att ->
+                    if (att.id == id) att.copy(isUploading = true, errorMessage = null) else att
+                }.toImmutableList(),
+            )
+        }
+        uploadAttachment(id, uri)
+    }
+
+    private fun uploadAttachment(id: String, uri: Uri) {
         scope.launch {
             val result = imageUploader.uploadFromUri(uri)
             _state.update { state ->
@@ -318,11 +459,12 @@ class CommentsSessionController(
                 }.toImmutableList()
                 state.copy(
                     attachments = updated,
-                    statusMessage = result.exceptionOrNull()?.message,
+                    statusMessage = result.exceptionOrNull()?.message ?: state.statusMessage,
                 )
             }
         }
     }
+    // ANZ <--
 
     fun attachGifUrl(url: String) {
         val trimmed = url.trim()
@@ -356,6 +498,12 @@ class CommentsSessionController(
             _state.update { it.copy(statusMessage = "Please wait for image upload to finish.") }
             return
         }
+        // ANZ -->
+        if (snapshot.attachments.any { it.errorMessage != null }) {
+            _state.update { it.copy(statusMessage = "Remove or retry failed image attachments before posting.") }
+            return
+        }
+        // ANZ <--
 
         val combinedContent = CommentThreadMutations.buildFinalContent(rawText, snapshot.attachments)
         if (combinedContent.isBlank()) return
@@ -377,7 +525,12 @@ class CommentsSessionController(
         val user = snapshot.currentUser ?: return
         val mediaId = snapshot.resolvedMedia?.mediaId ?: return
         val editing = snapshot.editingComment
-        val replying = snapshot.replyingTo
+        // ANZ -->
+        val prevAttachments = snapshot.attachments
+        val prevReplyingTo = snapshot.replyingTo
+        val prevTag = snapshot.composerEpisodeTag
+        val prevWasExplicitTag = hasExplicitComposerTag
+        // ANZ <--
 
         if (editing != null) {
             scope.launch {
@@ -396,6 +549,10 @@ class CommentsSessionController(
                             isSubmitting = false,
                             editingComment = null,
                             attachments = persistentListOf(),
+                            // ANZ -->
+                            composerClearNonce = state.composerClearNonce + 1,
+                            composerRestoreText = null,
+                            // ANZ <--
                             threads = CommentThreadMutations.updateContent(
                                 state.threads,
                                 editing.commentId,
@@ -414,9 +571,8 @@ class CommentsSessionController(
 
         // ANZ -->
         // Keep 2-level YouTube threading: replies to a nested reply anchor to its root parent
-        val rootParentId = replying?.let { it.parentCommentId ?: it.commentId }
-        val activeTag = snapshot.filter.selectedEpisodes.singleOrNull()
-            ?: CommentThreadMutations.extractEpisodeTag(combinedContent)
+        val rootParentId = prevReplyingTo?.let { it.parentCommentId ?: it.commentId }
+        val activeTag = prevTag ?: CommentThreadMutations.extractEpisodeTag(combinedContent)
         val optimisticId = nextOptimisticId.getAndDecrement()
         val optimisticComment = DantotsuComment(
             commentId = optimisticId,
@@ -433,6 +589,8 @@ class CommentsSessionController(
             totalVotes = user.totalVotes,
         )
 
+        hasExplicitComposerTag = false
+
         // Insert optimistically right away (TikTok/YouTube/Discord feel) with no full-feed reload.
         _state.update { state ->
             val updatedThreads = if (rootParentId != null) {
@@ -445,8 +603,11 @@ class CommentsSessionController(
             state.copy(
                 replyingTo = null,
                 attachments = persistentListOf(),
+                composerEpisodeTag = null,
                 pendingWarning = null,
                 pendingSubmitText = null,
+                composerClearNonce = state.composerClearNonce + 1,
+                composerRestoreText = null,
                 threads = updatedThreads,
                 scrollToTopNonce = if (rootParentId == null) state.scrollToTopNonce + 1 else state.scrollToTopNonce,
             )
@@ -467,6 +628,7 @@ class CommentsSessionController(
                     val confirmed = created.copy(
                         username = created.username?.takeIf { it.isNotBlank() } ?: user.username,
                         profilePictureUrl = created.profilePictureUrl ?: user.profilePictureUrl,
+                        tag = created.tag ?: activeTag,
                         isMod = if (created.isMod != 0) created.isMod else user.isMod,
                         isAdmin = if (created.isAdmin != 0) created.isAdmin else user.isAdmin,
                         totalVotes = if (created.totalVotes != 0) created.totalVotes else user.totalVotes,
@@ -482,9 +644,15 @@ class CommentsSessionController(
                     }
                 }
             }.onFailure { err ->
+                hasExplicitComposerTag = prevWasExplicitTag
                 _state.update { state ->
                     state.copy(
                         threads = CommentThreadMutations.removeOptimisticComment(state.threads, optimisticId),
+                        composerRestoreText = rawText,
+                        composerRestoreNonce = state.composerRestoreNonce + 1,
+                        attachments = prevAttachments,
+                        replyingTo = prevReplyingTo,
+                        composerEpisodeTag = prevTag,
                         statusMessage = err.message ?: "Failed to post comment.",
                     )
                 }
@@ -492,6 +660,12 @@ class CommentsSessionController(
         }
         // ANZ <--
     }
+
+    // ANZ -->
+    fun clearStatusMessage() {
+        _state.update { it.copy(statusMessage = null) }
+    }
+    // ANZ <--
 
     fun clearTransientAlerts() {
         _state.update { it.copy(pendingWarning = null, pendingSubmitText = null, statusMessage = null) }
@@ -584,13 +758,21 @@ class CommentsSessionController(
     private fun resolveMediaAndLoadFirstPage(skipResolve: Boolean = false) {
         val anime = currentAnime ?: return
         loadJob?.cancel()
+        // ANZ -->
+        loadMoreJob?.cancel()
+        exhaustedEpisodeTags = emptySet()
+        // ANZ <--
         loadJob = scope.launch {
             _state.update {
                 it.copy(
                     isResolvingMedia = !skipResolve,
                     isLoadingFeed = true,
+                    // ANZ -->
+                    isLoadingMore = false,
                     mediaResolveFailed = false,
                     feedError = null,
+                    loadMoreError = null,
+                    // ANZ <--
                 )
             }
             val resolved = if (skipResolve) {
@@ -605,6 +787,10 @@ class CommentsSessionController(
                         isLoadingFeed = false,
                         mediaResolveFailed = true,
                         resolvedMedia = null,
+                        // ANZ -->
+                        hasMorePages = false,
+                        isCountExact = false,
+                        // ANZ <--
                     )
                 }
                 return@launch
@@ -615,23 +801,34 @@ class CommentsSessionController(
                 _state.update { it.copy(isLoadingFeed = false, authStep = CommentAuthStep.NEEDS_ANILIST_LOGIN) }
                 return@launch
             }
+            // ANZ -->
+            val activeFilter = _state.value.filter
+            val isClientSideFiltered =
+                activeFilter.selectedEpisodes.size > CommentFeedLoader.MAX_DIRECT_MULTI_TAG_REQUESTS
             runCatching {
-                feedLoader.fetchPageWithFilter(token, resolved.mediaId, page = 1, filter = _state.value.filter)
-            }.onSuccess { (items, totalPages) ->
+                feedLoader.fetchPageWithFilter(token, resolved.mediaId, page = 1, filter = activeFilter)
+            }.onSuccess { result ->
+                exhaustedEpisodeTags = result.perTagExhausted
                 _state.update {
                     it.copy(
                         isLoadingFeed = false,
-                        threads = items.map { c -> CommentThreadUi(comment = c) }.toImmutableList(),
+                        threads = result.comments.map { c -> CommentThreadUi(comment = c) }.toImmutableList(),
                         page = 1,
-                        totalPages = totalPages.coerceAtLeast(1),
+                        totalPages = result.totalPages.coerceAtLeast(1),
+                        hasMorePages = result.hasMore,
+                        isCountExact = !result.hasMore && !isClientSideFiltered,
+                        loadMoreError = null,
+                        scrollToTopNonce = it.scrollToTopNonce + 1,
                     )
                 }
             }.onFailure { err ->
                 handleApiError(err, isInitialLoad = true)
             }
+            // ANZ <--
         }
     }
 
+    // ANZ -->
     private fun loadRepliesPage(parentCommentId: Long, page: Int) {
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         scope.launch {
@@ -642,18 +839,52 @@ class CommentsSessionController(
                 api.getReplies(token, parentCommentId, page)
             }.onSuccess { res ->
                 updateThread(parentCommentId) { thread ->
-                    val combined = if (page == 1) res.comments else thread.replies + res.comments
-                    thread.copy(
-                        replies = combined.distinctBy { it.commentId }.toImmutableList(),
-                        repliesExpanded = true,
-                        isLoadingReplies = false,
-                        repliesPage = page,
-                        repliesTotalPages = res.totalPages.coerceAtLeast(page),
-                    )
+                    if (res.comments.isEmpty()) {
+                        thread.copy(
+                            repliesExpanded = true,
+                            isLoadingReplies = false,
+                            repliesPage = page,
+                            repliesTotalPages = page,
+                            repliesError = null,
+                            repliesExhausted = true,
+                        )
+                    } else {
+                        val combined = (if (page == 1) res.comments else thread.replies + res.comments)
+                            .distinctBy { it.commentId }
+                            .toImmutableList()
+                        val hasNewReplies = page == 1 || combined.size > thread.replies.size
+                        val resolvedTotal = if (hasNewReplies) res.totalPages.coerceAtLeast(page) else page
+                        thread.copy(
+                            replies = combined,
+                            repliesExpanded = true,
+                            isLoadingReplies = false,
+                            repliesPage = page,
+                            repliesTotalPages = resolvedTotal,
+                            repliesError = null,
+                            repliesExhausted = !hasNewReplies || page >= resolvedTotal,
+                        )
+                    }
                 }
             }.onFailure { err ->
-                updateThread(parentCommentId) {
-                    it.copy(isLoadingReplies = false, repliesError = err.message ?: "Failed to load replies.")
+                if (err is DantotsuApiException && err.isNotFound) {
+                    updateThread(parentCommentId) { thread ->
+                        thread.copy(
+                            repliesExpanded = true,
+                            isLoadingReplies = false,
+                            repliesPage = page,
+                            repliesTotalPages = page,
+                            repliesError = null,
+                            repliesExhausted = true,
+                        )
+                    }
+                } else {
+                    updateThread(parentCommentId) {
+                        it.copy(
+                            isLoadingReplies = false,
+                            repliesError = err.message?.takeIf { msg -> msg.isNotBlank() }
+                                ?: "Failed to load replies.",
+                        )
+                    }
                 }
             }
         }
@@ -675,14 +906,23 @@ class CommentsSessionController(
             return
         }
         _state.update {
-            it.copy(
-                isLoadingFeed = false,
-                isLoadingMore = false,
-                feedError = if (isInitialLoad) err.message ?: "Failed to load comments." else it.feedError,
-                statusMessage = if (!isInitialLoad) err.message else null,
-            )
+            if (isInitialLoad) {
+                it.copy(
+                    isLoadingFeed = false,
+                    isLoadingMore = false,
+                    feedError = err.message?.takeIf { msg -> msg.isNotBlank() } ?: "Failed to load comments.",
+                )
+            } else {
+                it.copy(
+                    isLoadingFeed = false,
+                    isLoadingMore = false,
+                    loadMoreError = err.message?.takeIf { msg -> msg.isNotBlank() }
+                        ?: "Couldn't load more comments.",
+                )
+            }
         }
     }
+    // ANZ <--
 
     private fun updateThread(parentId: Long, transform: (CommentThreadUi) -> CommentThreadUi) {
         _state.update { state ->

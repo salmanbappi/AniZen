@@ -101,4 +101,22 @@ class CommentModelsTest {
         val removed = CommentThreadMutations.removeOptimisticComment(initial, -1L)
         assertTrue(removed.isEmpty())
     }
+
+    // ANZ -->
+    @Test
+    fun `CommentThreadUi hasMoreReplies respects repliesExhausted even when replyCount is stale`() {
+        val thread = CommentThreadUi(
+            comment = DantotsuComment(commentId = 1L, replyCount = 4),
+            replies = persistentListOf(DantotsuComment(commentId = 2L, parentCommentId = 1L)),
+            repliesExpanded = true,
+            repliesPage = 1,
+            repliesTotalPages = 1,
+            repliesExhausted = false,
+        )
+        assertTrue(thread.hasMoreReplies)
+
+        val exhausted = thread.copy(repliesExhausted = true)
+        assertFalse(exhausted.hasMoreReplies)
+    }
+    // ANZ <--
 }

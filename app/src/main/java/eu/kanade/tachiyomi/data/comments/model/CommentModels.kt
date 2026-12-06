@@ -175,9 +175,15 @@ data class CommentThreadUi(
     val repliesPage: Int = 0,
     val repliesTotalPages: Int = 1,
     val repliesError: String? = null,
+    // ANZ -->
+    val repliesExhausted: Boolean = false,
+    // ANZ <--
 ) {
+    // ANZ -->
     val hasMoreReplies: Boolean
-        get() = comment.replyCount > replies.size || (repliesExpanded && repliesPage < repliesTotalPages)
+        get() = !repliesExhausted &&
+            (comment.replyCount > replies.size || (repliesExpanded && repliesPage < repliesTotalPages))
+    // ANZ <--
 }
 
 @Immutable

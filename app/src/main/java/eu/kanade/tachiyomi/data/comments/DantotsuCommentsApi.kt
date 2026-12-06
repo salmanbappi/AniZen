@@ -12,6 +12,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -25,7 +28,15 @@ class DantotsuUnauthorizedException(message: String) : IOException(message)
 class DantotsuRateLimitException(val retryAfterSeconds: Int) :
     IOException("Rate limited by comment server. Retry in ${retryAfterSeconds}s.")
 
-class DantotsuApiException(val statusCode: Int, message: String) : IOException(message)
+// ANZ -->
+class DantotsuApiException(val statusCode: Int, message: String) : IOException(message) {
+    val isNotFound: Boolean get() = statusCode == HTTP_NOT_FOUND
+
+    companion object {
+        private const val HTTP_NOT_FOUND = 404
+    }
+}
+// ANZ <--
 
 class DantotsuCommentsApi(
     networkHelper: NetworkHelper,
@@ -213,21 +224,24 @@ class DantotsuCommentsApi(
         val response: Response = client.newCall(request).execute()
         return response.use { res ->
             val responseBody = res.body.string()
+            // ANZ -->
             when (res.code) {
                 HTTP_UNAUTHORIZED -> throw DantotsuUnauthorizedException(
-                    responseBody.ifBlank { "Unauthorized" },
+                    parseErrorMessage(res.code, responseBody, commentJson, fallback = "Unauthorized"),
                 )
                 HTTP_TOO_MANY_REQUESTS -> {
-                    val retrySec = res.header("Retry-After")?.toIntOrNull() ?: DEFAULT_RATE_LIMIT_SECONDS
+                    val retrySec = (res.header("Retry-After")?.toIntOrNull() ?: DEFAULT_RATE_LIMIT_SECONDS)
+                        .coerceAtLeast(1)
                     rateLimitedUntilMs = System.currentTimeMillis() + retrySec * MILLIS_PER_SECOND
                     throw DantotsuRateLimitException(retrySec)
                 }
                 in HTTP_OK_START..HTTP_OK_END -> responseBody
                 else -> throw DantotsuApiException(
                     statusCode = res.code,
-                    message = responseBody.ifBlank { "HTTP ${res.code}" },
+                    message = parseErrorMessage(res.code, responseBody, commentJson),
                 )
             }
+            // ANZ <--
         }
     }
 
@@ -242,6 +256,43 @@ class DantotsuCommentsApi(
         private const val HTTP_OK_END = 299
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_TOO_MANY_REQUESTS = 429
+        // ANZ -->
+        private const val MAX_PLAIN_ERROR_LENGTH = 240
+        private val ERROR_MESSAGE_KEYS = listOf("message", "error", "msg", "detail")
+
+        internal fun parseErrorMessage(
+            statusCode: Int,
+            responseBody: String,
+            json: Json,
+            fallback: String = "HTTP $statusCode",
+        ): String {
+            val trimmed = responseBody.trim()
+            if (trimmed.isEmpty()) return fallback
+
+            val jsonObject = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
+            if (jsonObject != null) {
+                for (key in ERROR_MESSAGE_KEYS) {
+                    val element = jsonObject[key] ?: continue
+                    val direct = (element as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.trim()
+                    if (!direct.isNullOrBlank()) return direct
+                    val nested = (element as? JsonObject)
+                        ?.get("message")
+                        ?.let { it as? JsonPrimitive }
+                        ?.takeIf { it.isString }
+                        ?.contentOrNull
+                        ?.trim()
+                    if (!nested.isNullOrBlank()) return nested
+                }
+                return fallback
+            }
+
+            if (trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed.startsWith("<")) {
+                return fallback
+            }
+
+            return trimmed.replace(Regex("\\s+"), " ").take(MAX_PLAIN_ERROR_LENGTH)
+        }
+        // ANZ <--
 
         // ANZ -->
         internal fun parsePostedComment(raw: String, json: Json): DantotsuComment? {
