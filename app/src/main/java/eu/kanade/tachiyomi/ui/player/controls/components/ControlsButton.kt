@@ -94,6 +94,9 @@ fun ControlsButton(
     iconSize: Dp = 22.dp,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    // ANZ --> smaller vertical padding for compact buttons (default unchanged)
+    verticalSpacing: Dp = MaterialTheme.padding.medium,
+    // ANZ <--
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val clickEvent = LocalPlayerButtonsClickEvent.current
@@ -121,7 +124,7 @@ fun ControlsButton(
                 ripple(),
             )
             .padding(
-                vertical = MaterialTheme.padding.medium,
+                vertical = verticalSpacing,
                 horizontal = horizontalSpacing,
             ),
     ) {
@@ -207,12 +210,12 @@ fun ControlsButton(
                 interactionSource,
                 ripple(),
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (flat) 12.dp else 14.dp, vertical = if (flat) 4.dp else 10.dp),
     ) {
         Text(
             text,
             color = color,
-            style = MaterialTheme.typography.labelLarge.copy(
+            style = (if (flat) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
             ),
