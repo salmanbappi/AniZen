@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Refresh
@@ -46,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.KlipyGifItem
@@ -62,6 +66,9 @@ fun CommentGifPickerModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // ANZ -->
+    val keyboardController = LocalSoftwareKeyboardController.current
+    // ANZ <--
     var query by remember { mutableStateOf("") }
     var gifs by remember { mutableStateOf<List<KlipyGifItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -130,12 +137,14 @@ fun CommentGifPickerModal(
                         text = "Choose a GIF",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    // ANZ -->
+                    IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Close GIF picker",
                         )
                     }
+                    // ANZ <--
                 }
 
                 OutlinedTextField(
@@ -154,6 +163,10 @@ fun CommentGifPickerModal(
                             }
                         }
                     },
+                    // ANZ -->
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
+                    // ANZ <--
                     shape = RoundedCornerShape(14.dp),
                 )
 

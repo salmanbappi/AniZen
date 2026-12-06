@@ -9,26 +9,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,18 +76,40 @@ data class CommentRowCallbacks(
     val onVote: (Long, Int) -> Unit,
     val onReply: (DantotsuComment) -> Unit,
     val onEdit: (DantotsuComment) -> Unit,
-    val onDelete: (Long) -> Unit,
+    // ANZ -->
+    val onDelete: (DantotsuComment) -> Unit,
+    // ANZ <--
     val onCopy: (String) -> Unit,
     val onReport: (DantotsuComment) -> Unit,
     val onToggleReplies: (Long) -> Unit,
     val onLoadMoreReplies: (Long) -> Unit,
+    // ANZ -->
+    val onRetryReplies: (Long) -> Unit,
+    // ANZ <--
     val onEpisodeMentionClick: (Int) -> Unit,
     val onImageClick: (String) -> Unit,
 )
 
-private val PARENT_AVATAR_SIZE = 34.dp
+// ANZ -->
+private val PARENT_AVATAR_SIZE = 36.dp
 private val REPLY_AVATAR_SIZE = 24.dp
-private val THREAD_GUTTER_WIDTH = 34.dp
+private val THREAD_GUTTER_WIDTH = 36.dp
+private val MIN_TOUCH_TARGET = 48.dp
+private val BRANCH_CURVE_Y = 24.dp
+private val BRANCH_CURVE_RADIUS = 6.dp
+private val BRANCH_STROKE_WIDTH = 1.5.dp
+private val VOTE_COUNT_MIN_WIDTH = 12.dp
+private const val THREAD_LINE_ALPHA = 0.7f
+private const val THREAD_DIVIDER_ALPHA = 0.22f
+private const val PENDING_COMMENT_ALPHA = 0.72f
+private const val TIMESTAMP_ALPHA = 0.78f
+private const val DELETED_TEXT_ALPHA = 0.65f
+private const val ZERO_VOTE_ALPHA = 0.6f
+private const val OWNER_PILL_ALPHA = 0.12f
+private const val EPISODE_PILL_ALPHA = 0.7f
+private const val REPLY_ERROR_BG_ALPHA = 0.45f
+private const val AVATAR_ICON_RATIO = 0.6f
+// ANZ <--
 
 @Composable
 fun CommentThreadItem(
@@ -87,110 +119,200 @@ fun CommentThreadItem(
     callbacks: CommentRowCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val hasThreadBranch = thread.comment.replyCount > 0 || thread.replies.isNotEmpty() || thread.isLoadingReplies
-    val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    // ANZ -->
+    val hasThreadBranch = thread.comment.replyCount > 0 ||
+        thread.replies.isNotEmpty() ||
+        thread.isLoadingReplies ||
+        thread.repliesError != null
+    val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = THREAD_LINE_ALPHA)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .animateContentSize(),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
-            Column(
-                modifier = Modifier.width(THREAD_GUTTER_WIDTH),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                CommentAvatar(
-                    avatarUrl = thread.comment.resolvedAvatarUrl,
-                    size = PARENT_AVATAR_SIZE,
-                )
-                if (hasThreadBranch) {
-                    Canvas(
-                        modifier = Modifier
-                            .width(THREAD_GUTTER_WIDTH)
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(top = 4.dp),
-                    ) {
-                        val centerX = size.width / 2f
-                        drawLine(
-                            color = lineColor,
-                            start = Offset(centerX, 0f),
-                            end = Offset(centerX, size.height),
-                            strokeWidth = 1.5.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
+                Column(
+                    modifier = Modifier.width(THREAD_GUTTER_WIDTH),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CommentAvatar(
+                        avatarUrl = thread.comment.resolvedAvatarUrl,
+                        size = PARENT_AVATAR_SIZE,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    if (hasThreadBranch) {
+                        Canvas(
+                            modifier = Modifier
+                                .width(THREAD_GUTTER_WIDTH)
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(top = 4.dp),
+                        ) {
+                            val centerX = size.width / 2f
+                            drawLine(
+                                color = lineColor,
+                                start = Offset(centerX, 0f),
+                                end = Offset(centerX, size.height),
+                                strokeWidth = BRANCH_STROKE_WIDTH.toPx(),
+                                cap = StrokeCap.Round,
+                            )
+                        }
                     }
                 }
-            }
 
-            Column(modifier = Modifier.weight(1f)) {
-                CommentNodeContent(
-                    comment = thread.comment,
-                    currentUserId = currentUserId,
-                    blurProfanity = blurProfanity,
-                    callbacks = callbacks,
-                )
-            }
-        }
-
-        if (thread.repliesExpanded) {
-            thread.replies.forEachIndexed { idx, reply ->
-                val isLast = idx == thread.replies.lastIndex &&
-                    !thread.isLoadingReplies &&
-                    thread.repliesPage >= thread.repliesTotalPages
-                ThreadedReplyRow(
-                    reply = reply,
-                    isLastBranch = isLast,
-                    lineColor = lineColor,
-                    currentUserId = currentUserId,
-                    blurProfanity = blurProfanity,
-                    callbacks = callbacks,
-                )
-            }
-
-            if (thread.isLoadingReplies) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ThreadBranchLine(isLast = true, lineColor = lineColor)
-                    CommentRepliesSkeleton(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(top = 6.dp, bottom = 4.dp),
+                Column(modifier = Modifier.weight(1f)) {
+                    CommentNodeContent(
+                        comment = thread.comment,
+                        currentUserId = currentUserId,
+                        blurProfanity = blurProfanity,
+                        callbacks = callbacks,
                     )
                 }
             }
 
-            if (thread.repliesError != null) {
-                Text(
-                    text = thread.repliesError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 46.dp, top = 4.dp),
+            if (thread.repliesExpanded) {
+                thread.replies.forEach { reply ->
+                    ThreadedReplyRow(
+                        reply = reply,
+                        isLastBranch = false,
+                        lineColor = lineColor,
+                        currentUserId = currentUserId,
+                        blurProfanity = blurProfanity,
+                        callbacks = callbacks,
+                    )
+                }
+
+                if (thread.isLoadingReplies) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ThreadBranchLine(isLast = false, lineColor = lineColor)
+                        CommentRepliesSkeleton(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(top = 8.dp, bottom = 6.dp),
+                        )
+                    }
+                }
+
+                if (thread.repliesError != null) {
+                    ReplyErrorRow(
+                        errorMessage = thread.repliesError,
+                        lineColor = lineColor,
+                        onRetry = { callbacks.onRetryReplies(thread.comment.commentId) },
+                    )
+                }
+            }
+
+            if (hasThreadBranch) {
+                ThreadExpandCollapseFooter(
+                    thread = thread,
+                    lineColor = lineColor,
+                    onToggle = { callbacks.onToggleReplies(thread.comment.commentId) },
+                    onLoadMore = { callbacks.onLoadMoreReplies(thread.comment.commentId) },
                 )
             }
         }
 
-        if (hasThreadBranch) {
-            ThreadExpandCollapseFooter(
-                thread = thread,
-                lineColor = lineColor,
-                onToggle = { callbacks.onToggleReplies(thread.comment.commentId) },
-                onLoadMore = { callbacks.onLoadMoreReplies(thread.comment.commentId) },
-            )
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = THREAD_DIVIDER_ALPHA),
+        )
+    }
+    // ANZ <--
+}
+
+// ANZ -->
+@Composable
+private fun ReplyErrorRow(
+    errorMessage: String,
+    lineColor: Color,
+    onRetry: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ThreadBranchLine(isLast = false, lineColor = lineColor)
+        Surface(
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = REPLY_ERROR_BG_ALPHA),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 4.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onRetry)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = CircleShape,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "Retry",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
+// ANZ <--
 
 @Composable
 private fun ThreadedReplyRow(
@@ -209,15 +331,16 @@ private fun ThreadedReplyRow(
     ) {
         ThreadBranchLine(isLast = isLastBranch, lineColor = lineColor)
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(top = 8.dp),
+            // ANZ -->
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CommentAvatar(
                 avatarUrl = reply.resolvedAvatarUrl,
                 size = REPLY_AVATAR_SIZE,
+                modifier = Modifier.padding(top = 12.dp),
             )
+            // ANZ <--
             Column(modifier = Modifier.weight(1f)) {
                 CommentNodeContent(
                     comment = reply,
@@ -241,12 +364,14 @@ private fun ThreadBranchLine(
             .width(THREAD_GUTTER_WIDTH)
             .fillMaxHeight(),
     ) {
-        val strokePx = 1.5.dp.toPx()
+        // ANZ -->
+        val strokePx = BRANCH_STROKE_WIDTH.toPx()
         val centerX = size.width / 2f
-        val curveY = 20.dp.toPx()
+        val curveY = BRANCH_CURVE_Y.toPx()
+        val curveRadius = BRANCH_CURVE_RADIUS.toPx()
         val path = Path().apply {
             moveTo(centerX, 0f)
-            lineTo(centerX, curveY - 6.dp.toPx())
+            lineTo(centerX, curveY - curveRadius)
             quadraticTo(centerX, curveY, size.width, curveY)
         }
         drawPath(
@@ -257,12 +382,13 @@ private fun ThreadBranchLine(
         if (!isLast) {
             drawLine(
                 color = lineColor,
-                start = Offset(centerX, curveY - 6.dp.toPx()),
+                start = Offset(centerX, curveY - curveRadius),
                 end = Offset(centerX, size.height),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round,
             )
         }
+        // ANZ <--
     }
 }
 
@@ -282,82 +408,76 @@ private fun ThreadExpandCollapseFooter(
     ) {
         ThreadBranchLine(isLast = true, lineColor = lineColor)
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            // ANZ -->
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!thread.repliesExpanded) {
                 val count = thread.comment.replyCount.coerceAtLeast(thread.replies.size)
                 val label = if (count == 1) "View 1 reply" else "View $count replies"
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onToggle)
-                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                ThreadFooterActionButton(
+                    label = label,
+                    icon = Icons.Outlined.KeyboardArrowDown,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onToggle,
+                )
             } else {
-                if (thread.repliesPage < thread.repliesTotalPages && !thread.isLoadingReplies) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onLoadMore)
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = "More replies",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Icon(
-                            imageVector = Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onToggle)
-                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                if (thread.repliesError == null &&
+                    !thread.repliesExhausted &&
+                    thread.repliesPage < thread.repliesTotalPages &&
+                    !thread.isLoadingReplies
                 ) {
-                    Text(
-                        text = "Hide replies",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
+                    ThreadFooterActionButton(
+                        label = "More replies",
+                        icon = Icons.Outlined.KeyboardArrowDown,
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onLoadMore,
                     )
                 }
+                ThreadFooterActionButton(
+                    label = "Hide replies",
+                    icon = Icons.Outlined.KeyboardArrowUp,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onToggle,
+                )
             }
         }
+        // ANZ <--
     }
 }
+
+// ANZ -->
+@Composable
+private fun ThreadFooterActionButton(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = tint,
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+// ANZ <--
 
 @Composable
 private fun CommentNodeContent(
@@ -368,12 +488,14 @@ private fun CommentNodeContent(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val isPending = comment.commentId <= 0L
-    val isOwner = currentUserId != null && currentUserId == comment.userId
+    // ANZ -->
+    val isOwner = !currentUserId.isNullOrBlank() && currentUserId == comment.userId
+    // ANZ <--
     val formattedDate = if (isPending) "Sending…" else rememberCommentTimestamp(comment.timestamp)
 
     Column(
-        modifier = Modifier.alpha(if (isPending) 0.72f else 1f),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        // ANZ -->
+        modifier = Modifier.alpha(if (isPending) PENDING_COMMENT_ALPHA else 1f),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -381,17 +503,23 @@ private fun CommentNodeContent(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = MIN_TOUCH_TARGET),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = "@${comment.resolvedUsername}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (isOwner) {
+                    OwnerPill()
+                }
                 if (comment.admin || comment.moderator) {
                     RolePill(label = if (comment.admin) "ADMIN" else "MOD")
                 }
@@ -405,62 +533,20 @@ private fun CommentNodeContent(
                     Text(
                         text = "· $formattedDate",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = TIMESTAMP_ALPHA),
                         maxLines = 1,
                     )
                 }
             }
 
             if (!comment.isDeleted && !isPending) {
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "Comment actions",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Copy text") },
-                            onClick = {
-                                menuExpanded = false
-                                callbacks.onCopy(comment.content)
-                            },
-                        )
-                        if (isOwner) {
-                            DropdownMenuItem(
-                                text = { Text("Edit") },
-                                onClick = {
-                                    menuExpanded = false
-                                    callbacks.onEdit(comment)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete") },
-                                onClick = {
-                                    menuExpanded = false
-                                    callbacks.onDelete(comment.commentId)
-                                },
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text("Report") },
-                                onClick = {
-                                    menuExpanded = false
-                                    callbacks.onReport(comment)
-                                },
-                            )
-                        }
-                    }
-                }
+                CommentOverflowMenu(
+                    comment = comment,
+                    isOwner = isOwner,
+                    expanded = menuExpanded,
+                    onExpandedChange = { menuExpanded = it },
+                    callbacks = callbacks,
+                )
             }
         }
 
@@ -468,7 +554,8 @@ private fun CommentNodeContent(
             Text(
                 text = "[deleted]",
                 style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DELETED_TEXT_ALPHA),
+                modifier = Modifier.padding(bottom = 8.dp),
             )
         } else {
             CommentMarkdownBody(
@@ -485,8 +572,104 @@ private fun CommentNodeContent(
                 onReply = { callbacks.onReply(comment) },
             )
         }
+        // ANZ <--
     }
 }
+
+// ANZ -->
+@Composable
+private fun CommentOverflowMenu(
+    comment: DantotsuComment,
+    isOwner: Boolean,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    callbacks: CommentRowCallbacks,
+) {
+    Box {
+        IconButton(
+            onClick = { onExpandedChange(true) },
+            modifier = Modifier.defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.MoreVert,
+                contentDescription = "Comment actions",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Copy text") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                onClick = {
+                    onExpandedChange(false)
+                    callbacks.onCopy(comment.content)
+                },
+            )
+            if (isOwner) {
+                DropdownMenuItem(
+                    text = { Text("Edit") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        onExpandedChange(false)
+                        callbacks.onEdit(comment)
+                    },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "Delete",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        onExpandedChange(false)
+                        callbacks.onDelete(comment)
+                    },
+                )
+            } else {
+                DropdownMenuItem(
+                    text = { Text("Report") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Flag,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        onExpandedChange(false)
+                        callbacks.onReport(comment)
+                    },
+                )
+            }
+        }
+    }
+}
+// ANZ <--
 
 @Composable
 private fun CommentActionsRow(
@@ -498,79 +681,113 @@ private fun CommentActionsRow(
     val isUpvoted = comment.userVoteType == DantotsuComment.VOTE_UP
     val isDownvoted = comment.userVoteType == DantotsuComment.VOTE_DOWN
 
+    // ANZ -->
     Row(
-        modifier = Modifier.padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        VoteActionChip(
+            count = comment.upvotes,
+            selected = isUpvoted,
+            enabled = enabled,
+            selectedIcon = Icons.Filled.ThumbUp,
+            unselectedIcon = Icons.Outlined.ThumbUp,
+            selectedTint = MaterialTheme.colorScheme.primary,
+            contentDescription = "Upvote",
+            alignStart = true,
+            onClick = { onVote(comment.commentId, DantotsuComment.VOTE_UP) },
+        )
+
+        VoteActionChip(
+            count = comment.downvotes,
+            selected = isDownvoted,
+            enabled = enabled,
+            selectedIcon = Icons.Filled.ThumbDown,
+            unselectedIcon = Icons.Outlined.ThumbDown,
+            selectedTint = MaterialTheme.colorScheme.error,
+            contentDescription = "Downvote",
+            alignStart = false,
+            onClick = { onVote(comment.commentId, DantotsuComment.VOTE_DOWN) },
+        )
+
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = enabled, onClick = onReply)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Comment,
+                    contentDescription = "Reply",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Reply",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    // ANZ <--
+}
+
+// ANZ -->
+@Composable
+private fun VoteActionChip(
+    count: Int,
+    selected: Boolean,
+    enabled: Boolean,
+    selectedIcon: ImageVector,
+    unselectedIcon: ImageVector,
+    selectedTint: Color,
+    contentDescription: String,
+    alignStart: Boolean,
+    onClick: () -> Unit,
+) {
+    val countColor = when {
+        selected -> selectedTint
+        count > 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ZERO_VOTE_ALPHA)
+    }
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = if (alignStart) 4.dp else 8.dp),
+        contentAlignment = if (alignStart) Alignment.CenterStart else Alignment.Center,
     ) {
         Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = enabled) { onVote(comment.commentId, DantotsuComment.VOTE_UP) }
-                .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(
-                imageVector = if (isUpvoted) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-                contentDescription = "Upvote",
-                tint = if (isUpvoted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                imageVector = if (selected) selectedIcon else unselectedIcon,
+                contentDescription = contentDescription,
+                tint = if (selected) selectedTint else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
-            )
-            if (comment.upvotes > 0) {
-                Text(
-                    text = comment.upvotes.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isUpvoted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = enabled) { onVote(comment.commentId, DantotsuComment.VOTE_DOWN) }
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = if (isDownvoted) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
-                contentDescription = "Downvote",
-                tint = if (isDownvoted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            if (comment.downvotes > 0) {
-                Text(
-                    text = comment.downvotes.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isDownvoted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = enabled, onClick = onReply)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.Comment,
-                contentDescription = "Reply",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp),
             )
             Text(
-                text = "Reply",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = countColor,
+                modifier = Modifier.widthIn(min = VOTE_COUNT_MIN_WIDTH),
             )
         }
     }
 }
+// ANZ <--
 
 @Composable
 fun CommentAvatar(
@@ -600,24 +817,47 @@ fun CommentAvatar(
                 imageVector = Icons.Outlined.Person,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(size * 0.6f),
+                // ANZ -->
+                modifier = Modifier.size(size * AVATAR_ICON_RATIO),
+                // ANZ <--
             )
         }
     }
 }
 
+// ANZ -->
+@Composable
+private fun OwnerPill() {
+    Surface(
+        color = MaterialTheme.colorScheme.primary.copy(alpha = OWNER_PILL_ALPHA),
+        shape = RoundedCornerShape(6.dp),
+    ) {
+        Text(
+            text = "You",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+        )
+    }
+}
+// ANZ <--
+
 @Composable
 private fun RolePill(label: String) {
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(4.dp),
+        // ANZ -->
+        shape = RoundedCornerShape(6.dp),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
         )
+        // ANZ <--
     }
 }
 
@@ -626,20 +866,28 @@ private fun EpisodePill(
     episodeNumber: Int,
     onClick: () -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-        shape = RoundedCornerShape(4.dp),
+    // ANZ -->
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "Ep $episodeNumber",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-        )
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = EPISODE_PILL_ALPHA),
+            shape = RoundedCornerShape(6.dp),
+        ) {
+            Text(
+                text = "Ep $episodeNumber",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
     }
+    // ANZ <--
 }
 
 @Composable

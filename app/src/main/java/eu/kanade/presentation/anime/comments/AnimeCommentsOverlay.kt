@@ -2,20 +2,29 @@ package eu.kanade.presentation.anime.comments
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,10 +34,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,12 +48,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Gavel
@@ -49,19 +68,29 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,8 +99,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -79,14 +113,23 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import eu.kanade.tachiyomi.data.comments.CommentAuthStep
 import eu.kanade.tachiyomi.data.comments.CommentsUiState
 import eu.kanade.tachiyomi.data.comments.KlipyGifItem
@@ -103,10 +146,30 @@ private const val INITIAL_SHEET_FRACTION = 0.72f
 private const val EXPANDED_SHEET_FRACTION = 0.95f
 private const val SHEET_ANIM_MS = 240
 private const val DISMISS_ANIM_MS = 170
+
+// ANZ -->
+private const val REFRESH_SPIN_MS = 850
+private const val FULL_ROTATION_DEGREES = 360f
+private const val MAX_LIGHTBOX_ZOOM = 4f
+private const val DOUBLE_TAP_ZOOM = 2.5f
+private const val MIN_ACTIVE_ZOOM = 1.01f
+private const val DOUBLE_TAP_THRESHOLD = 1.05f
 private const val PREFETCH_REMAINING_ITEMS = 3
 private val DISMISS_DRAG_THRESHOLD_DP = 64.dp
+private val COLLAPSE_DRAG_THRESHOLD_DP = 44.dp
 private val EXPAND_DRAG_THRESHOLD_DP = 40.dp
 private val DISMISS_FLING_VELOCITY_DP = 450.dp
+private val COLLAPSE_FLING_VELOCITY_DP = 350.dp
+private val EXPAND_FLING_VELOCITY_DP = 350.dp
+private val DRAG_HANDLE_TOUCH_WIDTH = 72.dp
+private val DRAG_HANDLE_TOUCH_HEIGHT = 48.dp
+private val DRAG_HANDLE_PILL_WIDTH = 36.dp
+private val DRAG_HANDLE_PILL_HEIGHT = 4.dp
+private val MEDIA_CHIP_MAX_WIDTH = 180.dp
+private val SEARCH_CHIP_MAX_WIDTH = 160.dp
+private val SEARCH_PILL_MIN_HEIGHT = 42.dp
+private val TOUCH_TARGET_MIN_HEIGHT = 48.dp
+// ANZ <--
 
 @Immutable
 data class AnimeCommentsOverlayActions(
@@ -116,6 +179,9 @@ data class AnimeCommentsOverlayActions(
     val onAcceptRules: () -> Unit,
     val onRefresh: () -> Unit,
     val onLoadMore: () -> Unit,
+    // ANZ -->
+    val onRetryLoadMore: () -> Unit,
+    // ANZ <--
     val onApplyFilter: (CommentSort, List<Int>, Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
     val onSearchMedia: suspend (String) -> List<ResolvedCommentMedia>,
@@ -127,15 +193,42 @@ data class AnimeCommentsOverlayActions(
     val onReport: (DantotsuComment) -> Unit,
     val onToggleReplies: (Long) -> Unit,
     val onLoadMoreReplies: (Long) -> Unit,
+    // ANZ -->
+    val onRetryReplies: (Long) -> Unit,
+    // ANZ <--
     val onAttachImageUri: (Uri) -> Unit,
+    // ANZ -->
+    val onRetryAttachment: (String) -> Unit,
+    // ANZ <--
     val onSearchGifs: suspend (String) -> Result<List<KlipyGifItem>>,
     val onAttachGifUrl: (String) -> Unit,
     val onRemoveAttachment: (String) -> Unit,
     val onCancelComposerContext: () -> Unit,
+    // ANZ -->
+    val onSetComposerEpisodeTag: (Int?) -> Unit,
+    // ANZ <--
     val onSubmit: (String, Boolean) -> Unit,
     val onDismissWarning: () -> Unit,
+    // ANZ -->
+    val onClearStatusMessage: () -> Unit,
+    // ANZ <--
     val onEpisodeJump: (Int) -> Unit,
 )
+
+// ANZ -->
+@Immutable
+private data class SheetOverlayTriggers(
+    val onToggleExpandSheet: () -> Unit,
+    val onSearchExpandedChange: (Boolean) -> Unit,
+    val onOpenFilter: () -> Unit,
+    val onOpenMediaPicker: () -> Unit,
+    val onOpenGifPicker: () -> Unit,
+    val onOpenRules: () -> Unit,
+    val onRequestDelete: (DantotsuComment) -> Unit,
+    val onRequestReport: (DantotsuComment) -> Unit,
+    val onOpenImage: (String) -> Unit,
+)
+// ANZ <--
 
 @Composable
 fun AnimeCommentsOverlay(
@@ -147,10 +240,15 @@ fun AnimeCommentsOverlay(
 ) {
     var sheetExpanded by remember { mutableStateOf(false) }
     var showFilterDialog by remember { mutableStateOf(false) }
-    var showSearchDialog by remember { mutableStateOf(false) }
+    // ANZ -->
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    // ANZ <--
     var showMediaPicker by remember { mutableStateOf(false) }
     var showGifPicker by remember { mutableStateOf(false) }
     var showRulesInfo by remember { mutableStateOf(false) }
+    // ANZ -->
+    var pendingDelete by remember { mutableStateOf<DantotsuComment?>(null) }
+    // ANZ <--
     var pendingReport by remember { mutableStateOf<DantotsuComment?>(null) }
     var lightboxUrl by remember { mutableStateOf<String?>(null) }
 
@@ -158,13 +256,18 @@ fun AnimeCommentsOverlay(
     BackHandler(enabled = uiState.isOpen) {
         when {
             lightboxUrl != null -> lightboxUrl = null
+            // ANZ -->
+            pendingDelete != null -> pendingDelete = null
+            // ANZ <--
             pendingReport != null -> pendingReport = null
             showGifPicker -> showGifPicker = false
             showRulesInfo -> showRulesInfo = false
             showMediaPicker -> showMediaPicker = false
-            showSearchDialog -> showSearchDialog = false
+            // ANZ -->
             showFilterDialog -> showFilterDialog = false
             uiState.pendingWarning != null -> actions.onDismissWarning()
+            isSearchExpanded -> isSearchExpanded = false
+            // ANZ <--
             else -> actions.onDismiss()
         }
     }
@@ -188,16 +291,27 @@ fun AnimeCommentsOverlay(
                 label = "comments_sheet_height",
             )
             val sheetHeightPx = with(density) { targetHeight.toPx() }.coerceAtLeast(1f)
+            val peekHeightPx = with(density) { (maxHeight * INITIAL_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
+            val expandedHeightPx = with(density) { (maxHeight * EXPANDED_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
+            val collapseDistancePx = (expandedHeightPx - peekHeightPx).coerceAtLeast(1f)
             val latestSheetHeightPx by rememberUpdatedState(sheetHeightPx)
+            val latestCollapseDistancePx by rememberUpdatedState(collapseDistancePx)
+            val latestSheetExpanded by rememberUpdatedState(sheetExpanded)
+            val latestImeVisible by rememberUpdatedState(imeVisible)
             val dismissThresholdPx = with(density) { DISMISS_DRAG_THRESHOLD_DP.toPx() }
+            val collapseThresholdPx = with(density) { COLLAPSE_DRAG_THRESHOLD_DP.toPx() }
             val expandThresholdPx = with(density) { EXPAND_DRAG_THRESHOLD_DP.toPx() }
             val dismissVelocityPx = with(density) { DISMISS_FLING_VELOCITY_DP.toPx() }
+            val collapseVelocityPx = with(density) { COLLAPSE_FLING_VELOCITY_DP.toPx() }
+            val expandVelocityPx = with(density) { EXPAND_FLING_VELOCITY_DP.toPx() }
             val dismissOffset = remember { Animatable(0f) }
             var upwardDragAccumulated by remember { mutableFloatStateOf(0f) }
             var allowNestedPullToDismiss by remember { mutableStateOf(false) }
 
             LaunchedEffect(uiState.isOpen) {
                 if (uiState.isOpen) {
+                    sheetExpanded = false
+                    isSearchExpanded = false
                     dismissOffset.snapTo(0f)
                     upwardDragAccumulated = 0f
                     allowNestedPullToDismiss = false
@@ -206,24 +320,49 @@ fun AnimeCommentsOverlay(
 
             val settleOrDismiss: (Float) -> Unit = { velocityY ->
                 scope.launch {
-                    val shouldDismiss = dismissOffset.value >= dismissThresholdPx || velocityY >= dismissVelocityPx
-                    if (shouldDismiss) {
-                        dismissOffset.animateTo(
-                            targetValue = latestSheetHeightPx,
-                            animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                        )
-                        actions.onDismiss()
+                    if (latestSheetExpanded && !latestImeVisible) {
+                        when {
+                            dismissOffset.value >= latestCollapseDistancePx + dismissThresholdPx -> {
+                                dismissOffset.animateTo(
+                                    targetValue = latestSheetHeightPx,
+                                    animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                                )
+                                actions.onDismiss()
+                            }
+                            dismissOffset.value >= collapseThresholdPx || velocityY >= collapseVelocityPx -> {
+                                sheetExpanded = false
+                                dismissOffset.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                                )
+                            }
+                            else -> {
+                                dismissOffset.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                                )
+                            }
+                        }
                     } else {
-                        dismissOffset.animateTo(
-                            targetValue = 0f,
-                            animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                        )
+                        val shouldDismiss = dismissOffset.value >= dismissThresholdPx || velocityY >= dismissVelocityPx
+                        if (shouldDismiss) {
+                            dismissOffset.animateTo(
+                                targetValue = latestSheetHeightPx,
+                                animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                            )
+                            actions.onDismiss()
+                        } else {
+                            dismissOffset.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
+                            )
+                        }
                     }
                     upwardDragAccumulated = 0f
                 }
             }
 
-            val sheetNestedScroll = remember(dismissThresholdPx, dismissVelocityPx) {
+            val sheetNestedScroll = remember(dismissThresholdPx, collapseThresholdPx, dismissVelocityPx, collapseVelocityPx) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
@@ -266,9 +405,14 @@ fun AnimeCommentsOverlay(
                     }
 
                     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                        val canFlingDismiss = dismissOffset.value > 0f ||
-                            (allowNestedPullToDismiss && available.y >= dismissVelocityPx)
-                        if (canFlingDismiss) {
+                        val flingThreshold = if (latestSheetExpanded && !latestImeVisible) {
+                            collapseVelocityPx
+                        } else {
+                            dismissVelocityPx
+                        }
+                        val canFlingSettle = dismissOffset.value > 0f ||
+                            (allowNestedPullToDismiss && available.y >= flingThreshold)
+                        if (canFlingSettle) {
                             settleOrDismiss(available.y)
                             return available
                         }
@@ -327,8 +471,10 @@ fun AnimeCommentsOverlay(
                             }
                         },
                         onDragStopped = { velocity ->
-                            if (dismissOffset.value > 0f || velocity >= dismissVelocityPx) {
+                            if (dismissOffset.value > 0f || velocity >= collapseVelocityPx) {
                                 settleOrDismiss(velocity)
+                            } else if (velocity <= -expandVelocityPx && !effectiveExpanded) {
+                                sheetExpanded = true
                             }
                             upwardDragAccumulated = 0f
                         },
@@ -346,20 +492,28 @@ fun AnimeCommentsOverlay(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp,
             ) {
+                val triggers = remember {
+                    SheetOverlayTriggers(
+                        onToggleExpandSheet = { sheetExpanded = !sheetExpanded },
+                        onSearchExpandedChange = { isSearchExpanded = it },
+                        onOpenFilter = { showFilterDialog = true },
+                        onOpenMediaPicker = { showMediaPicker = true },
+                        onOpenGifPicker = { showGifPicker = true },
+                        onOpenRules = { showRulesInfo = true },
+                        onRequestDelete = { pendingDelete = it },
+                        onRequestReport = { pendingReport = it },
+                        onOpenImage = { lightboxUrl = it },
+                    )
+                }
                 CommentsSheetBody(
                     animeTitle = animeTitle,
                     uiState = uiState,
                     hasAnilistAccount = hasAnilistAccount,
+                    isSearchExpanded = isSearchExpanded,
+                    isSheetExpanded = effectiveExpanded,
                     listState = listState,
                     actions = actions,
-                    onToggleExpandSheet = { sheetExpanded = !sheetExpanded },
-                    onOpenFilter = { showFilterDialog = true },
-                    onOpenSearch = { showSearchDialog = true },
-                    onOpenMediaPicker = { showMediaPicker = true },
-                    onOpenGifPicker = { showGifPicker = true },
-                    onOpenRules = { showRulesInfo = true },
-                    onRequestReport = { pendingReport = it },
-                    onOpenImage = { lightboxUrl = it },
+                    triggers = triggers,
                 )
             }
             // ANZ <--
@@ -372,14 +526,6 @@ fun AnimeCommentsOverlay(
                     currentEpisode = uiState.currentWatchingEpisode,
                     onApply = actions.onApplyFilter,
                     onDismiss = { showFilterDialog = false },
-                )
-            }
-
-            if (showSearchDialog) {
-                CommentSearchDialog(
-                    initialQuery = uiState.filter.searchQuery,
-                    onSearch = actions.onSearchQuery,
-                    onDismiss = { showSearchDialog = false },
                 )
             }
 
@@ -414,6 +560,16 @@ fun AnimeCommentsOverlay(
                 )
             }
 
+            // ANZ -->
+            pendingDelete?.let { target ->
+                CommentDeleteDialog(
+                    comment = target,
+                    onConfirmDelete = { actions.onDelete(target.commentId) },
+                    onDismiss = { pendingDelete = null },
+                )
+            }
+            // ANZ <--
+
             pendingReport?.let { target ->
                 CommentReportDialog(
                     comment = target,
@@ -439,24 +595,19 @@ fun AnimeCommentsOverlay(
     }
 }
 
+// ANZ -->
 @Composable
 private fun CommentsSheetBody(
     animeTitle: String,
     uiState: CommentsUiState,
     hasAnilistAccount: Boolean,
+    isSearchExpanded: Boolean,
+    isSheetExpanded: Boolean,
     listState: LazyListState,
     actions: AnimeCommentsOverlayActions,
-    onToggleExpandSheet: () -> Unit,
-    onOpenFilter: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenMediaPicker: () -> Unit,
-    onOpenGifPicker: () -> Unit,
-    onOpenRules: () -> Unit,
-    onRequestReport: (DantotsuComment) -> Unit,
-    onOpenImage: (String) -> Unit,
+    triggers: SheetOverlayTriggers,
 ) {
     val context = LocalContext.current
-    // ANZ -->
     val composerTextState = rememberTextFieldState()
     var isComposerFocused by remember { mutableStateOf(false) }
     val imeVisible = WindowInsets.isImeVisible
@@ -464,17 +615,37 @@ private fun CommentsSheetBody(
         imeVisible ||
         uiState.replyingTo != null ||
         uiState.editingComment != null
-    // ANZ <--
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.statusMessage) {
+        val message = uiState.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            message = message,
+            withDismissAction = true,
+            duration = SnackbarDuration.Short,
+        )
+        actions.onClearStatusMessage()
+    }
 
     val visibleThreads = remember(uiState.threads, uiState.filter.searchQuery) {
         filterThreadsByQuery(uiState.threads, uiState.filter.searchQuery)
     }
 
-    val shouldLoadMore by remember(uiState.page, uiState.totalPages, uiState.isLoadingMore) {
+    val shouldLoadMore by remember(
+        uiState.hasMorePages,
+        uiState.isLoadingMore,
+        uiState.loadMoreError,
+        uiState.filter.searchQuery,
+    ) {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             val total = listState.layoutInfo.totalItemsCount
-            total > 0 && lastVisible >= total - PREFETCH_REMAINING_ITEMS && uiState.page < uiState.totalPages
+            val canAutoPrefetch = uiState.hasMorePages &&
+                !uiState.isLoadingMore &&
+                uiState.loadMoreError == null &&
+                uiState.filter.searchQuery.isBlank()
+            canAutoPrefetch && total > 0 && lastVisible >= total - PREFETCH_REMAINING_ITEMS
         }
     }
 
@@ -484,48 +655,78 @@ private fun CommentsSheetBody(
         }
     }
 
-    // ANZ -->
-    LaunchedEffect(uiState.scrollToTopNonce) {
-        if (uiState.scrollToTopNonce > 0) {
-            listState.animateScrollToItem(0)
+    var lastHandledScrollNonce by remember { mutableIntStateOf(uiState.scrollToTopNonce) }
+    var wasLoadingFeed by remember { mutableStateOf(uiState.isLoadingFeed) }
+    LaunchedEffect(uiState.scrollToTopNonce, uiState.isLoadingFeed) {
+        if (uiState.isLoadingFeed) {
+            wasLoadingFeed = true
+        } else {
+            if (uiState.scrollToTopNonce != lastHandledScrollNonce) {
+                lastHandledScrollNonce = uiState.scrollToTopNonce
+                if (wasLoadingFeed) {
+                    listState.scrollToItem(0)
+                } else {
+                    listState.animateScrollToItem(0)
+                }
+            }
+            wasLoadingFeed = false
         }
     }
-    // ANZ <--
 
-    val rowCallbacks = remember(actions, context) {
+    val rowCallbacks = remember(actions, context, triggers) {
         CommentRowCallbacks(
             onVote = actions.onVote,
             onReply = actions.onReply,
             onEdit = actions.onEdit,
-            onDelete = actions.onDelete,
+            onDelete = triggers.onRequestDelete,
             onCopy = { text -> context.copyToClipboard("Comment", text) },
-            onReport = onRequestReport,
+            onReport = triggers.onRequestReport,
             onToggleReplies = actions.onToggleReplies,
             onLoadMoreReplies = actions.onLoadMoreReplies,
+            onRetryReplies = actions.onRetryReplies,
             onEpisodeMentionClick = actions.onEpisodeJump,
-            onImageClick = onOpenImage,
+            onImageClick = triggers.onOpenImage,
         )
     }
 
+    val isReady = uiState.authStep == CommentAuthStep.READY
+    val isFeedLoaded = isReady && !uiState.isLoadingFeed && uiState.feedError == null
+    val showExactCount = isFeedLoaded &&
+        !uiState.mediaResolveFailed &&
+        uiState.isCountExact &&
+        uiState.filter.searchQuery.isBlank()
+    val hasComposer = isReady && uiState.resolvedMedia != null
+
     Column(modifier = Modifier.fillMaxSize()) {
         SheetHeaderBar(
-            count = visibleThreads.size,
-            isFilterActive = !uiState.filter.isDefault,
-            isReady = uiState.authStep == CommentAuthStep.READY,
-            onToggleExpand = onToggleExpandSheet,
-            onOpenFilter = onOpenFilter,
-            onOpenSearch = onOpenSearch,
-            onOpenRules = onOpenRules,
-            onDismiss = actions.onDismiss,
+            uiState = uiState,
+            showExactCount = showExactCount,
+            visibleCount = visibleThreads.size,
+            isSearchExpanded = isSearchExpanded,
+            isSheetExpanded = isSheetExpanded,
+            actions = actions,
+            triggers = triggers,
         )
 
-        if (uiState.authStep == CommentAuthStep.READY) {
-            ActiveChipsRow(
+        if (isReady) {
+            QuickFilterBar(
                 resolvedTitle = uiState.resolvedMedia?.title,
                 uiState = uiState,
-                onOpenMediaPicker = onOpenMediaPicker,
-                onClearEpisodes = {
-                    actions.onApplyFilter(uiState.filter.sort, emptyList(), uiState.filter.blurProfanity)
+                onOpenMediaPicker = triggers.onOpenMediaPicker,
+                onOpenFilter = triggers.onOpenFilter,
+                onCycleSort = { nextSort ->
+                    actions.onApplyFilter(
+                        nextSort,
+                        uiState.filter.selectedEpisodes,
+                        uiState.filter.blurProfanity,
+                    )
+                },
+                onSetEpisodes = { episodes ->
+                    actions.onApplyFilter(
+                        uiState.filter.sort,
+                        episodes,
+                        uiState.filter.blurProfanity,
+                    )
                 },
                 onClearSearch = { actions.onSearchQuery("") },
             )
@@ -533,7 +734,6 @@ private fun CommentsSheetBody(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-        // ANZ -->
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (uiState.authStep) {
                 CommentAuthStep.CHECKING -> CommentFeedSkeleton(modifier = Modifier.padding(top = 12.dp))
@@ -566,7 +766,7 @@ private fun CommentsSheetBody(
                             title = "Could not match \"$animeTitle\" on AniList",
                             subtitle = "Pick the matching AniList title manually to load comments.",
                             actionLabel = "Select AniList Entry",
-                            onAction = onOpenMediaPicker,
+                            onAction = triggers.onOpenMediaPicker,
                         )
                         uiState.feedError != null -> StatusPlaceholder(
                             title = "Unable to load comments",
@@ -574,23 +774,18 @@ private fun CommentsSheetBody(
                             actionLabel = "Retry",
                             onAction = actions.onRefresh,
                         )
-                        visibleThreads.isEmpty() -> StatusPlaceholder(
-                            title = if (uiState.filter.searchQuery.isNotBlank()) {
-                                "No matching comments"
-                            } else {
-                                "No comments yet"
-                            },
-                            subtitle = if (uiState.filter.searchQuery.isNotBlank()) {
-                                "Try clearing your search or episode filter."
-                            } else {
-                                "Start the discussion below."
-                            },
-                            actionLabel = if (uiState.filter.isDefault) null else "Reset filters",
-                            onAction = {
-                                actions.onApplyFilter(CommentSort.NEWEST, emptyList(), uiState.filter.blurProfanity)
-                                actions.onSearchQuery("")
-                            },
-                        )
+                        visibleThreads.isEmpty() -> {
+                            EmptyCommentsPlaceholder(
+                                uiState = uiState,
+                                onLoadMore = actions.onLoadMore,
+                                onRetryLoadMore = actions.onRetryLoadMore,
+                                onClearSearch = { actions.onSearchQuery("") },
+                                onResetFilters = {
+                                    actions.onApplyFilter(CommentSort.NEWEST, emptyList(), uiState.filter.blurProfanity)
+                                    actions.onSearchQuery("")
+                                },
+                            )
+                        }
                         else -> LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
@@ -608,16 +803,38 @@ private fun CommentsSheetBody(
                                     callbacks = rowCallbacks,
                                 )
                             }
-                            if (uiState.isLoadingMore) {
-                                item(key = "comments_footer_skeleton") {
-                                    CommentFooterSkeleton()
+                            when {
+                                uiState.isLoadingMore -> {
+                                    item(key = "comments_footer_skeleton") {
+                                        CommentFooterSkeleton()
+                                    }
+                                }
+                                uiState.loadMoreError != null -> {
+                                    item(key = "comments_footer_error") {
+                                        CommentLoadMoreErrorFooter(
+                                            message = uiState.loadMoreError.orEmpty(),
+                                            onRetry = actions.onRetryLoadMore,
+                                        )
+                                    }
+                                }
+                                uiState.hasMorePages && uiState.filter.searchQuery.isNotBlank() -> {
+                                    item(key = "comments_footer_search_more") {
+                                        CommentSearchLoadMoreFooter(
+                                            onLoadMore = actions.onLoadMore,
+                                        )
+                                    }
+                                }
+                                !uiState.hasMorePages && uiState.filter.searchQuery.isBlank() -> {
+                                    item(key = "comments_footer_end") {
+                                        CommentEndOfFeedFooter()
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            if (uiState.authStep == CommentAuthStep.READY && uiState.resolvedMedia != null) {
+            if (hasComposer) {
                 val popupMaxHeight = (maxHeight * 0.48f).coerceIn(72.dp, 156.dp).coerceAtMost(maxHeight)
                 CommentMentionPopupHost(
                     textFieldState = composerTextState,
@@ -627,108 +844,175 @@ private fun CommentsSheetBody(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .then(if (!hasComposer) Modifier.navigationBarsPadding() else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(12.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    dismissActionContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            }
         }
 
-        if (uiState.authStep == CommentAuthStep.READY && uiState.resolvedMedia != null) {
+        if (hasComposer) {
             CommentComposerArea(
                 uiState = uiState,
                 textFieldState = composerTextState,
                 onFocusChanged = { isComposerFocused = it },
-                callbacks = remember(actions) {
+                callbacks = remember(actions, triggers) {
                     CommentComposerCallbacks(
                         onSubmit = { text -> actions.onSubmit(text, false) },
                         onAttachImageUri = actions.onAttachImageUri,
-                        onGifClick = onOpenGifPicker,
+                        onRetryAttachment = actions.onRetryAttachment,
+                        onGifClick = triggers.onOpenGifPicker,
                         onRemoveAttachment = actions.onRemoveAttachment,
                         onCancelContext = actions.onCancelComposerContext,
+                        onSetEpisodeTag = actions.onSetComposerEpisodeTag,
                     )
                 },
             )
         }
-        // ANZ <--
     }
 }
 
 @Composable
 private fun SheetHeaderBar(
-    count: Int,
-    isFilterActive: Boolean,
-    isReady: Boolean,
-    onToggleExpand: () -> Unit,
-    onOpenFilter: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenRules: () -> Unit,
-    onDismiss: () -> Unit,
+    uiState: CommentsUiState,
+    showExactCount: Boolean,
+    visibleCount: Int,
+    isSearchExpanded: Boolean,
+    isSheetExpanded: Boolean,
+    actions: AnimeCommentsOverlayActions,
+    triggers: SheetOverlayTriggers,
 ) {
+    val isReady = uiState.authStep == CommentAuthStep.READY
+    val isFilterActive = !uiState.filter.isDefault
+    val isSearchActive = uiState.filter.searchQuery.isNotBlank()
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 10.dp, bottom = 4.dp)
-                .size(width = 36.dp, height = 4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-                .clickable(onClick = onToggleExpand),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .size(width = DRAG_HANDLE_TOUCH_WIDTH, height = DRAG_HANDLE_TOUCH_HEIGHT)
+                .clip(RoundedCornerShape(DRAG_HANDLE_TOUCH_HEIGHT / 2))
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (isSheetExpanded) "Collapse sheet" else "Expand sheet",
+                    onClick = triggers.onToggleExpandSheet,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "Comments",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                )
-                if (isReady && count > 0) {
-                    Text(
-                        text = count.toString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .size(width = DRAG_HANDLE_PILL_WIDTH, height = DRAG_HANDLE_PILL_HEIGHT)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+            )
+        }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isReady) {
-                    IconButton(onClick = onOpenFilter) {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = "Filter comments",
-                            tint = if (isFilterActive) {
-                                MaterialTheme.colorScheme.active
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+        AnimatedContent(
+            targetState = isReady && isSearchExpanded,
+            transitionSpec = { fadeIn(tween(DISMISS_ANIM_MS)) togetherWith fadeOut(tween(DISMISS_ANIM_MS)) },
+            label = "comments_header_search",
+        ) { showingSearch ->
+            if (showingSearch) {
+                InlineSearchHeaderRow(
+                    query = uiState.filter.searchQuery,
+                    visibleCount = visibleCount,
+                    onQueryChange = actions.onSearchQuery,
+                    onCloseSearch = { triggers.onSearchExpandedChange(false) },
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "Comments",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (showExactCount && uiState.threads.isNotEmpty()) {
+                            Text(
+                                text = "· ${uiState.threads.size}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
                     }
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = "Search comments",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isReady) {
+                            IconButton(
+                                onClick = actions.onRefresh,
+                                enabled = !uiState.isLoadingFeed,
+                            ) {
+                                SpinningRefreshIcon(
+                                    isSpinning = uiState.isLoadingFeed,
+                                    tint = if (uiState.isLoadingFeed) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            IconButton(onClick = triggers.onOpenFilter) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FilterList,
+                                    contentDescription = "Filter comments",
+                                    tint = if (isFilterActive) {
+                                        MaterialTheme.colorScheme.active
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            IconButton(onClick = { triggers.onSearchExpandedChange(true) }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "Search comments",
+                                    tint = if (isSearchActive) {
+                                        MaterialTheme.colorScheme.active
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            IconButton(onClick = triggers.onOpenRules) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Gavel,
+                                    contentDescription = "Community rules",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        IconButton(onClick = actions.onDismiss) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close comments",
+                            )
+                        }
                     }
-                    IconButton(onClick = onOpenRules) {
-                        Icon(
-                            imageVector = Icons.Outlined.Gavel,
-                            contentDescription = "Community rules",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close comments",
-                    )
                 }
             }
         }
@@ -736,75 +1020,399 @@ private fun SheetHeaderBar(
 }
 
 @Composable
-private fun ActiveChipsRow(
-    resolvedTitle: String?,
-    uiState: CommentsUiState,
-    onOpenMediaPicker: () -> Unit,
-    onClearEpisodes: () -> Unit,
-    onClearSearch: () -> Unit,
+private fun SpinningRefreshIcon(
+    isSpinning: Boolean,
+    tint: Color,
 ) {
+    val angle = if (isSpinning) {
+        val transition = rememberInfiniteTransition(label = "comments_refresh_spin")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = FULL_ROTATION_DEGREES,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = REFRESH_SPIN_MS, easing = LinearEasing),
+            ),
+            label = "comments_refresh_angle",
+        )
+        animated
+    } else {
+        0f
+    }
+    Icon(
+        imageVector = Icons.Outlined.Refresh,
+        contentDescription = "Refresh comments",
+        tint = tint,
+        modifier = Modifier.graphicsLayer { rotationZ = angle },
+    )
+}
+
+@Composable
+private fun InlineSearchHeaderRow(
+    query: String,
+    visibleCount: Int,
+    onQueryChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var searchDraft by remember { mutableStateOf(query) }
+
+    LaunchedEffect(query) {
+        if (query != searchDraft.trim()) {
+            searchDraft = query
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = {
+                keyboardController?.hide()
+                onCloseSearch()
+            },
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = "Close search",
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = SEARCH_PILL_MIN_HEIGHT),
+            shape = RoundedCornerShape(SEARCH_PILL_MIN_HEIGHT / 2),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    BasicTextField(
+                        value = searchDraft,
+                        onValueChange = { updated ->
+                            searchDraft = updated
+                            onQueryChange(updated)
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { keyboardController?.hide() },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        decorationBox = { innerTextField ->
+                            if (searchDraft.isEmpty()) {
+                                Text(
+                                    text = "Search loaded comments…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            innerTextField()
+                        },
+                    )
+                }
+                if (searchDraft.isNotBlank()) {
+                    val matchLabel = if (visibleCount == 1) "1 match" else "$visibleCount matches"
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(
+                            text = matchLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (searchDraft.isNotEmpty()) {
+            IconButton(
+                onClick = {
+                    searchDraft = ""
+                    onQueryChange("")
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Clear search",
+                )
+            }
+        } else {
+            Spacer(modifier = Modifier.size(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun QuickFilterBar(
+    resolvedTitle: String?,
+    uiState: CommentsUiState,
+    onOpenMediaPicker: () -> Unit,
+    onOpenFilter: () -> Unit,
+    onCycleSort: (CommentSort) -> Unit,
+    onSetEpisodes: (List<Int>) -> Unit,
+    onClearSearch: () -> Unit,
+) {
+    val currentEp = uiState.currentWatchingEpisode
+    val selectedEps = uiState.filter.selectedEpisodes
+    val isCurrentEpOnly = currentEp != null && selectedEps.size == 1 && selectedEps.first() == currentEp
+
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!resolvedTitle.isNullOrBlank()) {
-            InputChip(
-                selected = false,
-                onClick = onOpenMediaPicker,
-                label = {
-                    Text(
-                        text = resolvedTitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = "Change matched AniList entry",
-                        modifier = Modifier.size(14.dp),
-                    )
-                },
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        }
-        if (uiState.filter.selectedEpisodes.isNotEmpty()) {
-            val epLabel = if (uiState.filter.selectedEpisodes.size == 1) {
-                "Ep ${uiState.filter.selectedEpisodes.first()}"
-            } else {
-                "${uiState.filter.selectedEpisodes.size} eps"
+            item(key = "chip_media") {
+                InputChip(
+                    selected = false,
+                    onClick = onOpenMediaPicker,
+                    label = {
+                        Text(
+                            text = resolvedTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = MEDIA_CHIP_MAX_WIDTH),
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = "Change matched AniList entry",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    },
+                )
             }
-            InputChip(
-                selected = true,
-                onClick = onClearEpisodes,
-                label = { Text(epLabel) },
-                trailingIcon = {
-                    Icon(Icons.Outlined.Close, contentDescription = "Clear episode filter", modifier = Modifier.size(14.dp))
+        }
+
+        item(key = "chip_sort") {
+            FilterChip(
+                selected = uiState.filter.sort != CommentSort.NEWEST,
+                onClick = { onCycleSort(uiState.filter.sort.next()) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Sort,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                 },
+                label = { Text(uiState.filter.sort.displayLabel()) },
             )
         }
+
+        if (currentEp != null) {
+            item(key = "chip_current_ep") {
+                FilterChip(
+                    selected = isCurrentEpOnly,
+                    onClick = {
+                        onSetEpisodes(if (isCurrentEpOnly) emptyList() else listOf(currentEp))
+                    },
+                    label = { Text("Ep $currentEp") },
+                )
+            }
+        }
+
+        if (selectedEps.isNotEmpty() && !isCurrentEpOnly) {
+            item(key = "chip_selected_eps") {
+                val epLabel = if (selectedEps.size == 1) {
+                    "Ep ${selectedEps.first()}"
+                } else {
+                    "${selectedEps.size} eps"
+                }
+                InputChip(
+                    selected = true,
+                    onClick = { onSetEpisodes(emptyList()) },
+                    label = { Text(epLabel) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear episode filter",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    },
+                )
+            }
+        }
+
         if (uiState.filter.searchQuery.isNotBlank()) {
-            InputChip(
-                selected = true,
-                onClick = onClearSearch,
-                label = { Text("\"${uiState.filter.searchQuery}\"") },
-                trailingIcon = {
-                    Icon(Icons.Outlined.Close, contentDescription = "Clear search", modifier = Modifier.size(14.dp))
+            item(key = "chip_search") {
+                InputChip(
+                    selected = true,
+                    onClick = onClearSearch,
+                    label = {
+                        Text(
+                            text = "\"${uiState.filter.searchQuery}\"",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = SEARCH_CHIP_MAX_WIDTH),
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear search",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    },
+                )
+            }
+        }
+
+        item(key = "chip_filters") {
+            FilterChip(
+                selected = !uiState.filter.isDefault,
+                onClick = onOpenFilter,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.FilterList,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                 },
+                label = { Text("Filters") },
             )
         }
     }
 }
 
+@Composable
+private fun EmptyCommentsPlaceholder(
+    uiState: CommentsUiState,
+    onLoadMore: () -> Unit,
+    onRetryLoadMore: () -> Unit,
+    onClearSearch: () -> Unit,
+    onResetFilters: () -> Unit,
+) {
+    val hasSearch = uiState.filter.searchQuery.isNotBlank()
+    val hasEpisodeFilter = uiState.filter.selectedEpisodes.isNotEmpty()
+    when {
+        hasSearch && uiState.hasMorePages -> {
+            val hasError = uiState.loadMoreError != null
+            StatusPlaceholder(
+                title = "No matches in loaded comments yet",
+                subtitle = uiState.loadMoreError
+                    ?: "Search checks the ${uiState.threads.size} loaded threads. Load more comments to keep searching.",
+                actionLabel = if (hasError) "Retry loading" else "Load more comments",
+                onAction = if (hasError) onRetryLoadMore else onLoadMore,
+                isActionLoading = uiState.isLoadingMore,
+                secondaryActionLabel = "Clear search",
+                onSecondaryAction = onClearSearch,
+            )
+        }
+        hasSearch -> {
+            val hasOtherFilters = uiState.filter.sort != CommentSort.NEWEST || hasEpisodeFilter
+            StatusPlaceholder(
+                title = "No matching comments",
+                subtitle = "No comments matched \"${uiState.filter.searchQuery}\".",
+                actionLabel = if (hasOtherFilters) "Reset filters" else "Clear search",
+                onAction = if (hasOtherFilters) onResetFilters else onClearSearch,
+                actionIcon = Icons.Outlined.Close,
+            )
+        }
+        hasEpisodeFilter && uiState.hasMorePages -> {
+            val hasError = uiState.loadMoreError != null
+            StatusPlaceholder(
+                title = "No matches in loaded comments yet",
+                subtitle = uiState.loadMoreError
+                    ?: "No comments matched the selected episodes yet. Load more comments to check older pages.",
+                actionLabel = if (hasError) "Retry loading" else "Load more comments",
+                onAction = if (hasError) onRetryLoadMore else onLoadMore,
+                isActionLoading = uiState.isLoadingMore,
+                secondaryActionLabel = "Reset filters",
+                onSecondaryAction = onResetFilters,
+            )
+        }
+        else -> {
+            StatusPlaceholder(
+                title = "No comments yet",
+                subtitle = if (uiState.filter.isDefault) {
+                    "Start the discussion below."
+                } else {
+                    "No comments found for the selected filters."
+                },
+                actionLabel = if (uiState.filter.isDefault) null else "Reset filters",
+                onAction = if (uiState.filter.isDefault) null else onResetFilters,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommentSearchLoadMoreFooter(
+    onLoadMore: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        OutlinedButton(onClick = onLoadMore) {
+            Text("Load more comments")
+        }
+    }
+}
+
+private fun CommentSort.displayLabel(): String = when (this) {
+    CommentSort.NEWEST -> "Newest"
+    CommentSort.TOP -> "Top"
+    CommentSort.OLDEST -> "Oldest"
+    CommentSort.LOWEST_RATED -> "Lowest"
+}
+
+private fun CommentSort.next(): CommentSort = when (this) {
+    CommentSort.NEWEST -> CommentSort.TOP
+    CommentSort.TOP -> CommentSort.OLDEST
+    CommentSort.OLDEST -> CommentSort.LOWEST_RATED
+    CommentSort.LOWEST_RATED -> CommentSort.NEWEST
+}
+// ANZ <--
+
+// ANZ -->
 @Composable
 private fun StatusPlaceholder(
     title: String,
     subtitle: String,
     actionLabel: String?,
     onAction: (() -> Unit)?,
+    actionIcon: ImageVector? = Icons.Outlined.Refresh,
+    isActionLoading: Boolean = false,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -816,22 +1424,40 @@ private fun StatusPlaceholder(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            textAlign = TextAlign.Center,
         )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
             Spacer(modifier = Modifier.height(4.dp))
-            Button(onClick = onAction) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Button(
+                onClick = onAction,
+                enabled = !isActionLoading,
+            ) {
+                if (isActionLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else if (actionIcon != null) {
+                    Icon(actionIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
                 Spacer(modifier = Modifier.size(6.dp))
                 Text(actionLabel)
             }
         }
+        if (secondaryActionLabel != null && onSecondaryAction != null) {
+            TextButton(onClick = onSecondaryAction) {
+                Text(secondaryActionLabel)
+            }
+        }
     }
 }
+// ANZ <--
 
 @Composable
 private fun CommentRulesModal(onDismiss: () -> Unit) {
@@ -855,34 +1481,164 @@ private fun CommentRulesModal(onDismiss: () -> Unit) {
     }
 }
 
+// ANZ -->
 @Composable
 private fun CommentImageLightbox(
     imageUrl: String,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var scale by remember(imageUrl) { mutableFloatStateOf(1f) }
+    var offset by remember(imageUrl) { mutableStateOf(Offset.Zero) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var retryNonce by remember(imageUrl) { mutableIntStateOf(0) }
+    var imageState by remember(imageUrl, retryNonce) {
+        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+    }
+
+    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val newScale = (scale * zoomChange).coerceIn(1f, MAX_LIGHTBOX_ZOOM)
+        val maxOffsetX = (containerSize.width * (newScale - 1f)) / 2f
+        val maxOffsetY = (containerSize.height * (newScale - 1f)) / 2f
+        val updatedOffset = if (newScale > MIN_ACTIVE_ZOOM) {
+            val candidate = offset + panChange
+            Offset(
+                x = candidate.x.coerceIn(-maxOffsetX, maxOffsetX),
+                y = candidate.y.coerceIn(-maxOffsetY, maxOffsetY),
+            )
+        } else {
+            Offset.Zero
+        }
+        scale = newScale
+        offset = updatedOffset
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.92f))
-            .clickable(onClick = onDismiss),
+            .background(Color.Black.copy(alpha = 0.94f))
+            .onSizeChanged { containerSize = it }
+            .pointerInput(imageUrl) {
+                detectTapGestures(
+                    onTap = {
+                        if (scale <= MIN_ACTIVE_ZOOM) {
+                            onDismiss()
+                        } else {
+                            scale = 1f
+                            offset = Offset.Zero
+                        }
+                    },
+                    onDoubleTap = { tapOffset ->
+                        if (scale > DOUBLE_TAP_THRESHOLD) {
+                            scale = 1f
+                            offset = Offset.Zero
+                        } else {
+                            val targetScale = DOUBLE_TAP_ZOOM
+                            val centerX = containerSize.width / 2f
+                            val centerY = containerSize.height / 2f
+                            val maxOffsetX = (containerSize.width * (targetScale - 1f)) / 2f
+                            val maxOffsetY = (containerSize.height * (targetScale - 1f)) / 2f
+                            val dx = (centerX - tapOffset.x) * (targetScale - 1f)
+                            val dy = (centerY - tapOffset.y) * (targetScale - 1f)
+                            scale = targetScale
+                            offset = Offset(
+                                x = dx.coerceIn(-maxOffsetX, maxOffsetX),
+                                y = dy.coerceIn(-maxOffsetY, maxOffsetY),
+                            )
+                        }
+                    },
+                )
+            }
+            .transformable(state = transformState),
         contentAlignment = Alignment.Center,
     ) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = "Full image",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        )
+        key(retryNonce) {
+            val request = remember(context, imageUrl, retryNonce) {
+                ImageRequest.Builder(context)
+                    .data(imageUrl)
+                    .memoryCachePolicy(if (retryNonce > 0) CachePolicy.WRITE_ONLY else CachePolicy.ENABLED)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = "Full image",
+                contentScale = ContentScale.Fit,
+                onState = { imageState = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+            )
+        }
+
+        when (imageState) {
+            is AsyncImagePainter.State.Loading,
+            is AsyncImagePainter.State.Empty,
+            -> {
+                CircularProgressIndicator(color = Color.White)
+            }
+            is AsyncImagePainter.State.Error -> {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .padding(24.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BrokenImage,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            text = "Failed to load image",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Button(
+                            onClick = {
+                                scale = 1f
+                                offset = Offset.Zero
+                                retryNonce++
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("Retry")
+                        }
+                    }
+                }
+            }
+            is AsyncImagePainter.State.Success -> Unit
+        }
+
         IconButton(
             onClick = onDismiss,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(12.dp)
+                .defaultMinSize(minWidth = TOUCH_TARGET_MIN_HEIGHT, minHeight = TOUCH_TARGET_MIN_HEIGHT)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.5f)),
+                .background(Color.Black.copy(alpha = 0.55f)),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,
@@ -892,6 +1648,7 @@ private fun CommentImageLightbox(
         }
     }
 }
+// ANZ <--
 
 private fun filterThreadsByQuery(
     threads: List<CommentThreadUi>,
