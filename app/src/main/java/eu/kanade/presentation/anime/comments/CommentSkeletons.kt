@@ -46,6 +46,7 @@ private const val SHIMMER_DURATION_MS = 1150
 private const val SHIMMER_TARGET_OFFSET = 900f
 private const val SKELETON_FEED_ROWS = 5
 private const val SKELETON_REPLY_ROWS = 2
+
 // ANZ -->
 private const val SHIMMER_Y_FACTOR = 0.5f
 private const val PARENT_AVATAR_DP = 36

@@ -78,8 +78,8 @@ data class CommentsUiState(
 )
 
 // ANZ -->
-@Suppress("TooManyFunctions")
 // ANZ <--
+@Suppress("TooManyFunctions")
 class CommentsSessionController(
     private val scope: CoroutineScope,
     private val api: DantotsuCommentsApi,
@@ -102,10 +102,12 @@ class CommentsSessionController(
     private var currentAnime: Anime? = null
     private var currentTrackItems: List<TrackItem> = emptyList()
     private var loadJob: Job? = null
+
     // ANZ -->
     private var loadMoreJob: Job? = null
     private var exhaustedEpisodeTags: Set<Int> = emptySet()
     private var hasExplicitComposerTag: Boolean = false
+
     // ANZ <--
     private val nextOptimisticId = AtomicLong(-1L)
 

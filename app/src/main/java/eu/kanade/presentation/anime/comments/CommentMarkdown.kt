@@ -50,6 +50,7 @@ import eu.kanade.tachiyomi.data.comments.CommentProfanityFilter
 private const val COLLAPSED_LINE_LIMIT = 5
 private const val COLLAPSED_CHAR_THRESHOLD = 260
 private const val EP_SCHEME_PREFIX = "anizen://comment-ep/"
+
 // ANZ -->
 private const val USER_SCHEME_PREFIX = "anizen://comment-user/"
 private const val SPOILER_CHIP_PREVIEW_CHARS = 32
@@ -75,6 +76,7 @@ private const val SPOILER_DIVIDER_ALPHA = 0.35f
 private val MARKDOWN_IMAGE_REGEX = Regex("""!\[([^\]]*)]\((https?://[^)\s]+)\)""")
 private val SPOILER_REGEX = Regex("""~!(.+?)!~|\|\|(.+?)\|\|""", RegexOption.DOT_MATCHES_ALL)
 private val EPISODE_MENTION_REGEX = Regex("""(?<!\[)@((?:ep|episode)\s*(\d+))\b""", RegexOption.IGNORE_CASE)
+
 // ANZ -->
 private val USER_MENTION_REGEX = Regex(
     """(?<![\w.\[/\\])@((?=[A-Za-z0-9_-]*[A-Za-z_])[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,30}[A-Za-z0-9_])?)\b""",

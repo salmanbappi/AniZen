@@ -256,6 +256,7 @@ class DantotsuCommentsApi(
         private const val HTTP_OK_END = 299
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_TOO_MANY_REQUESTS = 429
+
         // ANZ -->
         private const val MAX_PLAIN_ERROR_LENGTH = 240
         private val ERROR_MESSAGE_KEYS = listOf("message", "error", "msg", "detail")
