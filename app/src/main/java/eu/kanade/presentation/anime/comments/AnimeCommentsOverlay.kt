@@ -1318,6 +1318,7 @@ private fun EmptyCommentsPlaceholder(
     onResetFilters: () -> Unit,
 ) {
     val hasSearch = uiState.filter.searchQuery.isNotBlank()
+    val hasEpisodeFilter = uiState.filter.selectedEpisodes.isNotEmpty()
     when {
         hasSearch && uiState.hasMorePages -> {
             val hasError = uiState.loadMoreError != null
@@ -1333,14 +1334,26 @@ private fun EmptyCommentsPlaceholder(
             )
         }
         hasSearch -> {
-            val hasOtherFilters = uiState.filter.sort != CommentSort.NEWEST ||
-                uiState.filter.selectedEpisodes.isNotEmpty()
+            val hasOtherFilters = uiState.filter.sort != CommentSort.NEWEST || hasEpisodeFilter
             StatusPlaceholder(
                 title = "No matching comments",
                 subtitle = "No comments matched \"${uiState.filter.searchQuery}\".",
                 actionLabel = if (hasOtherFilters) "Reset filters" else "Clear search",
                 onAction = if (hasOtherFilters) onResetFilters else onClearSearch,
                 actionIcon = Icons.Outlined.Close,
+            )
+        }
+        hasEpisodeFilter && uiState.hasMorePages -> {
+            val hasError = uiState.loadMoreError != null
+            StatusPlaceholder(
+                title = "No matches in loaded comments yet",
+                subtitle = uiState.loadMoreError
+                    ?: "No comments matched the selected episodes yet. Load more comments to check older pages.",
+                actionLabel = if (hasError) "Retry loading" else "Load more comments",
+                onAction = if (hasError) onRetryLoadMore else onLoadMore,
+                isActionLoading = uiState.isLoadingMore,
+                secondaryActionLabel = "Reset filters",
+                onSecondaryAction = onResetFilters,
             )
         }
         else -> {
