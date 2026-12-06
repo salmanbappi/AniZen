@@ -151,14 +151,17 @@ fun CommentMarkdownBody(
     }
 
     Column(
-        modifier = modifier.animateContentSize(),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (textWithoutImages.isNotEmpty()) {
             // ANZ -->
             val segments = if (expanded || !hasMoreContent) allSegments else previewResult.first
             CompositionLocalProvider(LocalUriHandler provides commentUriHandler) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     segments.forEach { segment ->
                         when (segment) {
                             is CommentSegment.MarkdownBlock -> {
