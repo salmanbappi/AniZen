@@ -142,6 +142,9 @@ fun ControlsButton(
     onLongClick: () -> Unit = {},
     color: Color = Color.White,
     liquidGlass: Boolean = false,
+    // ANZ --> flat: no background of its own (used inside GlassButtonGroup, which draws the shared glass)
+    flat: Boolean = false,
+    // ANZ <--
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val accent = MaterialTheme.colorScheme.primary
@@ -166,7 +169,9 @@ fun ControlsButton(
             // ANZ --> soft translucent pill instead of bare text
             .clip(CircleShape)
             .then(
-                if (liquidGlass) {
+                if (flat) {
+                    Modifier
+                } else if (liquidGlass) {
                     Modifier
                         .background(Color.Black.copy(alpha = 0.30f))
                         .drawBehind {
@@ -318,6 +323,62 @@ fun FilledControlsButton(
         }
     }
 }
+
+// ANZ -->
+/**
+ * One shared glass pill (same dark fill, soft light and hairline edge as the speed pill) that holds
+ * several flat buttons side by side, so they read as a single control instead of loose pieces.
+ */
+@Composable
+fun GlassButtonGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.30f))
+            .drawBehind {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.13f),
+                            Color.White.copy(alpha = 0.02f),
+                            accent.copy(alpha = 0.10f),
+                        ),
+                    ),
+                )
+                val edge = 1.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.40f),
+                            Color.White.copy(alpha = 0.10f),
+                            accent.copy(alpha = 0.26f),
+                        ),
+                    ),
+                    topLeft = Offset(edge / 2f, edge / 2f),
+                    size = Size(size.width - edge, size.height - edge),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                    style = Stroke(width = edge),
+                )
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** Thin vertical hairline between two buttons inside a [GlassButtonGroup]. */
+@Composable
+fun GlassGroupDivider() {
+    Box(
+        modifier = Modifier
+            .size(width = 1.dp, height = 22.dp)
+            .background(Color.White.copy(alpha = 0.20f)),
+    )
+}
+// ANZ <--
 
 // ANZ -->
 /**
