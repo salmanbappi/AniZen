@@ -4,13 +4,14 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,7 +42,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -122,7 +122,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -138,8 +137,8 @@ import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 private const val INITIAL_SHEET_FRACTION = 0.72f
 private const val EXPANDED_SHEET_FRACTION = 0.95f
@@ -284,17 +283,10 @@ fun AnimeCommentsOverlay(
             val imeVisible = WindowInsets.isImeVisible
             val effectiveExpanded = sheetExpanded || imeVisible
             val listState = rememberLazyListState()
-            val targetHeight by animateDpAsState(
-                targetValue = maxHeight * if (effectiveExpanded) EXPANDED_SHEET_FRACTION else INITIAL_SHEET_FRACTION,
-                animationSpec = tween(durationMillis = SHEET_ANIM_MS, easing = FastOutSlowInEasing),
-                label = "comments_sheet_height",
-            )
-            val sheetHeightPx = with(density) { targetHeight.toPx() }.coerceAtLeast(1f)
             val peekHeightPx = with(density) { (maxHeight * INITIAL_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
             val expandedHeightPx = with(density) { (maxHeight * EXPANDED_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
-            val collapseDistancePx = (expandedHeightPx - peekHeightPx).coerceAtLeast(1f)
-            val latestSheetHeightPx by rememberUpdatedState(sheetHeightPx)
-            val latestCollapseDistancePx by rememberUpdatedState(collapseDistancePx)
+            val latestPeekHeightPx by rememberUpdatedState(peekHeightPx)
+            val latestExpandedHeightPx by rememberUpdatedState(expandedHeightPx)
             val latestSheetExpanded by rememberUpdatedState(sheetExpanded)
             val latestImeVisible by rememberUpdatedState(imeVisible)
             val dismissThresholdPx = with(density) { DISMISS_DRAG_THRESHOLD_DP.toPx() }
@@ -303,74 +295,124 @@ fun AnimeCommentsOverlay(
             val dismissVelocityPx = with(density) { DISMISS_FLING_VELOCITY_DP.toPx() }
             val collapseVelocityPx = with(density) { COLLAPSE_FLING_VELOCITY_DP.toPx() }
             val expandVelocityPx = with(density) { EXPAND_FLING_VELOCITY_DP.toPx() }
-            val dismissOffset = remember { Animatable(0f) }
-            var upwardDragAccumulated by remember { mutableFloatStateOf(0f) }
+            var sheetPositionPx by remember { mutableFloatStateOf(peekHeightPx) }
+            var settleJob by remember { mutableStateOf<Job?>(null) }
+            var isDraggingSheet by remember { mutableStateOf(false) }
             var allowNestedPullToDismiss by remember { mutableStateOf(false) }
+
+            val animateSheetTo: (Float, Float, (() -> Unit)?) -> Unit = { target, velocityY, onFinished ->
+                settleJob?.cancel()
+                settleJob = scope.launch {
+                    animate(
+                        initialValue = sheetPositionPx,
+                        targetValue = target,
+                        initialVelocity = -velocityY,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    ) { value, _ ->
+                        sheetPositionPx = value
+                    }
+                    onFinished?.invoke()
+                }
+            }
 
             LaunchedEffect(uiState.isOpen) {
                 if (uiState.isOpen) {
+                    settleJob?.cancel()
                     sheetExpanded = false
                     isSearchExpanded = false
-                    dismissOffset.snapTo(0f)
-                    upwardDragAccumulated = 0f
+                    isDraggingSheet = false
                     allowNestedPullToDismiss = false
+                    sheetPositionPx = latestPeekHeightPx
                 }
             }
 
-            val settleOrDismiss: (Float) -> Unit = { velocityY ->
-                scope.launch {
-                    if (latestSheetExpanded && !latestImeVisible) {
-                        when {
-                            dismissOffset.value >= latestCollapseDistancePx + dismissThresholdPx -> {
-                                dismissOffset.animateTo(
-                                    targetValue = latestSheetHeightPx,
-                                    animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                                )
-                                actions.onDismiss()
-                            }
-                            dismissOffset.value >= collapseThresholdPx || velocityY >= collapseVelocityPx -> {
-                                sheetExpanded = false
-                                dismissOffset.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                                )
-                            }
-                            else -> {
-                                dismissOffset.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                                )
-                            }
-                        }
-                    } else {
-                        val shouldDismiss = dismissOffset.value >= dismissThresholdPx || velocityY >= dismissVelocityPx
+            LaunchedEffect(effectiveExpanded, peekHeightPx, expandedHeightPx) {
+                if (!isDraggingSheet && settleJob?.isActive != true) {
+                    val target = if (effectiveExpanded) expandedHeightPx else peekHeightPx
+                    if (sheetPositionPx != target) {
+                        animateSheetTo(target, 0f, null)
+                    }
+                }
+            }
+
+            val settleSheet: (Float) -> Unit = { velocityY ->
+                isDraggingSheet = false
+                val peek = latestPeekHeightPx
+                val expanded = latestExpandedHeightPx
+                val current = sheetPositionPx
+                when {
+                    current < peek -> {
+                        val shouldDismiss = (peek - current) >= dismissThresholdPx || velocityY >= dismissVelocityPx
                         if (shouldDismiss) {
-                            dismissOffset.animateTo(
-                                targetValue = latestSheetHeightPx,
-                                animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                            )
-                            actions.onDismiss()
+                            animateSheetTo(0f, velocityY) { actions.onDismiss() }
                         } else {
-                            dismissOffset.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(durationMillis = DISMISS_ANIM_MS, easing = FastOutSlowInEasing),
-                            )
+                            sheetExpanded = false
+                            animateSheetTo(peek, velocityY, null)
                         }
                     }
-                    upwardDragAccumulated = 0f
+                    velocityY >= collapseVelocityPx && !latestImeVisible -> {
+                        sheetExpanded = false
+                        animateSheetTo(peek, velocityY, null)
+                    }
+                    velocityY <= -expandVelocityPx -> {
+                        sheetExpanded = true
+                        animateSheetTo(expanded, velocityY, null)
+                    }
+                    latestSheetExpanded || latestImeVisible -> {
+                        val shouldCollapse = !latestImeVisible && (expanded - current) >= collapseThresholdPx
+                        if (shouldCollapse) {
+                            sheetExpanded = false
+                            animateSheetTo(peek, velocityY, null)
+                        } else {
+                            sheetExpanded = true
+                            animateSheetTo(expanded, velocityY, null)
+                        }
+                    }
+                    else -> {
+                        val shouldExpand = (current - peek) >= expandThresholdPx
+                        if (shouldExpand) {
+                            sheetExpanded = true
+                            animateSheetTo(expanded, velocityY, null)
+                        } else {
+                            sheetExpanded = false
+                            animateSheetTo(peek, velocityY, null)
+                        }
+                    }
                 }
             }
 
-            val sheetNestedScroll = remember(dismissThresholdPx, collapseThresholdPx, dismissVelocityPx, collapseVelocityPx) {
+            val sheetNestedScroll = remember(
+                dismissThresholdPx,
+                collapseThresholdPx,
+                expandThresholdPx,
+                dismissVelocityPx,
+                collapseVelocityPx,
+                expandVelocityPx,
+            ) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
                         val dy = available.y
-                        if (dy < 0f && dismissOffset.value > 0f) {
-                            val next = (dismissOffset.value + dy).coerceAtLeast(0f)
-                            val consumed = next - dismissOffset.value
-                            scope.launch { dismissOffset.snapTo(next) }
-                            return Offset(0f, consumed)
+                        val peek = latestPeekHeightPx
+                        val expanded = latestExpandedHeightPx
+                        if (dy < 0f && sheetPositionPx < expanded) {
+                            settleJob?.cancel()
+                            isDraggingSheet = true
+                            val next = (sheetPositionPx - dy).coerceAtMost(expanded)
+                            val consumedUp = next - sheetPositionPx
+                            sheetPositionPx = next
+                            return Offset(0f, -consumedUp)
+                        }
+                        if (dy > 0f && sheetPositionPx < peek) {
+                            settleJob?.cancel()
+                            isDraggingSheet = true
+                            val next = (sheetPositionPx - dy).coerceAtLeast(0f)
+                            val consumedDown = sheetPositionPx - next
+                            sheetPositionPx = next
+                            return Offset(0f, consumedDown)
                         }
                         return Offset.Zero
                     }
@@ -388,16 +430,20 @@ fun AnimeCommentsOverlay(
                         }
                         val dy = available.y
                         if (dy > 0f && allowNestedPullToDismiss) {
-                            val next = (dismissOffset.value + dy).coerceAtLeast(0f)
-                            scope.launch { dismissOffset.snapTo(next) }
-                            return Offset(0f, dy)
+                            settleJob?.cancel()
+                            isDraggingSheet = true
+                            val next = (sheetPositionPx - dy).coerceIn(0f, latestExpandedHeightPx)
+                            val consumedDown = sheetPositionPx - next
+                            sheetPositionPx = next
+                            return Offset(0f, consumedDown)
                         }
                         return Offset.Zero
                     }
 
                     override suspend fun onPreFling(available: Velocity): Velocity {
-                        if (dismissOffset.value > 0f) {
-                            settleOrDismiss(available.y)
+                        val atRest = sheetPositionPx == latestPeekHeightPx || sheetPositionPx == latestExpandedHeightPx
+                        if (isDraggingSheet || !atRest) {
+                            settleSheet(available.y)
                             return available
                         }
                         return Velocity.Zero
@@ -409,10 +455,12 @@ fun AnimeCommentsOverlay(
                         } else {
                             dismissVelocityPx
                         }
-                        val canFlingSettle = dismissOffset.value > 0f ||
+                        val atRest = sheetPositionPx == latestPeekHeightPx || sheetPositionPx == latestExpandedHeightPx
+                        val canFlingSettle = isDraggingSheet ||
+                            !atRest ||
                             (allowNestedPullToDismiss && available.y >= flingThreshold)
                         if (canFlingSettle) {
-                            settleOrDismiss(available.y)
+                            settleSheet(available.y)
                             return available
                         }
                         return Velocity.Zero
@@ -420,7 +468,9 @@ fun AnimeCommentsOverlay(
                 }
             }
 
-            val scrimFactor = (1f - (dismissOffset.value / sheetHeightPx)).coerceIn(0f, 1f)
+            val scrimFactor = (sheetPositionPx / peekHeightPx).coerceIn(0f, 1f)
+            val visibleHeightDp = with(density) { sheetPositionPx.coerceAtLeast(peekHeightPx).toDp() }
+            val dismissTranslationY = (peekHeightPx - sheetPositionPx).coerceAtLeast(0f)
 
             // Layer 1 Scrim
             Box(
@@ -441,8 +491,8 @@ fun AnimeCommentsOverlay(
                     .statusBarsPadding()
                     .widthIn(max = 620.dp)
                     .fillMaxWidth()
-                    .height(targetHeight)
-                    .offset { IntOffset(0, dismissOffset.value.roundToInt()) }
+                    .height(visibleHeightDp)
+                    .graphicsLayer { translationY = dismissTranslationY }
                     .pointerInput(listState) {
                         awaitPointerEventScope {
                             while (true) {
@@ -457,25 +507,12 @@ fun AnimeCommentsOverlay(
                     .draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { delta ->
-                            if (delta > 0f || dismissOffset.value > 0f) {
-                                upwardDragAccumulated = 0f
-                                val next = (dismissOffset.value + delta).coerceAtLeast(0f)
-                                scope.launch { dismissOffset.snapTo(next) }
-                            } else if (delta < 0f && !effectiveExpanded) {
-                                upwardDragAccumulated += delta
-                                if (upwardDragAccumulated <= -expandThresholdPx) {
-                                    sheetExpanded = true
-                                    upwardDragAccumulated = 0f
-                                }
-                            }
+                            settleJob?.cancel()
+                            isDraggingSheet = true
+                            sheetPositionPx = (sheetPositionPx - delta).coerceIn(0f, latestExpandedHeightPx)
                         },
                         onDragStopped = { velocity ->
-                            if (dismissOffset.value > 0f || velocity >= collapseVelocityPx) {
-                                settleOrDismiss(velocity)
-                            } else if (velocity <= -expandVelocityPx && !effectiveExpanded) {
-                                sheetExpanded = true
-                            }
-                            upwardDragAccumulated = 0f
+                            settleSheet(velocity)
                         },
                     )
                     .clickable(
