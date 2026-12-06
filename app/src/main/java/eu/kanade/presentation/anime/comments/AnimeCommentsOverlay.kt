@@ -398,11 +398,10 @@ fun AnimeCommentsOverlay(
                         if (source != NestedScrollSource.UserInput) return Offset.Zero
                         val dy = available.y
                         val peek = latestPeekHeightPx
-                        val expanded = latestExpandedHeightPx
-                        if (dy < 0f && sheetPositionPx < expanded) {
+                        if (dy < 0f && sheetPositionPx < peek) {
                             settleJob?.cancel()
                             isDraggingSheet = true
-                            val next = (sheetPositionPx - dy).coerceAtMost(expanded)
+                            val next = (sheetPositionPx - dy).coerceAtMost(peek)
                             val consumedUp = next - sheetPositionPx
                             sheetPositionPx = next
                             return Offset(0f, -consumedUp)
