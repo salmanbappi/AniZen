@@ -92,7 +92,9 @@ fun PreferenceScreen(
                         } else {
                             // ANZ -->
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp),
                             ) {
                                 // ANZ <--
                                 preference.preferenceItems.forEach { item ->

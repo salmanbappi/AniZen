@@ -114,6 +114,12 @@ fun MoreScreen(
                 LogoHeader()
             }
 
+            // ANZ -->
+            if (!useContainer) {
+                item { HorizontalDivider() }
+            }
+            // ANZ <--
+
             item {
                 MoreSection(title = "Preferences", useContainer = useContainer) {
                     SwitchPreferenceWidget(
@@ -185,6 +191,15 @@ fun MoreScreen(
                         icon = Icons.Outlined.Info,
                         onClick = onClickLibraryUpdateErrors,
                     )
+                    // ANZ -->
+                    if (!useContainer) {
+                        MoreItem(
+                            title = stringResource(MR.strings.label_data_storage),
+                            icon = Icons.Outlined.Storage,
+                            onClick = onClickDataAndStorage,
+                        )
+                    }
+                    // ANZ <--
                 }
             }
 
@@ -238,11 +253,15 @@ fun MoreScreen(
                         icon = Icons.Outlined.CallToAction,
                         onClick = { navigator.push(NavigationSettingsScreen(null)) },
                     )
-                    MoreItem(
-                        title = stringResource(MR.strings.label_data_storage),
-                        icon = Icons.Outlined.Storage,
-                        onClick = onClickDataAndStorage,
-                    )
+                    // ANZ -->
+                    if (useContainer) {
+                        MoreItem(
+                            title = stringResource(MR.strings.label_data_storage),
+                            icon = Icons.Outlined.Storage,
+                            onClick = onClickDataAndStorage,
+                        )
+                    }
+                    // ANZ <--
                     MoreItem(
                         title = stringResource(MR.strings.label_settings),
                         icon = Icons.Outlined.Settings,
