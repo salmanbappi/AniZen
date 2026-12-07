@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.more.components.LocalMoreUseContainer
 import eu.kanade.presentation.more.components.MoreItem
 import eu.kanade.presentation.more.components.MoreSection
 import eu.kanade.presentation.more.settings.screen.NavigationSettingsScreen
@@ -206,7 +208,9 @@ object SettingsMainScreen : Screen() {
             content = { contentPadding ->
                 val state = rememberLazyListState()
 
-                LazyColumn(
+                // ANZ -->
+                CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
+                    LazyColumn(
                     state = state,
                     // ANZ -->
                     contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(vertical = 8.dp),
@@ -249,6 +253,7 @@ object SettingsMainScreen : Screen() {
                         }
                     }
                     // ANZ <--
+                }
                 }
             },
         )

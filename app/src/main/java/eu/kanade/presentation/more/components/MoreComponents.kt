@@ -16,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,6 +26,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+// ANZ -->
+val LocalMoreUseContainer = compositionLocalOf { true }
+// ANZ <--
 
 @Composable
 fun MoreSection(
@@ -34,34 +40,38 @@ fun MoreSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // ANZ -->
-    if (!useContainer) {
-        Column {
-            content()
-        }
-        return
-    }
-    // ANZ <--
-    Column {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-            ),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-        )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 2.dp,
-        ) {
+    CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
+        if (!useContainer) {
             Column {
                 content()
             }
+            return@CompositionLocalProvider
         }
+        // ANZ <--
+        Column {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                ),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 2.dp,
+            ) {
+                Column {
+                    content()
+                }
+            }
+        }
+    // ANZ -->
     }
+    // ANZ <--
 }
 
 @Composable
@@ -73,6 +83,9 @@ fun MoreItem(
     iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
 ) {
+    // ANZ -->
+    val useContainer = LocalMoreUseContainer.current
+    // ANZ <--
     Surface(
         onClick = onClick,
         color = Color.Transparent,
@@ -103,7 +116,9 @@ fun MoreItem(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // ANZ -->
+                    color = if (useContainer) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    // ANZ <--
                 )
                 if (subtitle != null) {
                     Text(
@@ -113,11 +128,15 @@ fun MoreItem(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-            )
+            // ANZ -->
+            if (useContainer) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                )
+            }
+            // ANZ <--
         }
     }
 }
