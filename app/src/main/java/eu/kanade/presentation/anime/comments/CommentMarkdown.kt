@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,15 +34,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Precision
 import eu.kanade.presentation.anime.components.MarkdownRender
 import eu.kanade.tachiyomi.data.comments.CommentProfanityFilter
 
@@ -62,6 +72,7 @@ private const val IMAGE_PLACEHOLDER_MIN_WIDTH_DP = 200
 private const val IMAGE_PLACEHOLDER_MIN_HEIGHT_DP = 132
 private const val IMAGE_MAX_WIDTH_DP = 280
 private const val IMAGE_MAX_HEIGHT_DP = 240
+private const val MAX_INLINE_UPSCALE = 2f
 private const val IMAGE_BORDER_ALPHA = 0.45f
 private const val GIF_BADGE_ALPHA = 0.72f
 private const val GIF_BADGE_CORNER_DP = 6
@@ -224,6 +235,8 @@ private fun CommentInlineImageThumbnail(
     url: String,
     onImageClick: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
     var retryNonce by remember(url) { mutableIntStateOf(0) }
     var imageState by remember(url, retryNonce) {
         mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
@@ -232,15 +245,38 @@ private fun CommentInlineImageThumbnail(
         imageState is AsyncImagePainter.State.Loading
     val isError = imageState is AsyncImagePainter.State.Error
     val isGif = remember(url) { isGifUrl(url) }
-    val shimmerBrush = rememberCommentShimmerBrush()
     val shape = RoundedCornerShape(IMAGE_CORNER_RADIUS_DP.dp)
 
-    val minWidth = when {
-        isLoading -> IMAGE_PLACEHOLDER_MIN_WIDTH_DP.dp
-        isError -> IMAGE_ERROR_MIN_WIDTH_DP.dp
-        else -> IMAGE_MIN_WIDTH_DP.dp
+    val maxWidthPx = with(density) { IMAGE_MAX_WIDTH_DP.dp.roundToPx() }
+    val maxHeightPx = with(density) { IMAGE_MAX_HEIGHT_DP.dp.roundToPx() }
+    val imageRequest = remember(context, url, retryNonce, maxWidthPx, maxHeightPx) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(maxWidthPx, maxHeightPx)
+            .precision(Precision.INEXACT)
+            .crossfade(false)
+            .memoryCachePolicy(if (retryNonce > 0) CachePolicy.WRITE_ONLY else CachePolicy.ENABLED)
+            .build()
     }
-    val minHeight = if (isLoading) IMAGE_PLACEHOLDER_MIN_HEIGHT_DP.dp else IMAGE_MIN_HEIGHT_DP.dp
+
+    val successSize = (imageState as? AsyncImagePainter.State.Success)?.let { success ->
+        resolveFittedImageSize(success.painter.intrinsicSize, density.density)
+    }
+    val boxModifier = when {
+        isLoading -> Modifier.size(
+            width = IMAGE_PLACEHOLDER_MIN_WIDTH_DP.dp,
+            height = IMAGE_PLACEHOLDER_MIN_HEIGHT_DP.dp,
+        )
+        isError -> Modifier.thumbnailBounds(
+            minWidth = IMAGE_ERROR_MIN_WIDTH_DP.dp,
+            minHeight = IMAGE_MIN_HEIGHT_DP.dp,
+        )
+        successSize != null -> Modifier.size(successSize)
+        else -> Modifier.thumbnailBounds(
+            minWidth = IMAGE_MIN_WIDTH_DP.dp,
+            minHeight = IMAGE_MIN_HEIGHT_DP.dp,
+        )
+    }
 
     Surface(
         shape = shape,
@@ -249,8 +285,7 @@ private fun CommentInlineImageThumbnail(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = IMAGE_BORDER_ALPHA),
         ),
-        modifier = Modifier
-            .thumbnailBounds(minWidth = minWidth, minHeight = minHeight)
+        modifier = boxModifier
             .clip(shape)
             .clickable {
                 if (isError) {
@@ -260,25 +295,35 @@ private fun CommentInlineImageThumbnail(
                 }
             },
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = if (isError || (isLoading.not() && successSize == null)) {
+                Modifier
+            } else {
+                Modifier.fillMaxSize()
+            },
+            contentAlignment = Alignment.Center,
+        ) {
             if (!isError) {
                 key(retryNonce) {
                     AsyncImage(
-                        model = url,
+                        model = imageRequest,
                         contentDescription = if (isGif) "Comment GIF" else "Comment image",
                         contentScale = ContentScale.Fit,
                         onState = { imageState = it },
-                        modifier = Modifier.thumbnailBounds(minWidth = minWidth, minHeight = minHeight),
+                        modifier = if (isLoading || successSize != null) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.thumbnailBounds(
+                                minWidth = IMAGE_MIN_WIDTH_DP.dp,
+                                minHeight = IMAGE_MIN_HEIGHT_DP.dp,
+                            )
+                        },
                     )
                 }
             }
 
             if (isLoading) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(shimmerBrush),
-                )
+                CommentImageShimmerOverlay(modifier = Modifier.fillMaxSize())
             }
 
             if (isError) {
@@ -326,6 +371,29 @@ private fun CommentInlineImageThumbnail(
             }
         }
     }
+}
+
+private fun resolveFittedImageSize(intrinsicSize: Size, density: Float): DpSize? {
+    if (!intrinsicSize.isSpecified) return null
+    val widthPx = intrinsicSize.width
+    val heightPx = intrinsicSize.height
+    if (!widthPx.isFinite() || !heightPx.isFinite() || widthPx <= 0f || heightPx <= 0f) return null
+    val rawWidthDp = widthPx / density
+    val rawHeightDp = heightPx / density
+    val fitScale = minOf(
+        IMAGE_MAX_WIDTH_DP / rawWidthDp,
+        IMAGE_MAX_HEIGHT_DP / rawHeightDp,
+        MAX_INLINE_UPSCALE,
+    )
+    val fittedWidth = (rawWidthDp * fitScale).coerceIn(IMAGE_MIN_WIDTH_DP.toFloat(), IMAGE_MAX_WIDTH_DP.toFloat())
+    val fittedHeight = (rawHeightDp * fitScale).coerceIn(IMAGE_MIN_HEIGHT_DP.toFloat(), IMAGE_MAX_HEIGHT_DP.toFloat())
+    return DpSize(fittedWidth.dp, fittedHeight.dp)
+}
+
+@Composable
+private fun CommentImageShimmerOverlay(modifier: Modifier = Modifier) {
+    val shimmerBrush = rememberCommentShimmerBrush()
+    Box(modifier = modifier.background(shimmerBrush))
 }
 
 private fun Modifier.thumbnailBounds(minWidth: Dp, minHeight: Dp): Modifier {
