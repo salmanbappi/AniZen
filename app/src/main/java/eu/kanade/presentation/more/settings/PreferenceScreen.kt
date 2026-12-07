@@ -62,28 +62,46 @@ fun PreferenceScreen(
             state = state,
             contentPadding = contentPadding,
         ) {
-        items.fastForEachIndexed { i, preference ->
-            when (preference) {
-                // Create Preference Group
-                is Preference.PreferenceGroup -> {
-                    if (!preference.enabled) return@fastForEachIndexed
+            items.fastForEachIndexed { i, preference ->
+                when (preference) {
+                    // Create Preference Group
+                    is Preference.PreferenceGroup -> {
+                        if (!preference.enabled) return@fastForEachIndexed
 
-                    item(key = "group-${preference.title}") {
-                        // ANZ -->
-                        PreferenceGroupHeader(title = preference.title, useContainer = useContainer)
-                        // ANZ <--
-                    }
-                    item(key = "group-content-${preference.title}") {
-                        if (useContainer) {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp),
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                tonalElevation = 2.dp,
-                            ) {
-                                Column {
+                        item(key = "group-${preference.title}") {
+                            // ANZ -->
+                            PreferenceGroupHeader(title = preference.title, useContainer = useContainer)
+                            // ANZ <--
+                        }
+                        item(key = "group-content-${preference.title}") {
+                            if (useContainer) {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    tonalElevation = 2.dp,
+                                ) {
+                                    Column {
+                                        preference.preferenceItems.forEach { item ->
+                                            key(item.title) {
+                                                PreferenceItem(
+                                                    item = item,
+                                                    highlightKey = highlightKey,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                // ANZ -->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                ) {
+                                    // ANZ <--
                                     preference.preferenceItems.forEach { item ->
                                         key(item.title) {
                                             PreferenceItem(
@@ -94,42 +112,24 @@ fun PreferenceScreen(
                                     }
                                 }
                             }
-                        } else {
-                            // ANZ -->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                            ) {
-                                // ANZ <--
-                                preference.preferenceItems.forEach { item ->
-                                    key(item.title) {
-                                        PreferenceItem(
-                                            item = item,
-                                            highlightKey = highlightKey,
-                                        )
-                                    }
-                                }
+                        }
+                        item(key = "group-spacer-${preference.title}") {
+                            if (i < items.lastIndex) {
+                                Spacer(modifier = Modifier.height(12.dp))
                             }
                         }
                     }
-                    item(key = "group-spacer-${preference.title}") {
-                        if (i < items.lastIndex) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
-                }
 
-                // Create Preference Item
-                is Preference.PreferenceItem<*> -> item(key = "item-${preference.title}") {
-                    PreferenceItem(
-                        item = preference,
-                        highlightKey = highlightKey,
-                    )
+                    // Create Preference Item
+                    is Preference.PreferenceItem<*> -> item(key = "item-${preference.title}") {
+                        PreferenceItem(
+                            item = preference,
+                            highlightKey = highlightKey,
+                        )
+                    }
                 }
             }
         }
-    }
     }
 }
 

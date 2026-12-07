@@ -107,196 +107,196 @@ fun MoreScreen(
         // ANZ -->
         CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
             ScrollbarLazyColumn(
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
-            // ANZ -->
-            contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(0.dp),
-            verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
-            // ANZ <--
-        ) {
-            item {
-                LogoHeader()
-            }
-
-            // ANZ -->
-            if (!useContainer) {
-                item { HorizontalDivider() }
-            }
-            // ANZ <--
-
-            item {
-                MoreSection(title = "Preferences", useContainer = useContainer) {
-                    SwitchPreferenceWidget(
-                        title = stringResource(MR.strings.label_downloaded_only),
-                        subtitle = stringResource(MR.strings.downloaded_only_summary),
-                        icon = Icons.Outlined.CloudOff,
-                        checked = downloadedOnly,
-                        onCheckedChanged = onDownloadedOnlyChange,
-                    )
-                    SwitchPreferenceWidget(
-                        title = stringResource(MR.strings.pref_incognito_mode),
-                        subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
-                        icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
-                        checked = incognitoMode,
-                        onCheckedChanged = onIncognitoModeChange,
-                    )
+                modifier = Modifier.fillMaxSize().padding(contentPadding),
+                // ANZ -->
+                contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(0.dp),
+                verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
+                // ANZ <--
+            ) {
+                item {
+                    LogoHeader()
                 }
-            }
 
-            if (!useContainer) {
-                item { HorizontalDivider() }
-            }
-
-            item {
-                MoreSection(title = "Library", useContainer = useContainer) {
-                    val downloadQueueState = downloadQueueStateProvider()
-                    MoreItem(
-                        title = stringResource(MR.strings.label_download_queue),
-                        subtitle = when (downloadQueueState) {
-                            DownloadQueueState.Stopped -> null
-                            is DownloadQueueState.Paused -> {
-                                val pending = downloadQueueState.pending
-                                if (pending == 0) {
-                                    stringResource(MR.strings.paused)
-                                } else {
-                                    "${stringResource(MR.strings.paused)} • ${
-                                        pluralStringResource(
-                                            MR.plurals.download_queue_summary,
-                                            count = pending,
-                                            pending,
-                                        )
-                                    }"
-                                }
-                            }
-                            is DownloadQueueState.Downloading -> {
-                                val pending = downloadQueueState.pending
-                                pluralStringResource(
-                                    MR.plurals.download_queue_summary,
-                                    count = pending,
-                                    pending,
-                                )
-                            }
-                        },
-                        icon = Icons.Outlined.GetApp,
-                        onClick = onClickDownloadQueue,
-                    )
-                    MoreItem(
-                        title = stringResource(MR.strings.general_categories),
-                        icon = Icons.AutoMirrored.Outlined.Label,
-                        onClick = onClickCategories,
-                    )
-                    MoreItem(
-                        title = stringResource(MR.strings.label_stats),
-                        icon = Icons.Outlined.QueryStats,
-                        onClick = onClickStats,
-                    )
-                    MoreItem(
-                        title = stringResource(SYMR.strings.option_label_library_update_errors),
-                        icon = Icons.Outlined.Info,
-                        onClick = onClickLibraryUpdateErrors,
-                    )
-                    // ANZ -->
-                    if (!useContainer) {
-                        MoreItem(
-                            title = stringResource(MR.strings.label_data_storage),
-                            icon = Icons.Outlined.Storage,
-                            onClick = onClickDataAndStorage,
-                        )
-                    }
-                    // ANZ <--
-                }
-            }
-
-            // ANZ -->
-            if (enableAi && enableAiAssistant) {
+                // ANZ -->
                 if (!useContainer) {
                     item { HorizontalDivider() }
                 }
+                // ANZ <--
+
                 item {
-                    MoreSection(title = "System", useContainer = useContainer) {
-                        MoreItem(
-                            title = "App Diagnostics",
-                            subtitle = "Automated troubleshooting and AI insights",
-                            icon = Icons.Default.Terminal,
-                            onClick = { navigator.push(AiAssistantScreen()) },
+                    MoreSection(title = "Preferences", useContainer = useContainer) {
+                        SwitchPreferenceWidget(
+                            title = stringResource(MR.strings.label_downloaded_only),
+                            subtitle = stringResource(MR.strings.downloaded_only_summary),
+                            icon = Icons.Outlined.CloudOff,
+                            checked = downloadedOnly,
+                            onCheckedChanged = onDownloadedOnlyChange,
+                        )
+                        SwitchPreferenceWidget(
+                            title = stringResource(MR.strings.pref_incognito_mode),
+                            subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
+                            icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
+                            checked = incognitoMode,
+                            onCheckedChanged = onIncognitoModeChange,
                         )
                     }
                 }
-            }
-            // ANZ <--
 
-            if (!useContainer) {
-                item { HorizontalDivider() }
-            }
+                if (!useContainer) {
+                    item { HorizontalDivider() }
+                }
 
-            item {
-                MoreSection(title = "General", useContainer = useContainer) {
-                    hiddenTabs.forEach { navItem ->
+                item {
+                    MoreSection(title = "Library", useContainer = useContainer) {
+                        val downloadQueueState = downloadQueueStateProvider()
                         MoreItem(
-                            title = stringResource(navItem.titleRes),
-                            icon = navItem.iconVector,
-                            iconPainter = if (navItem.iconVector == null) painterResource(navItem.staticIconRes) else null,
-                            onClick = {
-                                scope.launch {
-                                    val homeTab = when (navItem) {
-                                        NavItem.LIBRARY -> HomeScreen.HomeTab.AnimeLib()
-                                        NavItem.FEED -> HomeScreen.HomeTab.Feed
-                                        NavItem.UPDATES -> HomeScreen.HomeTab.Updates
-                                        NavItem.HISTORY -> HomeScreen.HomeTab.History
-                                        NavItem.SCHEDULE -> HomeScreen.HomeTab.Schedule
-                                        NavItem.BROWSE -> HomeScreen.HomeTab.Browse()
-                                        NavItem.MORE -> HomeScreen.HomeTab.More(false)
+                            title = stringResource(MR.strings.label_download_queue),
+                            subtitle = when (downloadQueueState) {
+                                DownloadQueueState.Stopped -> null
+                                is DownloadQueueState.Paused -> {
+                                    val pending = downloadQueueState.pending
+                                    if (pending == 0) {
+                                        stringResource(MR.strings.paused)
+                                    } else {
+                                        "${stringResource(MR.strings.paused)} • ${
+                                            pluralStringResource(
+                                                MR.plurals.download_queue_summary,
+                                                count = pending,
+                                                pending,
+                                            )
+                                        }"
                                     }
-                                    HomeScreen.openTab(homeTab)
+                                }
+                                is DownloadQueueState.Downloading -> {
+                                    val pending = downloadQueueState.pending
+                                    pluralStringResource(
+                                        MR.plurals.download_queue_summary,
+                                        count = pending,
+                                        pending,
+                                    )
                                 }
                             },
+                            icon = Icons.Outlined.GetApp,
+                            onClick = onClickDownloadQueue,
                         )
-                    }
-                    // ANZ -->
-                    if (useContainer) {
                         MoreItem(
-                            title = stringResource(MR.strings.label_data_storage),
-                            icon = Icons.Outlined.Storage,
-                            onClick = onClickDataAndStorage,
+                            title = stringResource(MR.strings.general_categories),
+                            icon = Icons.AutoMirrored.Outlined.Label,
+                            onClick = onClickCategories,
+                        )
+                        MoreItem(
+                            title = stringResource(MR.strings.label_stats),
+                            icon = Icons.Outlined.QueryStats,
+                            onClick = onClickStats,
+                        )
+                        MoreItem(
+                            title = stringResource(SYMR.strings.option_label_library_update_errors),
+                            icon = Icons.Outlined.Info,
+                            onClick = onClickLibraryUpdateErrors,
+                        )
+                        // ANZ -->
+                        if (!useContainer) {
+                            MoreItem(
+                                title = stringResource(MR.strings.label_data_storage),
+                                icon = Icons.Outlined.Storage,
+                                onClick = onClickDataAndStorage,
+                            )
+                        }
+                        // ANZ <--
+                    }
+                }
+
+                // ANZ -->
+                if (enableAi && enableAiAssistant) {
+                    if (!useContainer) {
+                        item { HorizontalDivider() }
+                    }
+                    item {
+                        MoreSection(title = "System", useContainer = useContainer) {
+                            MoreItem(
+                                title = "App Diagnostics",
+                                subtitle = "Automated troubleshooting and AI insights",
+                                icon = Icons.Default.Terminal,
+                                onClick = { navigator.push(AiAssistantScreen()) },
+                            )
+                        }
+                    }
+                }
+                // ANZ <--
+
+                if (!useContainer) {
+                    item { HorizontalDivider() }
+                }
+
+                item {
+                    MoreSection(title = "General", useContainer = useContainer) {
+                        hiddenTabs.forEach { navItem ->
+                            MoreItem(
+                                title = stringResource(navItem.titleRes),
+                                icon = navItem.iconVector,
+                                iconPainter = if (navItem.iconVector == null) painterResource(navItem.staticIconRes) else null,
+                                onClick = {
+                                    scope.launch {
+                                        val homeTab = when (navItem) {
+                                            NavItem.LIBRARY -> HomeScreen.HomeTab.AnimeLib()
+                                            NavItem.FEED -> HomeScreen.HomeTab.Feed
+                                            NavItem.UPDATES -> HomeScreen.HomeTab.Updates
+                                            NavItem.HISTORY -> HomeScreen.HomeTab.History
+                                            NavItem.SCHEDULE -> HomeScreen.HomeTab.Schedule
+                                            NavItem.BROWSE -> HomeScreen.HomeTab.Browse()
+                                            NavItem.MORE -> HomeScreen.HomeTab.More(false)
+                                        }
+                                        HomeScreen.openTab(homeTab)
+                                    }
+                                },
+                            )
+                        }
+                        // ANZ -->
+                        if (useContainer) {
+                            MoreItem(
+                                title = stringResource(MR.strings.label_data_storage),
+                                icon = Icons.Outlined.Storage,
+                                onClick = onClickDataAndStorage,
+                            )
+                        }
+                        // ANZ <--
+                        MoreItem(
+                            title = stringResource(MR.strings.label_settings),
+                            icon = Icons.Outlined.Settings,
+                            onClick = onClickSettings,
+                        )
+                        MoreItem(
+                            title = stringResource(MR.strings.label_player_settings),
+                            icon = Icons.Outlined.VideoSettings,
+                            onClick = onClickPlayerSettings,
                         )
                     }
-                    // ANZ <--
-                    MoreItem(
-                        title = stringResource(MR.strings.label_settings),
-                        icon = Icons.Outlined.Settings,
-                        onClick = onClickSettings,
-                    )
-                    MoreItem(
-                        title = stringResource(MR.strings.label_player_settings),
-                        icon = Icons.Outlined.VideoSettings,
-                        onClick = onClickPlayerSettings,
-                    )
+                }
+
+                if (!useContainer) {
+                    item { HorizontalDivider() }
+                }
+
+                item {
+                    MoreSection(title = "Support", useContainer = useContainer) {
+                        MoreItem(
+                            title = stringResource(MR.strings.pref_category_about),
+                            icon = Icons.Outlined.Info,
+                            onClick = onClickAbout,
+                        )
+                        MoreItem(
+                            title = stringResource(MR.strings.label_help),
+                            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                            onClick = { uriHandler.openUri(Constants.URL_HELP) },
+                        )
+                        MoreItem(
+                            title = stringResource(MR.strings.label_sponsor_me),
+                            icon = Icons.Outlined.Favorite,
+                            onClick = { uriHandler.openUri("https://www.patreon.com/10625779/join") },
+                        )
+                    }
                 }
             }
-
-            if (!useContainer) {
-                item { HorizontalDivider() }
-            }
-
-            item {
-                MoreSection(title = "Support", useContainer = useContainer) {
-                    MoreItem(
-                        title = stringResource(MR.strings.pref_category_about),
-                        icon = Icons.Outlined.Info,
-                        onClick = onClickAbout,
-                    )
-                    MoreItem(
-                        title = stringResource(MR.strings.label_help),
-                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                        onClick = { uriHandler.openUri(Constants.URL_HELP) },
-                    )
-                    MoreItem(
-                        title = stringResource(MR.strings.label_sponsor_me),
-                        icon = Icons.Outlined.Favorite,
-                        onClick = { uriHandler.openUri("https://www.patreon.com/10625779/join") },
-                    )
-                }
-            }
-        }
         }
     }
 }
