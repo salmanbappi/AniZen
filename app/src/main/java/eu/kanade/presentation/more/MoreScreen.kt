@@ -84,6 +84,8 @@ fun MoreScreen(
     val scope = rememberCoroutineScope()
     val aiPreferences = remember { Injekt.get<AiPreferences>() }
     // ANZ -->
+    val enableAi by aiPreferences.enableAi().collectAsState()
+    val enableAiAssistant by aiPreferences.enableAiAssistant().collectAsState()
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val useContainer by uiPreferences.containerStyle().collectAsState()
     // ANZ <--
@@ -187,8 +189,6 @@ fun MoreScreen(
             }
 
             // ANZ -->
-            val enableAi by aiPreferences.enableAi().collectAsState()
-            val enableAiAssistant by aiPreferences.enableAiAssistant().collectAsState()
             if (enableAi && enableAiAssistant) {
                 if (!useContainer) {
                     item { HorizontalDivider() }
