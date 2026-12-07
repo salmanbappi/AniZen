@@ -162,10 +162,12 @@ private val EXPAND_DRAG_THRESHOLD_DP = 40.dp
 private val DISMISS_FLING_VELOCITY_DP = 450.dp
 private val COLLAPSE_FLING_VELOCITY_DP = 350.dp
 private val EXPAND_FLING_VELOCITY_DP = 350.dp
-private val DRAG_HANDLE_TOUCH_WIDTH = 72.dp
-private val DRAG_HANDLE_TOUCH_HEIGHT = 48.dp
+private val DRAG_HANDLE_TOP_PADDING = 10.dp
+private val DRAG_HANDLE_BOTTOM_PADDING = 4.dp
+private val DRAG_HANDLE_HORIZONTAL_PADDING = 18.dp
 private val DRAG_HANDLE_PILL_WIDTH = 36.dp
 private val DRAG_HANDLE_PILL_HEIGHT = 4.dp
+private val HEADER_ICON_BUTTON_SIZE = 40.dp
 private val MEDIA_CHIP_MAX_WIDTH = 180.dp
 private val SEARCH_CHIP_MAX_WIDTH = 160.dp
 private val SEARCH_PILL_MIN_HEIGHT = 42.dp
@@ -988,14 +990,20 @@ private fun SheetHeaderBar(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // ANZ -->
         Box(
             modifier = Modifier
-                .size(width = DRAG_HANDLE_TOUCH_WIDTH, height = DRAG_HANDLE_TOUCH_HEIGHT)
-                .clip(RoundedCornerShape(DRAG_HANDLE_TOUCH_HEIGHT / 2))
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     role = Role.Button,
                     onClickLabel = if (isSheetExpanded) "Collapse sheet" else "Expand sheet",
                     onClick = triggers.onToggleExpandSheet,
+                )
+                .padding(
+                    start = DRAG_HANDLE_HORIZONTAL_PADDING,
+                    top = DRAG_HANDLE_TOP_PADDING,
+                    end = DRAG_HANDLE_HORIZONTAL_PADDING,
+                    bottom = DRAG_HANDLE_BOTTOM_PADDING,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -1006,6 +1014,7 @@ private fun SheetHeaderBar(
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
             )
         }
+        // ANZ <--
 
         AnimatedContent(
             targetState = isReady && isSearchExpanded,
@@ -1020,10 +1029,11 @@ private fun SheetHeaderBar(
                     onCloseSearch = { triggers.onSearchExpandedChange(false) },
                 )
             } else {
+                // ANZ -->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
+                        .padding(start = 16.dp, end = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1053,6 +1063,7 @@ private fun SheetHeaderBar(
                             IconButton(
                                 onClick = actions.onRefresh,
                                 enabled = !uiState.isLoadingFeed,
+                                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
                             ) {
                                 SpinningRefreshIcon(
                                     isSpinning = uiState.isLoadingFeed,
@@ -1063,9 +1074,10 @@ private fun SheetHeaderBar(
                                     },
                                 )
                             }
-                            // ANZ -->
-                            IconButton(onClick = triggers.onOpenRules) {
-                                // ANZ <--
+                            IconButton(
+                                onClick = triggers.onOpenRules,
+                                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Gavel,
                                     contentDescription = "Community rules",
@@ -1073,7 +1085,10 @@ private fun SheetHeaderBar(
                                 )
                             }
                         }
-                        IconButton(onClick = actions.onDismiss) {
+                        IconButton(
+                            onClick = actions.onDismiss,
+                            modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = "Close comments",
@@ -1081,6 +1096,7 @@ private fun SheetHeaderBar(
                         }
                     }
                 }
+                // ANZ <--
             }
         }
     }
@@ -1258,7 +1274,7 @@ private fun QuickFilterBar(
 
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
