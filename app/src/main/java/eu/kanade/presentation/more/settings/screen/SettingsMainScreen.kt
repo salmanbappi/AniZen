@@ -211,49 +211,49 @@ object SettingsMainScreen : Screen() {
                 // ANZ -->
                 CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
                     LazyColumn(
-                    state = state,
-                    // ANZ -->
-                    contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(vertical = 8.dp),
-                    modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
-                    verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
-                    // ANZ <--
-                ) {
-                    // ANZ -->
-                    if (useContainer) {
-                        groupedItems.forEach { (category, items) ->
-                            item(key = "settings-category-$category") {
-                                MoreSection(title = category) {
-                                    items.forEach { item ->
-                                        val onClick = remember(item.screen, twoPane, navigator) {
-                                            { navigator.navigate(item.screen, twoPane) }
+                        state = state,
+                        // ANZ -->
+                        contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(vertical = 8.dp),
+                        modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
+                        verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
+                        // ANZ <--
+                    ) {
+                        // ANZ -->
+                        if (useContainer) {
+                            groupedItems.forEach { (category, items) ->
+                                item(key = "settings-category-$category") {
+                                    MoreSection(title = category) {
+                                        items.forEach { item ->
+                                            val onClick = remember(item.screen, twoPane, navigator) {
+                                                { navigator.navigate(item.screen, twoPane) }
+                                            }
+                                            MoreItem(
+                                                title = stringResource(item.titleRes),
+                                                subtitle = item.formatSubtitle(),
+                                                icon = item.icon,
+                                                onClick = onClick,
+                                            )
                                         }
-                                        MoreItem(
-                                            title = stringResource(item.titleRes),
-                                            subtitle = item.formatSubtitle(),
-                                            icon = item.icon,
-                                            onClick = onClick,
-                                        )
                                     }
                                 }
                             }
-                        }
-                    } else {
-                        groupedItems.values.flatten().forEach { item ->
-                            item(key = "settings-item-${item.titleRes}") {
-                                val onClick = remember(item.screen, twoPane, navigator) {
-                                    { navigator.navigate(item.screen, twoPane) }
+                        } else {
+                            groupedItems.values.flatten().forEach { item ->
+                                item(key = "settings-item-${item.titleRes}") {
+                                    val onClick = remember(item.screen, twoPane, navigator) {
+                                        { navigator.navigate(item.screen, twoPane) }
+                                    }
+                                    MoreItem(
+                                        title = stringResource(item.titleRes),
+                                        subtitle = item.formatSubtitle(),
+                                        icon = item.icon,
+                                        onClick = onClick,
+                                    )
                                 }
-                                MoreItem(
-                                    title = stringResource(item.titleRes),
-                                    subtitle = item.formatSubtitle(),
-                                    icon = item.icon,
-                                    onClick = onClick,
-                                )
                             }
                         }
+                        // ANZ <--
                     }
-                    // ANZ <--
-                }
                 }
             },
         )
