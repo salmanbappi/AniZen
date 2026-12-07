@@ -1,6 +1,5 @@
 package eu.kanade.presentation.anime.comments
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -125,9 +124,7 @@ fun CommentThreadItem(
     val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = THREAD_LINE_ALPHA)
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
