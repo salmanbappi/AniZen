@@ -94,7 +94,7 @@ fun PreferenceScreen(
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                            // ANZ <--
+                                // ANZ <--
                                 preference.preferenceItems.forEach { item ->
                                     key(item.title) {
                                         PreferenceItem(

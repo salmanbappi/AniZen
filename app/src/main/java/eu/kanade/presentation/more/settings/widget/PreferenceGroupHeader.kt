@@ -29,7 +29,7 @@ fun PreferenceGroupHeader(
                 top = 14.dp,
                 start = if (useContainer) 12.dp else 0.dp,
             ),
-            // ANZ <--
+        // ANZ <--
     ) {
         Text(
             // ANZ -->
