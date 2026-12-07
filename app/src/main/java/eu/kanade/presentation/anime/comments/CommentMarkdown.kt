@@ -1,6 +1,5 @@
 package eu.kanade.presentation.anime.comments
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,7 +79,7 @@ private const val GIF_BADGE_CORNER_DP = 6
 private const val SPOILER_CORNER_DP = 6
 // ANZ <--
 
-private val MARKDOWN_IMAGE_REGEX = Regex("""!\[([^\]]*)]\((https?://[^)\s]+)\)""")
+private val MARKDOWN_IMAGE_REGEX = Regex("""!\[([^\]]*)]\(\s*(https?://[^)\s]+)(?:\s+"[^"]*")?\s*\)""")
 private val SPOILER_REGEX = Regex("""~!(.+?)!~|\|\|(.+?)\|\|""", RegexOption.DOT_MATCHES_ALL)
 private val EPISODE_MENTION_REGEX = Regex("""(?<!\[)@((?:ep|episode)\s*(\d+))\b""", RegexOption.IGNORE_CASE)
 
@@ -170,7 +170,6 @@ fun CommentMarkdownBody(
             val segments = if (expanded || !hasMoreContent) allSegments else previewResult.first
             CompositionLocalProvider(LocalUriHandler provides commentUriHandler) {
                 Column(
-                    modifier = Modifier.animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     segments.forEach { segment ->
@@ -187,6 +186,7 @@ fun CommentMarkdownBody(
                             is CommentSegment.SpoilerBlock -> {
                                 SpoilerChipBlock(
                                     content = segment.text,
+                                    onImageClick = onImageClick,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -405,12 +405,16 @@ private fun Modifier.thumbnailBounds(minWidth: Dp, minHeight: Dp): Modifier {
 @Composable
 private fun SpoilerChipBlock(
     content: String,
+    onImageClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var revealed by remember(content) { mutableStateOf(false) }
     // ANZ -->
     val shape = RoundedCornerShape(SPOILER_CORNER_DP.dp)
-    val linkedSpoiler = remember(content) { linkifyMentions(content) }
+    val extracted = remember(content) { extractAllMarkdownImages(content) }
+    val spoilerImages = extracted.first
+    val spoilerText = extracted.second
+    val linkedSpoiler = remember(spoilerText) { linkifyMentions(spoilerText) }
     Box(
         modifier = modifier
             .clip(shape)
@@ -423,13 +427,43 @@ private fun SpoilerChipBlock(
                 shape = shape,
             )
             .clickable { revealed = !revealed }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
-        MarkdownRender(
-            content = linkedSpoiler,
-            modifier = if (revealed) Modifier else Modifier.alpha(0f),
-        )
-        if (!revealed) {
+        if (revealed) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (linkedSpoiler.isNotEmpty()) {
+                    MarkdownRender(
+                        content = linkedSpoiler,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                spoilerImages.forEach { url ->
+                    CommentInlineImageThumbnail(
+                        url = url,
+                        onImageClick = onImageClick,
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.alpha(0f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (linkedSpoiler.isNotEmpty()) {
+                    MarkdownRender(
+                        content = linkedSpoiler,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (spoilerImages.isNotEmpty()) {
+                    Spacer(
+                        modifier = Modifier.size(
+                            width = IMAGE_PLACEHOLDER_MIN_WIDTH_DP.dp,
+                            height = IMAGE_PLACEHOLDER_MIN_HEIGHT_DP.dp,
+                        ),
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -441,6 +475,10 @@ private fun SpoilerChipBlock(
 }
 
 // ANZ -->
+private fun extractAllMarkdownImages(processed: String): Pair<List<String>, String> {
+    return stripMatchedImages(processed, MARKDOWN_IMAGE_REGEX.findAll(processed).toList())
+}
+
 private fun extractImagesOutsideSpoilers(processed: String): Pair<List<String>, String> {
     val spoilerRanges = SPOILER_REGEX.findAll(processed).map { it.range }.toList()
     val outsideMatches = MARKDOWN_IMAGE_REGEX.findAll(processed)
@@ -448,13 +486,20 @@ private fun extractImagesOutsideSpoilers(processed: String): Pair<List<String>, 
             spoilerRanges.none { sp -> img.range.first >= sp.first && img.range.last <= sp.last }
         }
         .toList()
-    if (outsideMatches.isEmpty()) {
+    return stripMatchedImages(processed, outsideMatches)
+}
+
+private fun stripMatchedImages(
+    processed: String,
+    matches: List<MatchResult>,
+): Pair<List<String>, String> {
+    if (matches.isEmpty()) {
         return emptyList<String>() to processed.trim()
     }
-    val urls = outsideMatches.map { it.groupValues[2] }.distinct()
+    val urls = matches.map { it.groupValues[2] }.distinct()
     val cleanedText = buildString {
         var cursor = 0
-        for (match in outsideMatches) {
+        for (match in matches) {
             append(processed, cursor, match.range.first)
             cursor = match.range.last + 1
         }
