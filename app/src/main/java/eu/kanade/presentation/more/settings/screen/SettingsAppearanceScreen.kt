@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.StartScreen
@@ -210,18 +209,28 @@ object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_panorama_cover),
                     subtitle = stringResource(MR.strings.pref_panorama_cover_summary),
                 ),
-                Preference.PreferenceItem.MultiSelectListPreference(
-                    pref = uiPreferences.containerStyles(),
+                // ANZ -->
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.containerStyle(),
                     title = "Container Style",
-                    subtitle = "Enable rounded containers for selected screens",
-                    entries = mapOf(
-                        ContainerStyle.LIBRARY to "Library",
-                        ContainerStyle.UPDATES to "Updates",
-                        ContainerStyle.HISTORY to "History",
-                        ContainerStyle.SETTINGS to "Settings",
-                        ContainerStyle.BROWSE to "Browse (Sources/Extensions)",
-                    ).toImmutableMap(),
+                    subtitle = "Use rounded card containers and sectioned headers (turn off for clean Anikku style)",
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.showRelatedAnime(),
+                    title = "Show related anime",
+                    subtitle = "Display prequel and sequel cards on the anime page",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.showCast(),
+                    title = "Show characters & cast",
+                    subtitle = "Display character and voice actor cards on the anime page",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.showComments(),
+                    title = "Show comments",
+                    subtitle = "Display the comments button on the anime page",
+                ),
+                // ANZ <--
             ),
         )
     }

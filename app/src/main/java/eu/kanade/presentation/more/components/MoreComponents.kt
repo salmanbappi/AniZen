@@ -28,8 +28,19 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun MoreSection(
     title: String,
+    // ANZ -->
+    useContainer: Boolean = true,
+    // ANZ <--
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // ANZ -->
+    if (!useContainer) {
+        Column {
+            content()
+        }
+        return
+    }
+    // ANZ <--
     Column {
         Text(
             text = title.uppercase(),

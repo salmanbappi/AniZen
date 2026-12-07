@@ -20,11 +20,11 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoSettings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ai.AiPreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavItem
 import eu.kanade.presentation.more.components.MoreItem
 import eu.kanade.presentation.more.components.MoreSection
@@ -48,7 +49,6 @@ import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
-import eu.kanade.tachiyomi.ui.stats.InfrastructureScreen
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -83,6 +83,10 @@ fun MoreScreen(
     val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
     val aiPreferences = remember { Injekt.get<AiPreferences>() }
+    // ANZ -->
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val useContainer by uiPreferences.containerStyle().collectAsState()
+    // ANZ <--
 
     Scaffold(
         topBar = {
@@ -99,15 +103,17 @@ fun MoreScreen(
     ) { contentPadding ->
         ScrollbarLazyColumn(
             modifier = Modifier.fillMaxSize().padding(contentPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            // ANZ -->
+            contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
+            // ANZ <--
         ) {
             item {
                 LogoHeader()
             }
 
             item {
-                MoreSection(title = "Preferences") {
+                MoreSection(title = "Preferences", useContainer = useContainer) {
                     SwitchPreferenceWidget(
                         title = stringResource(MR.strings.label_downloaded_only),
                         subtitle = stringResource(MR.strings.downloaded_only_summary),
@@ -125,8 +131,12 @@ fun MoreScreen(
                 }
             }
 
+            if (!useContainer) {
+                item { HorizontalDivider() }
+            }
+
             item {
-                MoreSection(title = "Library") {
+                MoreSection(title = "Library", useContainer = useContainer) {
                     val downloadQueueState = downloadQueueStateProvider()
                     MoreItem(
                         title = stringResource(MR.strings.label_download_queue),
@@ -176,18 +186,15 @@ fun MoreScreen(
                 }
             }
 
-            item {
-                MoreSection(title = "System") {
-                    MoreItem(
-                        title = "Extension Health",
-                        subtitle = "Real-time telemetry and source status",
-                        icon = Icons.Outlined.MonitorHeart,
-                        onClick = { navigator.push(InfrastructureScreen) },
-                    )
-
-                    val enableAi by aiPreferences.enableAi().collectAsState()
-                    val enableAiAssistant by aiPreferences.enableAiAssistant().collectAsState()
-                    if (enableAi && enableAiAssistant) {
+            // ANZ -->
+            val enableAi by aiPreferences.enableAi().collectAsState()
+            val enableAiAssistant by aiPreferences.enableAiAssistant().collectAsState()
+            if (enableAi && enableAiAssistant) {
+                if (!useContainer) {
+                    item { HorizontalDivider() }
+                }
+                item {
+                    MoreSection(title = "System", useContainer = useContainer) {
                         MoreItem(
                             title = "App Diagnostics",
                             subtitle = "Automated troubleshooting and AI insights",
@@ -197,9 +204,14 @@ fun MoreScreen(
                     }
                 }
             }
+            // ANZ <--
+
+            if (!useContainer) {
+                item { HorizontalDivider() }
+            }
 
             item {
-                MoreSection(title = "General") {
+                MoreSection(title = "General", useContainer = useContainer) {
                     hiddenTabs.forEach { navItem ->
                         MoreItem(
                             title = stringResource(navItem.titleRes),
@@ -244,8 +256,12 @@ fun MoreScreen(
                 }
             }
 
+            if (!useContainer) {
+                item { HorizontalDivider() }
+            }
+
             item {
-                MoreSection(title = "Support") {
+                MoreSection(title = "Support", useContainer = useContainer) {
                     MoreItem(
                         title = stringResource(MR.strings.pref_category_about),
                         icon = Icons.Outlined.Info,

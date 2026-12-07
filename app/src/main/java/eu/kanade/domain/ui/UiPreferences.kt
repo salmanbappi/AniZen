@@ -206,16 +206,15 @@ class UiPreferences(
         return pref
     }
 
-    fun containerStyles() = preferenceStore.getStringSet(
-        "pref_ui_container_styles",
-        setOf(
-            ContainerStyle.LIBRARY,
-            ContainerStyle.UPDATES,
-            ContainerStyle.HISTORY,
-            ContainerStyle.SETTINGS,
-            ContainerStyle.BROWSE,
-        ),
-    )
+    // ANZ -->
+    fun containerStyle() = preferenceStore.getBoolean("pref_ui_container_style", true)
+
+    fun showRelatedAnime() = preferenceStore.getBoolean("pref_show_related_anime", true)
+
+    fun showCast() = preferenceStore.getBoolean("pref_show_cast", true)
+
+    fun showComments() = preferenceStore.getBoolean("pref_show_comments", true)
+    // ANZ <--
 
     fun animatedTransitions() = preferenceStore.getBoolean("pref_animated_transitions_key", true)
 
@@ -232,13 +231,4 @@ class UiPreferences(
             else -> DateTimeFormatter.ofPattern(format, Locale.getDefault())
         }
     }
-}
-
-object ContainerStyle {
-    const val LIBRARY = "library"
-    const val UPDATES = "updates"
-    const val HISTORY = "history"
-    const val DETAILS = "details"
-    const val SETTINGS = "settings"
-    const val BROWSE = "browse"
 }

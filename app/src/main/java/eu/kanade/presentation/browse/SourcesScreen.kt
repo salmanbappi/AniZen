@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.components.BaseSourceItem
 import eu.kanade.presentation.components.SOURCE_SEARCH_BOX_HEIGHT
@@ -75,8 +74,9 @@ fun SourcesScreen(
     onToggleNsfwOnly: () -> Unit,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val containerStyles by uiPreferences.containerStyles().collectAsState()
-    val useContainer = remember(containerStyles) { ContainerStyle.BROWSE in containerStyles }
+    // ANZ -->
+    val useContainer by uiPreferences.containerStyle().collectAsState()
+    // ANZ <--
     val focusManager = LocalFocusManager.current
 
     val lazyListState = rememberLazyListState()

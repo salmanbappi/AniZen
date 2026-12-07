@@ -13,21 +13,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun PreferenceGroupHeader(title: String) {
+fun PreferenceGroupHeader(
+    title: String,
+    // ANZ -->
+    useContainer: Boolean = true,
+    // ANZ <--
+) {
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp, top = 14.dp, start = 12.dp),
+            // ANZ -->
+            .padding(
+                bottom = 8.dp,
+                top = 14.dp,
+                start = if (useContainer) 12.dp else 0.dp,
+            ),
+            // ANZ <--
     ) {
         Text(
-            text = title.uppercase(),
-            color = MaterialTheme.colorScheme.primary,
+            // ANZ -->
+            text = if (useContainer) title.uppercase() else title,
+            color = if (useContainer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
             modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-            ),
+            style = if (useContainer) {
+                MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                )
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
+            // ANZ <--
         )
     }
 }

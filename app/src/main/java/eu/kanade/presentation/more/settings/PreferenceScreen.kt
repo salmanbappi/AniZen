@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
@@ -36,8 +35,9 @@ fun PreferenceScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val containerStyles by uiPreferences.containerStyles().collectAsState()
-    val useContainer = remember(containerStyles) { ContainerStyle.SETTINGS in containerStyles }
+    // ANZ -->
+    val useContainer by uiPreferences.containerStyle().collectAsState()
+    // ANZ <--
 
     val state = rememberLazyListState()
     val highlightKey = SearchableSettings.highlightKey
@@ -64,7 +64,9 @@ fun PreferenceScreen(
                     if (!preference.enabled) return@fastForEachIndexed
 
                     item(key = "group-${preference.title}") {
-                        PreferenceGroupHeader(title = preference.title)
+                        // ANZ -->
+                        PreferenceGroupHeader(title = preference.title, useContainer = useContainer)
+                        // ANZ <--
                     }
                     item(key = "group-content-${preference.title}") {
                         if (useContainer) {
@@ -88,11 +90,11 @@ fun PreferenceScreen(
                                 }
                             }
                         } else {
+                            // ANZ -->
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
+                            // ANZ <--
                                 preference.preferenceItems.forEach { item ->
                                     key(item.title) {
                                         PreferenceItem(

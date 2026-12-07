@@ -507,6 +507,14 @@ private fun AnimeScreenSmallImpl(
     BackHandler(onBack = internalOnBackPressed)
 
     val density = LocalDensity.current
+    // ANZ -->
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val showRelatedAnime by uiPreferences.showRelatedAnime().collectAsStatePref() as androidx.compose.runtime.State<Boolean>
+    val showCast by uiPreferences.showCast().collectAsStatePref() as androidx.compose.runtime.State<Boolean>
+    val showComments by uiPreferences.showComments().collectAsStatePref() as androidx.compose.runtime.State<Boolean>
+    val effectiveOnCommentsClicked = onCommentsClicked.takeIf { showComments }
+    // ANZ <--
+
     val vibrantColorState by remember(state.anime.id) {
         CoverColorObserver.vibrantColors
             .map { it[state.anime.id] }
@@ -540,8 +548,8 @@ private fun AnimeScreenSmallImpl(
             val showPlayButton = remember(state.anime.fetchType, state.hasUnseenEpisodes) {
                 state.anime.fetchType != FetchType.Seasons && state.hasUnseenEpisodes
             }
-            val isFABVisible = remember(showPlayButton, isAnySelected, onCommentsClicked) {
-                !isAnySelected && (showPlayButton || onCommentsClicked != null)
+            val isFABVisible = remember(showPlayButton, isAnySelected, effectiveOnCommentsClicked) {
+                !isAnySelected && (showPlayButton || effectiveOnCommentsClicked != null)
             }
             // ANZ <--
             Scaffold(
@@ -560,7 +568,7 @@ private fun AnimeScreenSmallImpl(
                             shouldExpand = episodeListState.shouldExpandFAB(),
                             // ANZ -->
                             showPlayButton = showPlayButton,
-                            onCommentsClicked = onCommentsClicked,
+                            onCommentsClicked = effectiveOnCommentsClicked,
                             // ANZ <--
                         )
                     }
@@ -708,16 +716,19 @@ private fun AnimeScreenSmallImpl(
                             }
                             // ANZ <--
 
-                            item(key = "relations-small") {
-                                eu.kanade.presentation.anime.components.PrequelSequelBox(
-                                    anime = state.anime,
-                                    relations = state.relations,
-                                    onRelationClick = { onSearch(it, true) },
-                                )
+                            // ANZ -->
+                            if (showRelatedAnime) {
+                                item(key = "relations-small") {
+                                    eu.kanade.presentation.anime.components.PrequelSequelBox(
+                                        anime = state.anime,
+                                        relations = state.relations,
+                                        onRelationClick = { onSearch(it, true) },
+                                    )
+                                }
                             }
 
                             val castInner = state.anime.cast
-                            if (!castInner.isNullOrEmpty()) {
+                            if (showCast && !castInner.isNullOrEmpty()) {
                                 item(key = "cast-small") {
                                     eu.kanade.presentation.anime.components.CastRow(
                                         cast = castInner,
@@ -725,6 +736,7 @@ private fun AnimeScreenSmallImpl(
                                     )
                                 }
                             }
+                            // ANZ <--
 
                             if (showSuggestions && !suggestionsInOverflow) {
                                 item(key = "discovery-small") {
@@ -1073,6 +1085,14 @@ fun AnimeScreenLargeImpl(
     }
     BackHandler(onBack = internalOnBackPressed)
 
+    // ANZ -->
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val showRelatedAnime by uiPreferences.showRelatedAnime().collectAsStatePref() as androidx.compose.runtime.State<Boolean>
+    val showCast by uiPreferences.showCast().collectAsStatePref() as androidx.compose.runtime.State<Boolean>
+    val showComments by uiPreferences.showComments().collectAsStatePref() as androidx.compose.runtime.State<Boolean>
+    val effectiveOnCommentsClicked = onCommentsClicked.takeIf { showComments }
+    // ANZ <--
+
     val vibrantColorState by remember(state.anime.id) {
         CoverColorObserver.vibrantColors
             .map { it[state.anime.id] }
@@ -1091,8 +1111,8 @@ fun AnimeScreenLargeImpl(
             val showPlayButton = remember(state.anime.fetchType, state.hasUnseenEpisodes) {
                 state.anime.fetchType != FetchType.Seasons && state.hasUnseenEpisodes
             }
-            val isFABVisible = remember(showPlayButton, isAnySelected, onCommentsClicked) {
-                !isAnySelected && (showPlayButton || onCommentsClicked != null)
+            val isFABVisible = remember(showPlayButton, isAnySelected, effectiveOnCommentsClicked) {
+                !isAnySelected && (showPlayButton || effectiveOnCommentsClicked != null)
             }
             // ANZ <--
             Scaffold(
@@ -1111,7 +1131,7 @@ fun AnimeScreenLargeImpl(
                             shouldExpand = episodeListState.shouldExpandFAB(),
                             // ANZ -->
                             showPlayButton = showPlayButton,
-                            onCommentsClicked = onCommentsClicked,
+                            onCommentsClicked = effectiveOnCommentsClicked,
                             // ANZ <--
                         )
                     }
@@ -1257,20 +1277,24 @@ fun AnimeScreenLargeImpl(
                                     )
                                     // ANZ <--
 
-                                    eu.kanade.presentation.anime.components.PrequelSequelBox(
-                                        anime = state.anime,
-                                        relations = state.relations,
-                                        onRelationClick = { onSearch(it, true) },
-                                    )
+                                    // ANZ -->
+                                    if (showRelatedAnime) {
+                                        eu.kanade.presentation.anime.components.PrequelSequelBox(
+                                            anime = state.anime,
+                                            relations = state.relations,
+                                            onRelationClick = { onSearch(it, true) },
+                                        )
+                                    }
 
                                     // Cast Row — placed below tags
                                     val castLarge = state.anime.cast
-                                    if (!castLarge.isNullOrEmpty()) {
+                                    if (showCast && !castLarge.isNullOrEmpty()) {
                                         eu.kanade.presentation.anime.components.CastRow(
                                             cast = castLarge,
                                             onClick = onCastClick,
                                         )
                                     }
+                                    // ANZ <--
 
                                     if (showSuggestions && !suggestionsInOverflow) {
                                         Surface(
