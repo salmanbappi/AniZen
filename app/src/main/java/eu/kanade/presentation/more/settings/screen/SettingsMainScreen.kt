@@ -180,7 +180,8 @@ object SettingsMainScreen : Screen() {
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
         val hazeEnabled by uiPreferences.hazeEnabled().collectAsStatePref()
         // ANZ -->
-        val useContainer by uiPreferences.containerStyle().collectAsStatePref()
+        val tachiStyle by uiPreferences.tachiStyle().collectAsStatePref()
+        val useContainer = !tachiStyle
         // ANZ <--
 
         Scaffold(
@@ -213,7 +214,7 @@ object SettingsMainScreen : Screen() {
                     LazyColumn(
                         state = state,
                         // ANZ -->
-                        contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(vertical = 8.dp),
+                        contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(0.dp),
                         modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
                         verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
                         // ANZ <--

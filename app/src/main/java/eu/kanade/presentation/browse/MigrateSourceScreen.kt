@@ -141,7 +141,8 @@ private fun MigrateSourceList(
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     // ANZ -->
-    val useContainer by uiPreferences.containerStyle().collectAsState()
+    val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+    val useContainer = !tachiStyle
     // ANZ <--
 
     val lazyListState = rememberLazyListState()

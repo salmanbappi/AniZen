@@ -45,7 +45,8 @@ fun AnimeSeasonSection(
 
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     // ANZ -->
-    val useContainer by uiPreferences.containerStyle().collectAsState()
+    val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+    val useContainer = !tachiStyle
     // ANZ <--
 
     // Intuitive Sorting: Seasons/Movies first (positive/0/-2), then OVAs/ONAs/Specials

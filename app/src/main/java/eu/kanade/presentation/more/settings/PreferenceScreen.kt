@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.more.components.LocalMoreUseContainer
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import kotlinx.coroutines.delay
@@ -36,7 +38,8 @@ fun PreferenceScreen(
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     // ANZ -->
-    val useContainer by uiPreferences.containerStyle().collectAsState()
+    val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+    val useContainer = !tachiStyle
     // ANZ <--
 
     val state = rememberLazyListState()
@@ -52,11 +55,13 @@ fun PreferenceScreen(
         }
     }
 
-    ScrollbarLazyColumn(
-        modifier = modifier,
-        state = state,
-        contentPadding = contentPadding,
-    ) {
+    // ANZ -->
+    CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
+        ScrollbarLazyColumn(
+            modifier = modifier,
+            state = state,
+            contentPadding = contentPadding,
+        ) {
         items.fastForEachIndexed { i, preference ->
             when (preference) {
                 // Create Preference Group
@@ -94,7 +99,7 @@ fun PreferenceScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp),
+                                    .padding(horizontal = 16.dp),
                             ) {
                                 // ANZ <--
                                 preference.preferenceItems.forEach { item ->
@@ -124,6 +129,7 @@ fun PreferenceScreen(
                 }
             }
         }
+    }
     }
 }
 

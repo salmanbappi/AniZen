@@ -34,7 +34,7 @@ fun PreferenceGroupHeader(
         Text(
             // ANZ -->
             text = if (useContainer) title.uppercase() else title,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (useContainer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
             modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
             style = if (useContainer) {
                 MaterialTheme.typography.labelMedium.copy(

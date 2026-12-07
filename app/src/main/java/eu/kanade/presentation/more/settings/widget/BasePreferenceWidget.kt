@@ -27,9 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.more.components.LocalMoreUseContainer
 import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import kotlinx.coroutines.delay
@@ -66,6 +68,8 @@ internal fun BasePreferenceWidget(
                 .padding(vertical = PrefsVerticalPadding),
         ) {
             if (!title.isNullOrBlank()) {
+                // ANZ -->
+                val useContainer = LocalMoreUseContainer.current
                 Text(
                     modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
                     text = title,
@@ -73,7 +77,9 @@ internal fun BasePreferenceWidget(
                     maxLines = 2,
                     style = MaterialTheme.typography.titleLarge,
                     fontSize = TitleFontSize,
+                    fontWeight = if (useContainer) null else FontWeight.Normal,
                 )
+                // ANZ <--
             }
             subcomponent?.invoke(this)
         }

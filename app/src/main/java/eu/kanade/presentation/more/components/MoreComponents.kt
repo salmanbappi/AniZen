@@ -129,8 +129,10 @@ fun MoreItem(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        // ANZ -->
+                        style = if (useContainer) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (useContainer) 0.6f else 0.78f),
+                        // ANZ <--
                     )
                 }
             }

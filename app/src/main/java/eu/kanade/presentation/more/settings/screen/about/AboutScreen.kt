@@ -82,7 +82,8 @@ object AboutScreen : Screen() {
 
         // ANZ -->
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
-        val useContainer by uiPreferences.containerStyle().collectAsState()
+        val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+        val useContainer = !tachiStyle
         // ANZ <--
 
         Scaffold(

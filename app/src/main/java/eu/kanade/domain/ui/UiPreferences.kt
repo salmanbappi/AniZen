@@ -209,7 +209,7 @@ class UiPreferences(
     }
 
     // ANZ -->
-    fun containerStyle() = preferenceStore.getBoolean("pref_ui_container_style", true)
+    fun tachiStyle() = preferenceStore.getBoolean("pref_ui_tachi_style", false)
 
     fun showRelatedAnime() = preferenceStore.getBoolean("pref_show_related_anime", true)
 

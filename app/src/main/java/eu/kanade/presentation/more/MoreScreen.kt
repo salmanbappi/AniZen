@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ai.AiPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavItem
+import eu.kanade.presentation.more.components.LocalMoreUseContainer
 import eu.kanade.presentation.more.components.MoreItem
 import eu.kanade.presentation.more.components.MoreSection
 import eu.kanade.presentation.more.settings.screen.ai.AiAssistantScreen
@@ -85,7 +87,8 @@ fun MoreScreen(
     val enableAi by aiPreferences.enableAi().collectAsState()
     val enableAiAssistant by aiPreferences.enableAiAssistant().collectAsState()
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val useContainer by uiPreferences.containerStyle().collectAsState()
+    val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+    val useContainer = !tachiStyle
     // ANZ <--
 
     Scaffold(
@@ -101,7 +104,9 @@ fun MoreScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { contentPadding ->
-        ScrollbarLazyColumn(
+        // ANZ -->
+        CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
+            ScrollbarLazyColumn(
             modifier = Modifier.fillMaxSize().padding(contentPadding),
             // ANZ -->
             contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(0.dp),
@@ -291,6 +296,7 @@ fun MoreScreen(
                     )
                 }
             }
+        }
         }
     }
 }

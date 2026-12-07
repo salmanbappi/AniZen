@@ -91,7 +91,8 @@ fun UpdateScreen(
     // ANZ <--
 
     // ANZ -->
-    val useContainer by uiPreferences.containerStyle().collectAsStatePref() as State<Boolean>
+    val tachiStyle by uiPreferences.tachiStyle().collectAsStatePref() as State<Boolean>
+    val useContainer = !tachiStyle
     // ANZ <--
 
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })

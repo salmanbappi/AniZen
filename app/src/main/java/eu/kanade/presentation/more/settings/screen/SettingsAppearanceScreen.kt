@@ -211,9 +211,9 @@ object SettingsAppearanceScreen : SearchableSettings {
                 ),
                 // ANZ -->
                 Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.containerStyle(),
-                    title = "Container Style",
-                    subtitle = "Use rounded card containers and sectioned headers (turn off for clean Anikku style)",
+                    pref = uiPreferences.tachiStyle(),
+                    title = "Tachi Style",
+                    subtitle = "Classic Tachiyomi/Anikku flat layout without card containers",
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     pref = uiPreferences.showRelatedAnime(),
