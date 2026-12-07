@@ -91,7 +91,11 @@ fun MoreItem(
         color = Color.Transparent,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            // ANZ -->
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = if (useContainer) 12.dp else 16.dp),
+            // ANZ <--
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null || iconPainter != null) {
@@ -110,7 +114,9 @@ fun MoreItem(
                         modifier = Modifier.size(24.dp),
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
+                // ANZ -->
+                Spacer(modifier = Modifier.width(if (useContainer) 16.dp else 24.dp))
+                // ANZ <--
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(

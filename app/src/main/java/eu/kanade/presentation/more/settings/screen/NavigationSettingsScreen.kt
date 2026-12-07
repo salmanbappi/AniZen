@@ -69,8 +69,6 @@ import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.home.ActionTrace
-import eu.kanade.tachiyomi.ui.home.NavActionExecutor
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -370,19 +368,6 @@ class NavigationSettingsScreen(
 
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
-                    PreferenceGroupHeader(title = "Privacy & Diagnostics")
-                    val telemetryEnabled by uiPreferences.adaptiveTelemetryEnabled().collectAsStatePref()
-                    SwitchPreferenceWidget(
-                        title = "Local Usage Logs",
-                        subtitle = "Logs interactions locally for navigation optimization. Data never leaves your device.",
-                        checked = telemetryEnabled,
-                        onCheckedChanged = { uiPreferences.adaptiveTelemetryEnabled().set(it) },
-                        icon = null
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
                     PreferenceGroupHeader(title = stringResource(MR.strings.pref_bottom_nav_visible_tabs))
                     if (visibleItems.isEmpty()) {
                         Text(
@@ -455,22 +440,6 @@ class NavigationSettingsScreen(
                         canMoveDown = false,
                         onMoveUp = {},
                         onMoveDown = {}
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(32.dp))
-                    PreferenceGroupHeader(title = "Telemetry Debug (Dev Only)")
-                }
-
-                items(
-                    items = NavActionExecutor.getHistory(),
-                    key = { it.timestamp }
-                ) { trace: ActionTrace ->
-                    Text(
-                        text = "[${trace.timestamp % 10000}] ${trace.tabId ?: "Global"} -> ${trace.actionName} (${trace.result})",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                     )
                 }
             }

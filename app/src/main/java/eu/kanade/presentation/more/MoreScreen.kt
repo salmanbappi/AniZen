@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.outlined.CallToAction
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GetApp
@@ -43,7 +42,6 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavItem
 import eu.kanade.presentation.more.components.MoreItem
 import eu.kanade.presentation.more.components.MoreSection
-import eu.kanade.presentation.more.settings.screen.NavigationSettingsScreen
 import eu.kanade.presentation.more.settings.screen.ai.AiAssistantScreen
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.tachiyomi.R
@@ -248,11 +246,6 @@ fun MoreScreen(
                             },
                         )
                     }
-                    MoreItem(
-                        title = stringResource(MR.strings.pref_bottom_nav_settings),
-                        icon = Icons.Outlined.CallToAction,
-                        onClick = { navigator.push(NavigationSettingsScreen(null)) },
-                    )
                     // ANZ -->
                     if (useContainer) {
                         MoreItem(

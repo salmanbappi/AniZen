@@ -104,7 +104,9 @@ class UiPreferences(
 
     fun hideBottomBarOnScroll() = preferenceStore.getBoolean("bottom_nav_hide_on_scroll", false)
 
-    fun hideTabsCompletely() = preferenceStore.getBoolean("hide_tabs_completely", false)
+    // ANZ -->
+    fun hideTabsCompletely() = preferenceStore.getBoolean("hide_tabs_completely", true)
+    // ANZ <--
 
     // Adaptive Navigation Toggles
     fun adaptiveNavEnabled() = preferenceStore.getBoolean("adaptive_nav_enabled", false)
