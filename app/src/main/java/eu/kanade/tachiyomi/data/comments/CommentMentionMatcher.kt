@@ -18,7 +18,9 @@ object CommentMentionMatcher {
     )
 
     private val EP_PREFIX_REGEX = Regex("""(?i)^ep(?:isode)?\s*(\d*)$""")
-    private const val MAX_SUGGESTIONS = 8
+    // ANZ -->
+    private const val MAX_USER_SUGGESTIONS = 8
+    // ANZ <--
 
     fun findActiveToken(text: String, cursor: Int): ActiveMentionToken? {
         if (cursor <= 0 || cursor > text.length) return null
@@ -80,12 +82,13 @@ object CommentMentionMatcher {
                     secondaryLabel = "Replying to",
                 )
             }
+            // ANZ -->
             episodes.filter { it.episodeNumber != currentEpisodeNumber }
-                .take(MAX_SUGGESTIONS - results.size)
                 .forEach { ep ->
                     results += episodeSuggestion(ep, isCurrent = false)
                 }
-            return results.take(MAX_SUGGESTIONS).toImmutableList()
+            return results.toImmutableList()
+            // ANZ <--
         }
 
         val epQueryMatch = EP_PREFIX_REGEX.matchEntire(trimmed)
@@ -111,21 +114,22 @@ object CommentMentionMatcher {
                 }.sortedWith(compareBy({ it.first }, { it.second }, { it.third.episodeNumber }))
                     .map { it.third }
             }
-            rankedEpisodes.take(MAX_SUGGESTIONS).forEach { ep ->
+            // ANZ -->
+            rankedEpisodes.forEach { ep ->
                 results += episodeSuggestion(ep, isCurrent = ep.episodeNumber == currentEpisodeNumber)
             }
         } else {
             episodes.filter {
                 it.title.contains(trimmed, ignoreCase = true) ||
                     "ep ${it.episodeNumber}".contains(trimmed, ignoreCase = true)
-            }.take(MAX_SUGGESTIONS / 2).forEach { ep ->
+            }.forEach { ep ->
                 results += episodeSuggestion(ep, isCurrent = ep.episodeNumber == currentEpisodeNumber)
             }
         }
 
         val existingIds = results.map { it.id }.toHashSet()
         participants.filter { it.contains(trimmed, ignoreCase = true) }
-            .take(MAX_SUGGESTIONS - results.size)
+            .take(MAX_USER_SUGGESTIONS)
             .forEach { username ->
                 val id = "user-$username"
                 if (existingIds.add(id)) {
@@ -138,7 +142,8 @@ object CommentMentionMatcher {
                 }
             }
 
-        return results.take(MAX_SUGGESTIONS).toImmutableList()
+        return results.toImmutableList()
+        // ANZ <--
     }
 
     private fun episodeSuggestion(

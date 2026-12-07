@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,6 +57,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -168,6 +170,8 @@ private val MEDIA_CHIP_MAX_WIDTH = 180.dp
 private val SEARCH_CHIP_MAX_WIDTH = 160.dp
 private val SEARCH_PILL_MIN_HEIGHT = 42.dp
 private val TOUCH_TARGET_MIN_HEIGHT = 48.dp
+private val MENTION_POPUP_MAX_HEIGHT = 260.dp
+private val MENTION_POPUP_TOP_MARGIN = 8.dp
 // ANZ <--
 
 @Immutable
@@ -284,6 +288,14 @@ fun AnimeCommentsOverlay(
             val imeVisible = WindowInsets.isImeVisible
             val effectiveExpanded = sheetExpanded
             val listState = rememberLazyListState()
+            val composerTextState = rememberTextFieldState()
+            var isComposerFocused by remember { mutableStateOf(false) }
+            var composerHeightPx by remember { mutableIntStateOf(0) }
+            val isComposerActive = isComposerFocused ||
+                imeVisible ||
+                uiState.replyingTo != null ||
+                uiState.editingComment != null
+            val hasComposer = uiState.authStep == CommentAuthStep.READY && uiState.resolvedMedia != null
             val peekHeightPx = with(density) { (maxHeight * INITIAL_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
             val expandedHeightPx = with(density) { (maxHeight * EXPANDED_SHEET_FRACTION).toPx() }.coerceAtLeast(1f)
             val latestPeekHeightPx by rememberUpdatedState(peekHeightPx)
@@ -548,8 +560,40 @@ fun AnimeCommentsOverlay(
                     isSearchExpanded = isSearchExpanded,
                     isSheetExpanded = effectiveExpanded,
                     listState = listState,
+                    // ANZ -->
+                    composerTextState = composerTextState,
+                    onComposerFocusChanged = { isComposerFocused = it },
+                    onComposerHeightChanged = { composerHeightPx = it },
+                    // ANZ <--
                     actions = actions,
                     triggers = triggers,
+                )
+            }
+            // ANZ <--
+
+            // ANZ -->
+            if (hasComposer && composerHeightPx > 0) {
+                val statusBarTopDp = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+                val composerHeightDp = with(density) { composerHeightPx.toDp() }
+                val availableAboveComposer = (maxHeight - statusBarTopDp - composerHeightDp - MENTION_POPUP_TOP_MARGIN)
+                    .coerceAtLeast(0.dp)
+                val popupMaxHeight = availableAboveComposer.coerceAtMost(MENTION_POPUP_MAX_HEIGHT)
+                CommentMentionPopupHost(
+                    textFieldState = composerTextState,
+                    uiState = uiState,
+                    isComposerActive = isComposerActive,
+                    maxPopupHeight = popupMaxHeight,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .statusBarsPadding()
+                        .widthIn(max = 620.dp)
+                        .fillMaxWidth()
+                        .padding(bottom = composerHeightDp)
+                        .graphicsLayer { translationY = dismissTranslationY }
+                        .animateEnterExit(
+                            enter = slideInVertically(tween(SHEET_ANIM_MS, easing = FastOutSlowInEasing)) { it },
+                            exit = slideOutVertically(tween(SHEET_ANIM_MS, easing = FastOutSlowInEasing)) { it },
+                        ),
                 )
             }
             // ANZ <--
@@ -639,17 +683,13 @@ private fun CommentsSheetBody(
     isSearchExpanded: Boolean,
     isSheetExpanded: Boolean,
     listState: LazyListState,
+    composerTextState: TextFieldState,
+    onComposerFocusChanged: (Boolean) -> Unit,
+    onComposerHeightChanged: (Int) -> Unit,
     actions: AnimeCommentsOverlayActions,
     triggers: SheetOverlayTriggers,
 ) {
     val context = LocalContext.current
-    val composerTextState = rememberTextFieldState()
-    var isComposerFocused by remember { mutableStateOf(false) }
-    val imeVisible = WindowInsets.isImeVisible
-    val isComposerActive = isComposerFocused ||
-        imeVisible ||
-        uiState.replyingTo != null ||
-        uiState.editingComment != null
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.statusMessage) {
@@ -772,7 +812,7 @@ private fun CommentsSheetBody(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -892,16 +932,6 @@ private fun CommentsSheetBody(
                     }
                 }
             }
-            if (hasComposer) {
-                val popupMaxHeight = (maxHeight * 0.48f).coerceIn(72.dp, 156.dp).coerceAtMost(maxHeight)
-                CommentMentionPopupHost(
-                    textFieldState = composerTextState,
-                    uiState = uiState,
-                    isComposerActive = isComposerActive,
-                    maxPopupHeight = popupMaxHeight,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
@@ -924,7 +954,8 @@ private fun CommentsSheetBody(
             CommentComposerArea(
                 uiState = uiState,
                 textFieldState = composerTextState,
-                onFocusChanged = { isComposerFocused = it },
+                onFocusChanged = onComposerFocusChanged,
+                modifier = Modifier.onSizeChanged { onComposerHeightChanged(it.height) },
                 callbacks = remember(actions, triggers) {
                     CommentComposerCallbacks(
                         onSubmit = { text -> actions.onSubmit(text, false) },

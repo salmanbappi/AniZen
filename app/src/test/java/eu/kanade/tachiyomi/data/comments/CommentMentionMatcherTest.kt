@@ -74,4 +74,34 @@ class CommentMentionMatcherTest {
         assertEquals("Look at @Ep 34  please", updated)
         assertEquals(15, cursor)
     }
+
+    // ANZ -->
+    @Test
+    fun `filterSuggestions returns all 11 episodes instead of truncating at 8`() {
+        val elevenEpisodes = (1..11).map { ep ->
+            CommentEpisodeOption(ep, "Episode $ep", seen = false, episodeId = ep.toLong())
+        }
+
+        val bareAt = CommentMentionMatcher.filterSuggestions(
+            query = "",
+            episodes = elevenEpisodes,
+            currentEpisodeNumber = 1,
+            replyTargetUsername = null,
+            threads = emptyList(),
+        )
+        assertEquals(11, bareAt.size)
+        assertEquals("@Ep 1", bareAt.first().primaryLabel)
+        assertEquals("@Ep 11", bareAt.last().primaryLabel)
+
+        val epQuery = CommentMentionMatcher.filterSuggestions(
+            query = "ep",
+            episodes = elevenEpisodes,
+            currentEpisodeNumber = 1,
+            replyTargetUsername = null,
+            threads = emptyList(),
+        )
+        assertEquals(11, epQuery.size)
+        assertEquals("@Ep 11", epQuery.last().primaryLabel)
+    }
+    // ANZ <--
 }
