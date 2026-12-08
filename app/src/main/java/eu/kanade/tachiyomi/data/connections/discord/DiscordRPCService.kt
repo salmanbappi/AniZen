@@ -51,7 +51,16 @@ class DiscordRPCService : Service() {
                     if (current != null) {
                         val refreshed = connectionsManager.discord.ensureFreshToken(current)
                         if (refreshed != null) {
-                            DiscordRPC(refreshed.token, connectionsPreferences.discordRPCStatus().get()).connect()
+                            val clientRpc = DiscordRPC(refreshed.token, connectionsPreferences.discordRPCStatus().get())
+                            if (clientRpc.connect().isSuccess) {
+                                rpc = clientRpc
+                                val pending = pendingPlayerData
+                                if (pending != null) {
+                                    setPlayerActivity(this@DiscordRPCService, pending)
+                                } else {
+                                    setAnimeScreen(this@DiscordRPCService, lastUsedScreen)
+                                }
+                            }
                         } else {
                             connectionsPreferences.enableDiscordRPC().set(false)
                             stopSelf()
@@ -75,7 +84,12 @@ class DiscordRPCService : Service() {
                         return@launchIO
                     }
                     rpc = clientRpc
-                    setAnimeScreen(this@DiscordRPCService, lastUsedScreen)
+                    val pending = pendingPlayerData
+                    if (pending != null) {
+                        setPlayerActivity(this@DiscordRPCService, pending)
+                    } else {
+                        setAnimeScreen(this@DiscordRPCService, lastUsedScreen)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error setting screen: ${e.message}", e)
                     stopSelf()
@@ -92,10 +106,21 @@ class DiscordRPCService : Service() {
         // ANZ -->
         DiscordSocialSdk.onTokenExpirationListener = null
         // ANZ <--
+        pendingPlayerData = null
         rpc?.closeRPC() // Check for null before closing
         rpc = null
         super.onDestroy()
     }
+
+    // ANZ -->
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        pendingPlayerData = null
+        rpc?.closeRPC()
+        rpc = null
+        stopSelf()
+    }
+    // ANZ <--
 
     override fun onBind(intent: Intent): IBinder? {
         return null
@@ -187,6 +212,10 @@ class DiscordRPCService : Service() {
         private var lastCustomDetails: String? = null
         private var lastCustomState: String? = null
         private var lastPlayerData: PlayerData? = null
+        // ANZ -->
+        @Volatile
+        private var pendingPlayerData: PlayerData? = null
+        // ANZ <--
         private var isIncognitoActive: Boolean = false
 
         private fun isIncognitoModeActive(incognitoMode: Boolean = false): Boolean {
@@ -212,6 +241,12 @@ class DiscordRPCService : Service() {
                 return
             }
             isIncognitoActive = false
+
+            // ANZ -->
+            if (discordScreen != DiscordScreen.VIDEO) {
+                pendingPlayerData = null
+            }
+            // ANZ <--
 
             if (discordScreen == lastUsedScreen &&
                 customDetails == lastCustomDetails &&
@@ -279,8 +314,10 @@ class DiscordRPCService : Service() {
 
             val details = when {
                 customDetails != null -> customDetails
-                customMessage.isNotBlank() -> customMessage
+                // ANZ -->
                 discordScreen == DiscordScreen.VIDEO -> playerData.animeTitle ?: appName
+                // ANZ <--
+                customMessage.isNotBlank() -> customMessage
                 else -> context.getString(discordScreen.details)
             }
 
@@ -452,7 +489,11 @@ class DiscordRPCService : Service() {
             context: Context,
             playerData: PlayerData = PlayerData(),
         ) {
-            if (rpc == null || playerData.thumbnailUrl == null || playerData.animeId == null) return
+            // ANZ -->
+            if (playerData.animeId == null) return
+            pendingPlayerData = playerData
+            if (rpc == null) return
+            // ANZ <--
 
             try { // Wrap in try-catch
                 val categories = getCategories(playerData.animeId)

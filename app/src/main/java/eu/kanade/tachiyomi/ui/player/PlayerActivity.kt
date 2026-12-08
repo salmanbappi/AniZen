@@ -540,7 +540,11 @@ class PlayerActivity : BaseActivity() {
         // ANK <--
 
         // AM (DISCORD) -->
-        updateDiscordRPC(exitingPlayer = true)
+        // ANZ -->
+        if (!isInPictureInPictureMode) {
+            updateDiscordRPC(exitingPlayer = true)
+        }
+        // ANZ <--
         // <-- AM (DISCORD)
 
         // ANZ -->
@@ -564,7 +568,11 @@ class PlayerActivity : BaseActivity() {
         castManager.maintainCastSessionBackground()
 
         // AM (DISCORD) -->
-        updateDiscordRPC(exitingPlayer = true)
+        // ANZ -->
+        if (!isInPictureInPictureMode) {
+            updateDiscordRPC(exitingPlayer = true)
+        }
+        // ANZ <--
         // <-- AM (DISCORD)
 
         if (isInPictureInPictureMode) {
@@ -950,6 +958,7 @@ class PlayerActivity : BaseActivity() {
                 player.isExiting = false
                 // ANZ -->
                 viewModel.restoreAspectRatio()
+                updateDiscordRPC(exitingPlayer = false)
                 // ANZ <--
             }
             MPV.mpvEvent.MPV_EVENT_END_FILE -> {
@@ -1658,6 +1667,7 @@ class PlayerActivity : BaseActivity() {
         viewModel.checkFileLoaded()
         // ANZ -->
         viewModel.restoreAspectRatio()
+        updateDiscordRPC(exitingPlayer = false)
         // ANZ <--
 
         // aniSkip stuff
@@ -1765,17 +1775,13 @@ class PlayerActivity : BaseActivity() {
                     val (startTime, endTime) = if (isPaused) {
                         Pair(0L, 0L)
                     } else {
-                        val currentPosition = (viewModel.pos.value ?: 0).toLong() * 1000
-                        val duration = (viewModel.duration.value ?: 1440).toLong() * 1000
-
-                        val startTimestamp = Calendar.getInstance().apply {
-                            timeInMillis = System.currentTimeMillis() - currentPosition
-                        }
-                        val endTimestamp = Calendar.getInstance().apply {
-                            timeInMillis = startTimestamp.timeInMillis
-                            add(Calendar.MILLISECOND, duration.toInt())
-                        }
-                        Pair(startTimestamp.timeInMillis, endTimestamp.timeInMillis)
+                        // ANZ -->
+                        val currentPositionMs = (viewModel.pos.value ?: 0).coerceAtLeast(0).toLong() * 1000L
+                        val durationSec = viewModel.duration.value ?: 0
+                        val startMs = System.currentTimeMillis() - currentPositionMs
+                        val endMs = if (durationSec > 0) startMs + durationSec.toLong() * 1000L else null
+                        Pair(startMs, endMs)
+                        // ANZ <--
                     }
 
                     val formattedEpisodeNumber = if (connectionsPreferences.useChapterTitles().get()) {
