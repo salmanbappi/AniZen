@@ -217,6 +217,7 @@ void ensureSdkInitializedLocked() {
 
     g_running.store(true);
     g_sdkThread = std::thread([]() {
+        ScopedJniEnv threadJni;
         while (g_running.load()) {
             std::queue<std::function<void()>> localTasks;
             {

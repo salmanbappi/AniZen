@@ -247,13 +247,25 @@ object DiscordSocialSdk {
         }
     }
 
+    @JvmStatic
     private external fun nativeInit()
+
+    @JvmStatic
     private external fun nativeAuthorize(applicationId: Long)
+
+    @JvmStatic
     private external fun nativeConnectWithToken(accessToken: String, statusCode: Int)
+
+    @JvmStatic
     private external fun nativeRefreshToken(applicationId: Long, refreshToken: String)
+
+    @JvmStatic
     private external fun nativeRevokeToken(applicationId: Long, token: String)
+
+    @JvmStatic
     private external fun nativeSetOnlineStatus(statusCode: Int)
 
+    @JvmStatic
     @Suppress("LongParameterList")
     private external fun nativeUpdateRichPresence(
         activityType: Int,
@@ -271,8 +283,14 @@ object DiscordSocialSdk {
         button2Label: String?,
         button2Url: String?,
     )
+
+    @JvmStatic
     private external fun nativeClearRichPresence()
+
+    @JvmStatic
     private external fun nativeGetCurrentUser(): Array<String>?
+
+    @JvmStatic
     private external fun nativeDisconnect()
 
     private const val ACTIVITY_TYPE_WATCHING = 3
