@@ -56,6 +56,12 @@
 -keep class eu.kanade.tachiyomi.AppInfo { public protected *; }
 -keep class eu.kanade.tachiyomi.torrentutils.** { public protected *; }
 
+# ANZ -->
+# Discord Social SDK (AAR + JNI bridge callbacks)
+-keep class com.discord.socialsdk.** { *; }
+-keepclassmembers class eu.kanade.tachiyomi.data.connections.discord.DiscordSocialSdk { *; }
+# ANZ <--
+
 # Debug functions
 -keep,allowoptimization class exh.debug.DebugFunctions { public *; }
 

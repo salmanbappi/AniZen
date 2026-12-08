@@ -25,12 +25,18 @@ import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.update
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.storage.displayablePath
+import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.LazyColumnWithAction
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 class CreateBackupScreen : Screen() {
 
@@ -70,11 +76,32 @@ class CreateBackupScreen : Screen() {
                 actionEnabled = state.options.canCreate(),
                 onClickAction = {
                     if (!BackupCreateJob.isManualJobRunning(context)) {
-                        try {
-                            chooseBackupDir.launch(BackupCreator.getFilename())
-                        } catch (e: ActivityNotFoundException) {
-                            context.toast(MR.strings.file_picker_error)
+                        // ANZ -->
+                        val filename = BackupCreator.getFilename()
+                        val createDocIntent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/*")
+                        val fallbackCreate = {
+                            val storageManager = Injekt.get<StorageManager>()
+                            val file = StorageManager.createFallbackBackupFile(context, storageManager, filename)
+                            if (file != null) {
+                                model.createBackup(context, file.uri)
+                                context.toast(context.stringResource(AMR.strings.backup_saved_to, file.displayablePath(context)))
+                                navigator.pop()
+                            } else {
+                                context.toast(MR.strings.file_picker_error)
+                            }
                         }
+                        if (StorageManager.isFilePickerAvailable(context, createDocIntent)) {
+                            try {
+                                chooseBackupDir.launch(filename)
+                            } catch (_: ActivityNotFoundException) {
+                                fallbackCreate()
+                            }
+                        } else {
+                            fallbackCreate()
+                        }
+                        // ANZ <--
                     } else {
                         context.toast(MR.strings.backup_in_progress)
                     }

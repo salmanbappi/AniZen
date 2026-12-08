@@ -1,29 +1,37 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -35,7 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.hippo.unifile.UniFile
@@ -73,6 +86,7 @@ import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.domain.storage.service.StorageManager.Companion.allowAccessStorage
 import tachiyomi.domain.storage.service.StorageManager.Companion.directoryAccessible
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -215,6 +229,7 @@ object SettingsDataScreen : SearchableSettings {
         )
     }
 
+    @Suppress("MagicNumber")
     @Composable
     private fun getBackupAndRestoreGroup(backupPreferences: BackupPreferences): Preference.PreferenceGroup {
         val context = LocalContext.current
@@ -237,6 +252,103 @@ object SettingsDataScreen : SearchableSettings {
 
             navigator.push(RestoreBackupScreen(it.toString()))
         }
+
+        // ANZ -->
+        val openDocumentBackup = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) {
+            if (it == null) {
+                context.toast(MR.strings.file_null_uri_error)
+                return@rememberLauncherForActivityResult
+            }
+
+            navigator.push(RestoreBackupScreen(it.toString()))
+        }
+
+        var showBackupPickerDialog by remember { mutableStateOf(false) }
+
+        if (showBackupPickerDialog) {
+            val storageManager = remember { Injekt.get<StorageManager>() }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var refreshTrigger by remember { mutableIntStateOf(0) }
+            var hasStoragePermission by remember {
+                mutableStateOf(StorageManager.hasManageExternalStoragePermission(context))
+            }
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        hasStoragePermission = StorageManager.hasManageExternalStoragePermission(context)
+                        refreshTrigger++
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            val backupFiles = remember(refreshTrigger) {
+                StorageManager.findBackupFiles(context, storageManager)
+            }
+
+            AlertDialog(
+                onDismissRequest = { showBackupPickerDialog = false },
+                title = { Text(stringResource(MR.strings.file_select_backup)) },
+                text = {
+                    if (backupFiles.isEmpty()) {
+                        Text(stringResource(AMR.strings.backup_picker_empty))
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 320.dp),
+                        ) {
+                            items(backupFiles, key = { it.uri.toString() }) { file ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showBackupPickerDialog = false
+                                            navigator.push(RestoreBackupScreen(file.uri.toString()))
+                                        }
+                                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                                ) {
+                                    Text(
+                                        text = file.name.orEmpty(),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = file.displayablePath(context),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (!hasStoragePermission) {
+                        TextButton(
+                            onClick = {
+                                StorageManager.requestManageExternalStoragePermission(context)
+                            },
+                        ) {
+                            Text(stringResource(AMR.strings.backup_picker_grant_storage))
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBackupPickerDialog = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+        // ANZ <--
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_backup),
@@ -270,8 +382,29 @@ object SettingsDataScreen : SearchableSettings {
                                                 context.toast(MR.strings.restore_miui_warning)
                                             }
 
-                                            // no need to catch because it's wrapped with a chooser
-                                            chooseBackup.launch("*/*")
+                                            // ANZ -->
+                                            val getContentIntent = Intent(Intent.ACTION_GET_CONTENT)
+                                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                                .setType("*/*")
+                                            val openDocIntent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                                .setType("*/*")
+                                            try {
+                                                when {
+                                                    StorageManager.isFilePickerAvailable(context, getContentIntent) -> {
+                                                        chooseBackup.launch("*/*")
+                                                    }
+                                                    StorageManager.isFilePickerAvailable(context, openDocIntent) -> {
+                                                        openDocumentBackup.launch(arrayOf("*/*"))
+                                                    }
+                                                    else -> {
+                                                        showBackupPickerDialog = true
+                                                    }
+                                                }
+                                            } catch (_: ActivityNotFoundException) {
+                                                showBackupPickerDialog = true
+                                            }
+                                            // ANZ <--
                                         } else {
                                             context.toast(MR.strings.restore_in_progress)
                                         }

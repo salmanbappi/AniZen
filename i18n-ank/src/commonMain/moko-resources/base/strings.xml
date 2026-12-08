@@ -278,4 +278,13 @@
 
     <!-- Comments -->
     <string name="action_comments">Comments</string>
+
+    <!-- TV Backup Picker -->
+    <string name="backup_picker_empty">No backup files (.tachibk or .proto.gz) found. Place a backup in your Download or autobackup folder.</string>
+    <string name="backup_picker_grant_storage">Grant storage access</string>
+    <string name="backup_saved_to">Backup saved to %s</string>
+
+    <!-- Discord Social SDK -->
+    <string name="connections_discord_info_official">Connect your Discord account via official Discord OAuth2 (PKCE). Your tokens are stored locally and %s does not share them anywhere else.</string>
+    <string name="discord_oauth_connecting">Connecting with Discord…</string>
 </resources>

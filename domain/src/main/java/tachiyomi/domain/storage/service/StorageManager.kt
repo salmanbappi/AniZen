@@ -221,10 +221,7 @@ class StorageManager(
         ) {
             try {
                 val documentTreeIntent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                // Fire TV devices are not allowed to use SAF, see https://developer.amazon.com/docs/fire-tv/storage-dev-guidelines.html
-                // It's also not possible to check if the SAF intent is available on Fire TV devices,
-                // as it will always return true, but the intent will fail to launch.
-                if (DeviceUtil.isFireTV || !isIntentAvailable(context, documentTreeIntent)) {
+                if (!isFilePickerAvailable(context, documentTreeIntent)) {
                     handleStoragePermission(context, storageDirPref)
                 } else {
                     pickStorageLocation()
@@ -232,6 +229,16 @@ class StorageManager(
             } catch (e: ActivityNotFoundException) {
                 fallbackToScopedStorage(context, storageDirPref)
             }
+        }
+
+        /**
+         * Check if a SAF file/folder picker intent is available and not a Fire TV / Android TV stub.
+         */
+        fun isFilePickerAvailable(context: Context, intent: Intent): Boolean {
+            // Fire TV devices are not allowed to use SAF, see https://developer.amazon.com/docs/fire-tv/storage-dev-guidelines.html
+            // It's also not possible to check if the SAF intent is available on Fire TV devices,
+            // as it will always return true, but the intent will fail to launch.
+            return !DeviceUtil.isFireTV && isIntentAvailable(context, intent)
         }
 
         /**
@@ -248,7 +255,7 @@ class StorageManager(
             }
         }
 
-        private fun hasManageExternalStoragePermission(context: Context): Boolean {
+        fun hasManageExternalStoragePermission(context: Context): Boolean {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Environment.isExternalStorageManager()
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -260,7 +267,7 @@ class StorageManager(
             }
         }
 
-        private fun requestManageExternalStoragePermission(context: Context) {
+        fun requestManageExternalStoragePermission(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 try {
                     val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
@@ -284,6 +291,77 @@ class StorageManager(
                     1001,
                 )
             }
+        }
+
+        /**
+         * Scan accessible storage locations for backup files (.tachibk, .proto.gz) when SAF is unavailable.
+         */
+        fun findBackupFiles(context: Context, storageManager: StorageManager): List<UniFile> {
+            val results = LinkedHashMap<String, UniFile>()
+
+            fun collectFromUniDir(dir: UniFile?) {
+                if (dir == null || !dir.isDirectory) return
+                dir.listFiles().orEmpty()
+                    .filter { it.isFile && isBackupFilename(it.name) }
+                    .forEach { file ->
+                        val key = file.uri.toString()
+                        results.putIfAbsent(key, file)
+                    }
+            }
+
+            fun collectFromFileDir(dir: File?, depth: Int) {
+                if (dir == null || !dir.isDirectory || !dir.canRead()) return
+                dir.listFiles()?.forEach { child ->
+                    if (child.isFile && isBackupFilename(child.name)) {
+                        UniFile.fromFile(child)?.let { uni ->
+                            results.putIfAbsent(uni.uri.toString(), uni)
+                        }
+                    } else if (child.isDirectory && depth > 0 && !child.name.startsWith(".")) {
+                        collectFromFileDir(child, depth - 1)
+                    }
+                }
+            }
+
+            collectFromUniDir(storageManager.getAutomaticBackupsDirectory())
+            collectFromUniDir(storageManager.getBaseDirectory())
+            context.getExternalFilesDir(null)?.let { collectFromFileDir(it, depth = 2) }
+
+            if (hasManageExternalStoragePermission(context)) {
+                @Suppress("DEPRECATION")
+                val externalRoot = Environment.getExternalStorageDirectory()
+                collectFromFileDir(externalRoot, depth = 2)
+            }
+
+            return results.values.sortedByDescending { it.lastModified() }
+        }
+
+        /**
+         * Create a backup file in the automatic backups directory or Downloads when SAF CreateDocument is unavailable.
+         */
+        fun createFallbackBackupFile(
+            context: Context,
+            storageManager: StorageManager,
+            filename: String,
+        ): UniFile? {
+            storageManager.getAutomaticBackupsDirectory()?.createFile(filename)?.let { return it }
+
+            if (hasManageExternalStoragePermission(context)) {
+                @Suppress("DEPRECATION")
+                val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (downloadsDir.exists() || downloadsDir.mkdirs()) {
+                    UniFile.fromFile(File(downloadsDir, filename))?.let { return it }
+                }
+            }
+
+            val fallbackDir = File(context.getExternalFilesDir(null), AUTOMATIC_BACKUPS_PATH)
+            if (!fallbackDir.exists()) fallbackDir.mkdirs()
+            return UniFile.fromFile(File(fallbackDir, filename))
+        }
+
+        private fun isBackupFilename(name: String?): Boolean {
+            if (name.isNullOrBlank()) return false
+            val lower = name.lowercase()
+            return lower.endsWith(".tachibk") || lower.endsWith(".proto.gz")
         }
 
         /**

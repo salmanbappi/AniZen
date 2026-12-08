@@ -1,41 +1,30 @@
 // AM (DISCORD) -->
-// Original library from https://github.com/dead8309/KizzyRPC (Thank you)
-// Thank you to the 最高 man for the refactored and simplified code
-// https://github.com/saikou-app/saikou
+// ANZ -->
 package eu.kanade.tachiyomi.data.connections.discord
 
 /**
- * DiscordRPC is a class that implements Discord Rich Presence functionality using WebSockets.
- * @param token discord account token
+ * DiscordRPC delegates Rich Presence updates to the official Discord Social SDK.
  */
-class DiscordRPC(val token: String, val status: String) {
-    private val discordWebSocket: DiscordWebSocket = DiscordWebSocketImpl(token)
-    private var rpc: Presence? = null
+class DiscordRPC(val token: String, val status: Int) {
 
-    /**
-     * Closes the Rich Presence connection.
-     */
-    fun closeRPC() {
-        discordWebSocket.close()
+    suspend fun connect(): Result<Unit> {
+        return DiscordSocialSdk.connectWithToken(token, status)
     }
 
-    /**
-     * Sets the activity for the Rich Presence.
-     * @param activity the activity to set.
-     * @param since the activity start time.
-     */
-    suspend fun updateRPC(
-        activity: Activity?,
-        since: Long? = null,
-    ) {
-        rpc = Presence(
-            activities = if (activity != null) listOf(activity) else emptyList(),
-            afk = true,
-            since = since,
-            status = status,
-        )
+    fun closeRPC() {
+        DiscordSocialSdk.disconnect()
+    }
 
-        rpc?.let { discordWebSocket.sendActivity(it) }
+    fun updateRPC(
+        activity: Activity?,
+        @Suppress("UNUSED_PARAMETER") since: Long? = null,
+    ) {
+        if (activity != null) {
+            DiscordSocialSdk.updateRichPresence(activity)
+        } else {
+            DiscordSocialSdk.clearRichPresence()
+        }
     }
 }
+// ANZ <--
 // <-- AM (DISCORD)

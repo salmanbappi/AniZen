@@ -21,13 +21,10 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
-import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.serialization.json.Json
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category.Companion.UNCATEGORIZED_ID
 import uy.kohesive.injekt.Injekt
@@ -43,29 +40,58 @@ class DiscordRPCService : Service() {
     @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
-        val token = connectionsPreferences.connectionsToken(connectionsManager.discord).get()
-        val status = when (connectionsPreferences.discordRPCStatus().get()) {
-            -1 -> "dnd"
-            0 -> "idle"
-            else -> "online"
-        }
-        rpc = if (token.isNotBlank()) DiscordRPC(token, status) else null
-        if (rpc != null) {
+        // ANZ -->
+        val activeAccount = connectionsManager.discord.getActiveAccount()
+        val statusCode = connectionsPreferences.discordRPCStatus().get()
+        if (activeAccount != null && activeAccount.refreshToken.isNotBlank()) {
+            notification(this)
+            DiscordSocialSdk.onTokenExpirationListener = {
+                launchIO {
+                    val current = connectionsManager.discord.getActiveAccount()
+                    if (current != null) {
+                        val refreshed = connectionsManager.discord.ensureFreshToken(current)
+                        if (refreshed != null) {
+                            DiscordRPC(refreshed.token, connectionsPreferences.discordRPCStatus().get()).connect()
+                        } else {
+                            connectionsPreferences.enableDiscordRPC().set(false)
+                            stopSelf()
+                        }
+                    }
+                }
+            }
             launchIO {
                 try {
+                    val freshAccount = connectionsManager.discord.ensureFreshToken(activeAccount)
+                    if (freshAccount == null) {
+                        connectionsPreferences.enableDiscordRPC().set(false)
+                        stopSelf()
+                        return@launchIO
+                    }
+                    val clientRpc = DiscordRPC(freshAccount.token, statusCode)
+                    val connected = clientRpc.connect()
+                    if (connected.isFailure) {
+                        Log.e(TAG, "Discord Social SDK connect failed: ${connected.exceptionOrNull()?.message}")
+                        stopSelf()
+                        return@launchIO
+                    }
+                    rpc = clientRpc
                     setAnimeScreen(this@DiscordRPCService, lastUsedScreen)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error setting screen: ${e.message}", e)
+                    stopSelf()
                 }
             }
-            notification(this)
         } else {
             stopSelf()
             connectionsPreferences.enableDiscordRPC().set(false)
         }
+        // ANZ <--
     }
     override fun onDestroy() {
         NotificationReceiver.dismissNotification(this, Notifications.ID_DISCORD_RPC)
+        // ANZ -->
+        DiscordSocialSdk.onTokenExpirationListener = null
+        // ANZ <--
         rpc?.closeRPC() // Check for null before closing
         rpc = null
         super.onDestroy()
@@ -77,8 +103,8 @@ class DiscordRPCService : Service() {
 
     // ANZ -->
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val token = connectionsPreferences.connectionsToken(connectionsManager.discord).get()
-        if (!connectionsPreferences.enableDiscordRPC().get() || token.isBlank()) {
+        val activeAccount = connectionsManager.discord.getActiveAccount()
+        if (!connectionsPreferences.enableDiscordRPC().get() || activeAccount == null || activeAccount.refreshToken.isBlank()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -156,13 +182,6 @@ class DiscordRPCService : Service() {
                     value
                 }
             }
-        private const val MP_PREFIX = "mp:"
-        private const val EXTERNAL_PREFIX = "external/"
-        private val json = Json {
-            encodeDefaults = true
-            allowStructuredMapKeys = true
-            ignoreUnknownKeys = true
-        }
         private const val TAG = "DiscordRPCService"
 
         private var lastCustomDetails: String? = null
@@ -220,20 +239,17 @@ class DiscordRPCService : Service() {
                     smallImageUri = smallImageUri ?: DiscordScreen.APP.imageUrl,
                 )
             } else {
-                withIOContext {
-                    val rpcExternalAsset = getRPCExternalAsset()
-                    val appLogoUri = getDiscordThumbnail(rpcExternalAsset, DiscordScreen.APP.imageUrl, false)
-
-                    updateDiscordRPC(
-                        context = context,
-                        playerData = playerData,
-                        discordScreen = discordScreen,
-                        customDetails = customDetails,
-                        customState = customState,
-                        largeImageUri = appLogoUri,
-                        smallImageUri = null,
-                    )
-                }
+                // ANZ -->
+                updateDiscordRPC(
+                    context = context,
+                    playerData = playerData,
+                    discordScreen = discordScreen,
+                    customDetails = customDetails,
+                    customState = customState,
+                    largeImageUri = DiscordScreen.APP.imageUrl,
+                    smallImageUri = null,
+                )
+                // ANZ <--
             }
         }
 
@@ -316,11 +332,13 @@ class DiscordRPCService : Service() {
                     state = state,
                     type = 3,
                     timestamps = timestamps,
+                    // ANZ -->
                     assets = Activity.Assets(
-                        largeImage = finalLargeImage.fixDiscordImage(),
-                        smallImage = finalSmallImage?.fixDiscordImage(),
+                        largeImage = finalLargeImage,
+                        smallImage = finalSmallImage,
                         smallText = context.getString(DiscordScreen.APP.text),
                     ),
+                    // ANZ <--
                     buttons = buttons,
                     metadata = metadata,
                 ),
@@ -384,24 +402,18 @@ class DiscordRPCService : Service() {
                     state = state,
                     type = 3,
                     timestamps = Activity.Timestamps(start = sinceTime),
+                    // ANZ -->
                     assets = Activity.Assets(
-                        largeImage = imageUrl.fixDiscordImage(),
-                        smallImage = DiscordScreen.APP.imageUrl.fixDiscordImage(),
+                        largeImage = imageUrl,
+                        smallImage = DiscordScreen.APP.imageUrl,
                         smallText = context.getString(DiscordScreen.APP.text),
                     ),
+                    // ANZ <--
                     buttons = buttons,
                     metadata = metadata,
                 ),
                 since = since,
             )
-        }
-
-        private fun String.fixDiscordImage(): String {
-            if (this.startsWith(MP_PREFIX)) return this
-            if (this.startsWith(EXTERNAL_PREFIX)) return "$MP_PREFIX$this"
-            if (this.startsWith("https://")) return "${MP_PREFIX}${EXTERNAL_PREFIX}https/${this.removePrefix("https://")}"
-            if (this.startsWith("http://")) return "${MP_PREFIX}${EXTERNAL_PREFIX}http/${this.removePrefix("http://")}"
-            return "$MP_PREFIX$this"
         }
 
         @Suppress("SwallowedException", "TooGenericExceptionCaught")
@@ -419,21 +431,17 @@ class DiscordRPCService : Service() {
                 val displayTitle = animeTitle.takeUnless { discordIncognito }
                 val displayThumbnail = if (discordIncognito) null else thumbnailUrl
 
-                withIOContext {
-                    val rpcExternalAsset = getRPCExternalAsset()
-                    val animeThumbnail = getDiscordThumbnail(rpcExternalAsset, displayThumbnail, discordIncognito)
-                    val appLogoUri = getDiscordThumbnail(rpcExternalAsset, DiscordScreen.APP.imageUrl, false)
-
-                    setAnimeScreen(
-                        context = context,
-                        discordScreen = DiscordScreen.DETAILS,
-                        playerData = PlayerData(
-                            animeTitle = displayTitle,
-                            thumbnailUrl = animeThumbnail,
-                        ),
-                        smallImageUri = appLogoUri,
-                    )
-                }
+                // ANZ -->
+                setAnimeScreen(
+                    context = context,
+                    discordScreen = DiscordScreen.DETAILS,
+                    playerData = PlayerData(
+                        animeTitle = displayTitle,
+                        thumbnailUrl = displayThumbnail,
+                    ),
+                    smallImageUri = DiscordScreen.APP.imageUrl,
+                )
+                // ANZ <--
             } catch (e: Exception) {
                 Log.e(TAG, "Error setting anime details activity: ${e.message}", e)
             }
@@ -454,27 +462,21 @@ class DiscordRPCService : Service() {
                 val episodeNumber = getFormattedEpisodeNumber(playerData, discordIncognito)
                 val (startTime, end) = getTimestamps(playerData)
 
-                withIOContext {
-                    val rpcExternalAsset = getRPCExternalAsset() // Get RPCExternalAsset
-                    val animeThumbnail =
-                        getDiscordThumbnail(rpcExternalAsset, playerData.thumbnailUrl, discordIncognito)
-                    val appLogoUri =
-                        getDiscordThumbnail(rpcExternalAsset, DiscordScreen.APP.imageUrl, false)
-
-                    setAnimeScreen(
-                        context = context,
-                        discordScreen = DiscordScreen.VIDEO,
-                        playerData = PlayerData(
-                            animeTitle = animeTitle,
-                            episodeNumber = episodeNumber,
-                            thumbnailUrl = animeThumbnail,
-                            startTimestamp = startTime,
-                            endTimestamp = end,
-                            isPaused = playerData.isPaused,
-                        ),
-                        smallImageUri = appLogoUri,
-                    )
-                }
+                // ANZ -->
+                setAnimeScreen(
+                    context = context,
+                    discordScreen = DiscordScreen.VIDEO,
+                    playerData = PlayerData(
+                        animeTitle = animeTitle,
+                        episodeNumber = episodeNumber,
+                        thumbnailUrl = if (discordIncognito) null else playerData.thumbnailUrl,
+                        startTimestamp = startTime,
+                        endTimestamp = end,
+                        isPaused = playerData.isPaused,
+                    ),
+                    smallImageUri = DiscordScreen.APP.imageUrl,
+                )
+                // ANZ <--
             } catch (e: Exception) {
                 Log.e(TAG, "Error setting player activity: ${e.message}", e)
             }
@@ -493,21 +495,17 @@ class DiscordRPCService : Service() {
                 val mangaTitle = readerData.mangaTitle.takeUnless { discordIncognito }
                 val chapterNumber = getFormattedChapterNumber(readerData, discordIncognito)
 
-                withIOContext {
-                    val rpcExternalAsset = getRPCExternalAsset() // Get rpcExternalAsset
-                    val mangaThumbnail =
-                        getDiscordThumbnail(rpcExternalAsset, readerData.thumbnailUrl, discordIncognito)
-
-                    setMangaScreen(
-                        context = context,
-                        discordScreen = DiscordScreen.MANGA,
-                        readerData = ReaderData(
-                            mangaTitle = mangaTitle,
-                            chapterNumber = chapterNumber,
-                            thumbnailUrl = mangaThumbnail,
-                        ),
-                    )
-                }
+                // ANZ -->
+                setMangaScreen(
+                    context = context,
+                    discordScreen = DiscordScreen.MANGA,
+                    readerData = ReaderData(
+                        mangaTitle = mangaTitle,
+                        chapterNumber = chapterNumber,
+                        thumbnailUrl = if (discordIncognito) null else readerData.thumbnailUrl,
+                    ),
+                )
+                // ANZ <--
             } catch (e: Exception) {
                 Log.e(TAG, "Error setting reader activity: ${e.message}", e)
             }
@@ -554,32 +552,6 @@ class DiscordRPCService : Service() {
             val startTime = playerData.startTimestamp ?: System.currentTimeMillis()
             val end = playerData.endTimestamp
             return Pair(startTime, end)
-        }
-
-        private suspend fun getRPCExternalAsset(): RPCExternalAsset {
-            val connectionsManager: ConnectionsManager by injectLazy()
-            val networkService: NetworkHelper by injectLazy()
-            val client = networkService.client
-            return RPCExternalAsset(
-                applicationId = RICH_PRESENCE_APPLICATION_ID,
-                token = connectionsPreferences.connectionsToken(connectionsManager.discord).get(),
-                client = client,
-                json = json,
-            )
-        }
-        private suspend fun getDiscordThumbnail(
-            rpcExternalAsset: RPCExternalAsset,
-            thumbnailUrl: String?,
-            incognito: Boolean,
-        ): String? {
-            if (incognito || thumbnailUrl == null) return null
-
-            return try {
-                rpcExternalAsset.getDiscordUri(thumbnailUrl)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error getting Discord URI: ${e.message}", e)
-                null
-            }
         }
     }
 }
