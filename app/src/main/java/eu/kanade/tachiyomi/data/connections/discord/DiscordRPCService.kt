@@ -215,9 +215,11 @@ class DiscordRPCService : Service() {
         private var lastCustomDetails: String? = null
         private var lastCustomState: String? = null
         private var lastPlayerData: PlayerData? = null
+
         // ANZ -->
         @Volatile
         private var pendingPlayerData: PlayerData? = null
+
         // ANZ <--
         private var isIncognitoActive: Boolean = false
 
