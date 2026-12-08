@@ -253,6 +253,7 @@ object DiscordSocialSdk {
     private external fun nativeRefreshToken(applicationId: Long, refreshToken: String)
     private external fun nativeRevokeToken(applicationId: Long, token: String)
     private external fun nativeSetOnlineStatus(statusCode: Int)
+
     @Suppress("LongParameterList")
     private external fun nativeUpdateRichPresence(
         activityType: Int,

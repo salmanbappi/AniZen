@@ -17,6 +17,7 @@ const val RICH_PRESENCE_TAG = "discord_rpc"
 
 // Constant for application id
 const val RICH_PRESENCE_APPLICATION_ID = "1471263338934566972"
+
 // ANZ -->
 const val RICH_PRESENCE_APPLICATION_ID_LONG = 1471263338934566972L
 // ANZ <--
