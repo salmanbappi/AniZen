@@ -208,6 +208,7 @@ class DiscordRPCService : Service() {
                 }
             }
         private const val TAG = "DiscordRPCService"
+
         // ANZ -->
         private const val MAX_IMAGE_URL_LENGTH = 256
         // ANZ <--
