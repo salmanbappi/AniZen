@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -76,6 +77,7 @@ data class CommentRowCallbacks(
     val onEdit: (DantotsuComment) -> Unit,
     // ANZ -->
     val onDelete: (DantotsuComment) -> Unit,
+    val onBan: (DantotsuComment) -> Unit,
     // ANZ <--
     val onCopy: (String) -> Unit,
     val onReport: (DantotsuComment) -> Unit,
@@ -112,6 +114,9 @@ private const val AVATAR_ICON_RATIO = 0.6f
 fun CommentThreadItem(
     thread: CommentThreadUi,
     currentUserId: String?,
+    // ANZ -->
+    canModerate: Boolean = false,
+    // ANZ <--
     blurProfanity: Boolean,
     callbacks: CommentRowCallbacks,
     modifier: Modifier = Modifier,
@@ -170,6 +175,9 @@ fun CommentThreadItem(
                     CommentNodeContent(
                         comment = thread.comment,
                         currentUserId = currentUserId,
+                        // ANZ -->
+                        canModerate = canModerate,
+                        // ANZ <--
                         blurProfanity = blurProfanity,
                         callbacks = callbacks,
                     )
@@ -183,6 +191,9 @@ fun CommentThreadItem(
                         isLastBranch = false,
                         lineColor = lineColor,
                         currentUserId = currentUserId,
+                        // ANZ -->
+                        canModerate = canModerate,
+                        // ANZ <--
                         blurProfanity = blurProfanity,
                         callbacks = callbacks,
                     )
@@ -311,6 +322,9 @@ private fun ThreadedReplyRow(
     isLastBranch: Boolean,
     lineColor: Color,
     currentUserId: String?,
+    // ANZ -->
+    canModerate: Boolean,
+    // ANZ <--
     blurProfanity: Boolean,
     callbacks: CommentRowCallbacks,
 ) {
@@ -336,6 +350,9 @@ private fun ThreadedReplyRow(
                 CommentNodeContent(
                     comment = reply,
                     currentUserId = currentUserId,
+                    // ANZ -->
+                    canModerate = canModerate,
+                    // ANZ <--
                     blurProfanity = blurProfanity,
                     callbacks = callbacks,
                 )
@@ -474,6 +491,9 @@ private fun ThreadFooterActionButton(
 private fun CommentNodeContent(
     comment: DantotsuComment,
     currentUserId: String?,
+    // ANZ -->
+    canModerate: Boolean,
+    // ANZ <--
     blurProfanity: Boolean,
     callbacks: CommentRowCallbacks,
 ) {
@@ -534,6 +554,9 @@ private fun CommentNodeContent(
                 CommentOverflowMenu(
                     comment = comment,
                     isOwner = isOwner,
+                    // ANZ -->
+                    canModerate = canModerate,
+                    // ANZ <--
                     expanded = menuExpanded,
                     onExpandedChange = { menuExpanded = it },
                     callbacks = callbacks,
@@ -572,6 +595,7 @@ private fun CommentNodeContent(
 private fun CommentOverflowMenu(
     comment: DantotsuComment,
     isOwner: Boolean,
+    canModerate: Boolean,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     callbacks: CommentRowCallbacks,
@@ -656,6 +680,50 @@ private fun CommentOverflowMenu(
                         callbacks.onReport(comment)
                     },
                 )
+                if (canModerate) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "Delete",
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            onExpandedChange(false)
+                            callbacks.onDelete(comment)
+                        },
+                    )
+                    if (comment.userId.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Ban user",
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Block,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                onExpandedChange(false)
+                                callbacks.onBan(comment)
+                            },
+                        )
+                    }
+                }
             }
         }
     }

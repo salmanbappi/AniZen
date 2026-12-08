@@ -195,6 +195,9 @@ data class AnimeCommentsOverlayActions(
     val onReply: (DantotsuComment) -> Unit,
     val onEdit: (DantotsuComment) -> Unit,
     val onDelete: (Long) -> Unit,
+    // ANZ -->
+    val onBan: (String, String) -> Unit,
+    // ANZ <--
     val onReport: (DantotsuComment) -> Unit,
     val onToggleReplies: (Long) -> Unit,
     val onLoadMoreReplies: (Long) -> Unit,
@@ -230,6 +233,7 @@ private data class SheetOverlayTriggers(
     val onOpenGifPicker: () -> Unit,
     val onOpenRules: () -> Unit,
     val onRequestDelete: (DantotsuComment) -> Unit,
+    val onRequestBan: (DantotsuComment) -> Unit,
     val onRequestReport: (DantotsuComment) -> Unit,
     val onOpenImage: (String) -> Unit,
 )
@@ -253,6 +257,7 @@ fun AnimeCommentsOverlay(
     var showRulesInfo by remember { mutableStateOf(false) }
     // ANZ -->
     var pendingDelete by remember { mutableStateOf<DantotsuComment?>(null) }
+    var pendingBan by remember { mutableStateOf<DantotsuComment?>(null) }
     // ANZ <--
     var pendingReport by remember { mutableStateOf<DantotsuComment?>(null) }
     var lightboxUrl by remember { mutableStateOf<String?>(null) }
@@ -263,6 +268,7 @@ fun AnimeCommentsOverlay(
             lightboxUrl != null -> lightboxUrl = null
             // ANZ -->
             pendingDelete != null -> pendingDelete = null
+            pendingBan != null -> pendingBan = null
             // ANZ <--
             pendingReport != null -> pendingReport = null
             showGifPicker -> showGifPicker = false
@@ -551,6 +557,7 @@ fun AnimeCommentsOverlay(
                         onOpenGifPicker = { showGifPicker = true },
                         onOpenRules = { showRulesInfo = true },
                         onRequestDelete = { pendingDelete = it },
+                        onRequestBan = { pendingBan = it },
                         onRequestReport = { pendingReport = it },
                         onOpenImage = { lightboxUrl = it },
                     )
@@ -645,8 +652,16 @@ fun AnimeCommentsOverlay(
             pendingDelete?.let { target ->
                 CommentDeleteDialog(
                     comment = target,
+                    isOwnComment = uiState.currentUser?.userId == target.userId,
                     onConfirmDelete = { actions.onDelete(target.commentId) },
                     onDismiss = { pendingDelete = null },
+                )
+            }
+            pendingBan?.let { target ->
+                CommentBanDialog(
+                    comment = target,
+                    onConfirmBan = { actions.onBan(target.userId, target.resolvedUsername) },
+                    onDismiss = { pendingBan = null },
                 )
             }
             // ANZ <--
@@ -756,6 +771,7 @@ private fun CommentsSheetBody(
             onReply = actions.onReply,
             onEdit = actions.onEdit,
             onDelete = triggers.onRequestDelete,
+            onBan = triggers.onRequestBan,
             onCopy = { text -> context.copyToClipboard("Comment", text) },
             onReport = triggers.onRequestReport,
             onToggleReplies = actions.onToggleReplies,
@@ -898,6 +914,7 @@ private fun CommentsSheetBody(
                                     CommentThreadItem(
                                         thread = thread,
                                         currentUserId = uiState.currentUser?.userId,
+                                        canModerate = uiState.currentUser?.let { it.moderator || it.admin } == true,
                                         blurProfanity = uiState.filter.blurProfanity,
                                         callbacks = rowCallbacks,
                                     )

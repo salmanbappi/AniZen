@@ -173,6 +173,22 @@ class DantotsuCommentsApi(
         executeWithGuards(request)
     }
 
+    // ANZ -->
+    suspend fun banUser(
+        authToken: String,
+        userId: String,
+    ) = withIOContext {
+        val url = BASE_URL.toHttpUrl().newBuilder()
+            .addPathSegment("ban")
+            .addPathSegment(userId.trim())
+            .build()
+        val request = baseRequestBuilder(url.toString(), authToken = authToken)
+            .post(FormBody.Builder().build())
+            .build()
+        executeWithGuards(request)
+    }
+    // ANZ <--
+
     suspend fun reportComment(
         authToken: String,
         commentId: Long,

@@ -135,6 +135,38 @@ class DantotsuCommentsApiTest {
         assertEquals(1, networkCalls)
     }
 
+    @Test
+    fun `banUser sends POST to ban endpoint with trimmed userId and auth header`() = runTest {
+        var capturedMethod: String? = null
+        var capturedUrl: String? = null
+        var capturedAuth: String? = null
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                capturedMethod = req.method
+                capturedUrl = req.url.toString()
+                capturedAuth = req.header("Authorization")
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("""{"message":"User banned"}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+        val networkHelper = mockk<NetworkHelper> {
+            every { client } returns fakeClient
+        }
+        val api = DantotsuCommentsApi(networkHelper, json)
+
+        api.banUser(authToken = "mod-token", userId = " 123456 ")
+
+        assertEquals("POST", capturedMethod)
+        assertEquals("https://api.dantotsu.app/ban/123456", capturedUrl)
+        assertEquals("mod-token", capturedAuth)
+    }
+
     private fun createApiWithResponse(code: Int, body: String): DantotsuCommentsApi {
         val fakeClient = OkHttpClient.Builder()
             .addInterceptor { chain ->

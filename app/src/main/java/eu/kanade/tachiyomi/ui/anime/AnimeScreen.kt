@@ -276,6 +276,7 @@ class AnimeScreen(
                 onReply = { screenModel.commentsController.setComposerContext(replyingTo = it) },
                 onEdit = { screenModel.commentsController.setComposerContext(editingComment = it) },
                 onDelete = screenModel.commentsController::deleteComment,
+                onBan = screenModel.commentsController::banUser,
                 onReport = screenModel.commentsController::reportComment,
                 onToggleReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = false) },
                 onLoadMoreReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = true) },

@@ -689,6 +689,24 @@ class CommentsSessionController(
         }
     }
 
+    // ANZ -->
+    fun banUser(userId: String, username: String? = null) {
+        val targetId = userId.trim()
+        if (targetId.isBlank()) return
+        val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
+        scope.launch {
+            runCatching {
+                api.banUser(token, targetId)
+            }.onSuccess {
+                val label = username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "User"
+                _state.update { it.copy(statusMessage = "$label banned.") }
+            }.onFailure { err ->
+                _state.update { it.copy(statusMessage = err.message ?: "Failed to ban user.") }
+            }
+        }
+    }
+    // ANZ <--
+
     fun reportComment(comment: DantotsuComment) {
         if (comment.commentId <= 0L) return
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return

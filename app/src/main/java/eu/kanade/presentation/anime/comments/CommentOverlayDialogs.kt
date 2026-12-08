@@ -654,6 +654,9 @@ fun CommentPreSubmitWarningDialog(
 @Composable
 fun CommentDeleteDialog(
     comment: DantotsuComment,
+    // ANZ -->
+    isOwnComment: Boolean = true,
+    // ANZ <--
     onConfirmDelete: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -677,7 +680,13 @@ fun CommentDeleteDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "This permanently removes your comment from Dantotsu Comment DB.",
+                    // ANZ -->
+                    text = if (isOwnComment) {
+                        "This permanently removes your comment from Dantotsu Comment DB."
+                    } else {
+                        "This permanently removes @${comment.resolvedUsername}'s comment from Dantotsu Comment DB."
+                    },
+                    // ANZ <--
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (previewText.isNotEmpty()) {
@@ -710,6 +719,54 @@ fun CommentDeleteDialog(
                 ),
             ) {
                 Text("Delete")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+// ANZ <--
+
+// ANZ -->
+@Composable
+fun CommentBanDialog(
+    comment: DantotsuComment,
+    onConfirmBan: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AlertDialog(
+        modifier = modifier,
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.Block,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
+        title = { Text("Ban user?") },
+        text = {
+            Text(
+                text = "Ban @${comment.resolvedUsername} from Dantotsu Comment DB? They will no longer be able to post comments.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onConfirmBan()
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("Ban")
             }
         },
         dismissButton = {
