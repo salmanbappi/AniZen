@@ -208,6 +208,9 @@ class DiscordRPCService : Service() {
                 }
             }
         private const val TAG = "DiscordRPCService"
+        // ANZ -->
+        private const val MAX_IMAGE_URL_LENGTH = 256
+        // ANZ <--
 
         private var lastCustomDetails: String? = null
         private var lastCustomState: String? = null
@@ -327,12 +330,16 @@ class DiscordRPCService : Service() {
                 else -> null
             }
 
-            val finalLargeImage = largeImageUri ?: playerData.thumbnailUrl ?: DiscordScreen.APP.imageUrl
+            // ANZ -->
+            val finalLargeImage = sanitizeImageUrl(largeImageUri)
+                ?: sanitizeImageUrl(playerData.thumbnailUrl)
+                ?: DiscordScreen.APP.imageUrl
             val finalSmallImage = if (discordScreen == DiscordScreen.VIDEO) {
-                smallImageUri ?: DiscordScreen.APP.imageUrl
+                sanitizeImageUrl(smallImageUri) ?: DiscordScreen.APP.imageUrl
             } else {
                 null
             }
+            // ANZ <--
 
             val timestamps = if (showTimestamp && !playerData.isPaused && discordScreen == DiscordScreen.VIDEO) {
                 Activity.Timestamps(
@@ -407,7 +414,9 @@ class DiscordRPCService : Service() {
             val name = readerData.mangaTitle ?: appName
             val details = readerData.mangaTitle ?: context.getString(discordScreen.details)
             val state = readerData.chapterNumber ?: context.getString(discordScreen.text)
-            val imageUrl = readerData.thumbnailUrl ?: discordScreen.imageUrl
+            // ANZ -->
+            val imageUrl = sanitizeImageUrl(readerData.thumbnailUrl) ?: discordScreen.imageUrl
+            // ANZ <--
 
             val showButtons = connectionsPreferences.discordShowButtons().get()
             val showDownloadButton = connectionsPreferences.discordShowDownloadButton().get()
@@ -528,7 +537,9 @@ class DiscordRPCService : Service() {
             context: Context,
             readerData: ReaderData = ReaderData(),
         ) {
-            if (rpc == null || readerData.thumbnailUrl == null || readerData.mangaId == null) return
+            // ANZ -->
+            if (rpc == null || readerData.mangaId == null) return
+            // ANZ <--
             try {
                 val categories = getCategories(readerData.mangaId)
                 val discordIncognito = isIncognito(categories, readerData.incognitoMode)
@@ -594,6 +605,21 @@ class DiscordRPCService : Service() {
             val end = playerData.endTimestamp
             return Pair(startTime, end)
         }
+
+        // ANZ -->
+        private fun sanitizeImageUrl(url: String?): String? {
+            val trimmed = url?.trim()?.takeIf {
+                it.isNotEmpty() && !it.equals("null", ignoreCase = true)
+            } ?: return null
+            val normalized = if (trimmed.startsWith("//")) "https:$trimmed" else trimmed
+            if (!normalized.startsWith("https://", ignoreCase = true) &&
+                !normalized.startsWith("http://", ignoreCase = true)
+            ) {
+                return null
+            }
+            return normalized.takeIf { it.length <= MAX_IMAGE_URL_LENGTH }
+        }
+        // ANZ <--
     }
 }
 // <-- AM (DISCORD)

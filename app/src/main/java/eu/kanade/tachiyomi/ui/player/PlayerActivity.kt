@@ -106,6 +106,8 @@ import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -436,6 +438,14 @@ class PlayerActivity : BaseActivity() {
         viewModel.viewModelScope.launchIO {
             updateDiscordRPC(exitingPlayer = false)
         }
+        // ANZ -->
+        combine(
+            viewModel.currentAnime.filterNotNull(),
+            viewModel.currentEpisode.filterNotNull(),
+        ) { _, _ -> }
+            .onEach { updateDiscordRPC(exitingPlayer = false) }
+            .launchIn(lifecycleScope)
+        // ANZ <--
         // <-- AM (DISCORD)
 
         // Cast -->
@@ -1768,6 +1778,9 @@ class PlayerActivity : BaseActivity() {
         lifecycleScope.launchIO {
             try {
                 if (!exitingPlayer) {
+                    // ANZ -->
+                    DiscordRPCService.start(this@PlayerActivity.applicationContext)
+                    // ANZ <--
                     val anime = viewModel.currentAnime.value ?: return@launchIO
                     val episode = viewModel.currentEpisode.value ?: return@launchIO
                     val isPaused = viewModel.paused.value == true
