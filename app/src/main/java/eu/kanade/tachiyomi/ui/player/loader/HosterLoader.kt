@@ -6,16 +6,12 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
-import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
-import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.utils.DefaultStreamSelector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.withContext
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import kotlin.coroutines.cancellation.CancellationException
 
 class HosterLoader {
@@ -52,18 +48,10 @@ class HosterLoader {
             // ANZ <--
 
             // ANZ -->
+            // Match Animiru: check video.preferred across all ready hosters first,
+            // then fall back to the first valid video in hoster order (respecting sortHosters/sortVideos).
             var fallbackHosterIdx = -1
             var fallbackVideoIdx = -1
-            var preferredMatchHosterIdx = -1
-            var preferredMatchVideoIdx = -1
-
-            val (preferredQuality, preferredAudio) = try {
-                val playerPreferences: PlayerPreferences = Injekt.get()
-                val audioPreferences: AudioPreferences = Injekt.get()
-                playerPreferences.preferredQuality().get() to audioPreferences.preferredAudioLanguages().get()
-            } catch (_: Throwable) {
-                "" to ""
-            }
 
             hosterFor@for ((hosterIdx, state) in hosterState.withIndex()) {
                 if (state !is HosterState.Ready) continue@hosterFor
@@ -78,22 +66,12 @@ class HosterLoader {
 
                     if (!isValid) continue@videoFor
                     if (video.preferred) return hosterIdx to videoIdx
-                    if (preferredMatchHosterIdx == -1 &&
-                        (
-                            (preferredQuality.isNotBlank() && video.quality.contains(preferredQuality, ignoreCase = true)) ||
-                                (preferredAudio.isNotBlank() && video.quality.contains(preferredAudio, ignoreCase = true))
-                            )
-                    ) {
-                        preferredMatchHosterIdx = hosterIdx
-                        preferredMatchVideoIdx = videoIdx
-                    }
                     if (fallbackHosterIdx == -1) {
                         fallbackHosterIdx = hosterIdx
                         fallbackVideoIdx = videoIdx
                     }
                 }
             }
-            if (preferredMatchHosterIdx != -1) return preferredMatchHosterIdx to preferredMatchVideoIdx
             if (fallbackHosterIdx != -1) return fallbackHosterIdx to fallbackVideoIdx
             // ANZ <--
             return Pair(-1, -1)

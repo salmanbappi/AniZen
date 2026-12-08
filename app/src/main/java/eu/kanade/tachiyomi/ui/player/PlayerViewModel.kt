@@ -2089,7 +2089,7 @@ class PlayerViewModel @JvmOverloads constructor(
                                 }
 
                                 // ANZ -->
-                                if (hosterIndex == -1) {
+                                if (hosterIndex == -1 && hosterIdx == 0) {
                                     if (defaultSelector.isNotBlank()) {
                                         val ranked = DefaultStreamSelector.findRankedInHosters(defaultSelector, listOf(hosterState))
                                         ranked.firstOrNull()?.let { (_, vIdx) ->
@@ -2103,26 +2103,19 @@ class PlayerViewModel @JvmOverloads constructor(
                                             }
                                         }
                                     } else {
+                                        // ANZ -->
+                                        // Only auto-select during parallel loading if the extension explicitly marked a video as preferred.
+                                        // Otherwise wait for all hosters so HosterLoader.selectBestVideo can respect hoster order.
                                         val prefIndex = hosterState.videoList.indexOfFirst { it.preferred }
-                                        val targetIndex = if (prefIndex != -1) { // ANZ
-                                            prefIndex
-                                        } else {
-                                            val preferredQuality = playerPreferences.preferredQuality().get()
-                                            val preferredAudio = audioPreferences.preferredAudioLanguages().get()
-                                            hosterState.videoList.indexOfFirst { v ->
-                                                (preferredQuality.isNotBlank() && v.quality.contains(preferredQuality, ignoreCase = true)) ||
-                                                (preferredAudio.isNotBlank() && v.quality.contains(preferredAudio, ignoreCase = true))
-                                            }
-                                        }
-                                        if (targetIndex != -1) {
+                                        if (prefIndex != -1) {
                                             if (hasFoundPreferredVideo.compareAndSet(false, true)) {
                                                 if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
                                                     val success =
                                                         loadVideo(
                                                             source,
-                                                            hosterState.videoList[targetIndex],
+                                                            hosterState.videoList[prefIndex],
                                                             hosterIdx,
-                                                            targetIndex,
+                                                            prefIndex,
                                                         )
                                                     if (!success) {
                                                         hasFoundPreferredVideo.set(false)
@@ -2130,6 +2123,7 @@ class PlayerViewModel @JvmOverloads constructor(
                                                 }
                                             }
                                         }
+                                        // ANZ <--
                                     }
                                 }
                                 // ANZ <--

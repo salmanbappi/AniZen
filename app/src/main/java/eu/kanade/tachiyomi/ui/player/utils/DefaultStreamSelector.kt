@@ -139,9 +139,15 @@ object DefaultStreamSelector {
                 }
             }
         }
+        // ANZ -->
         return ranked
-            .sortedWith(compareByDescending<Triple<Int, Int, Int>> { it.third }.thenByDescending { it.first })
+            .sortedWith(
+                compareByDescending<Triple<Int, Int, Int>> { it.third }
+                    .thenBy { it.first }
+                    .thenBy { it.second },
+            )
             .map { it.first to it.second }
+        // ANZ <--
     }
 
     fun findVideoInHosters(
