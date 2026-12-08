@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.PanoramaMode
 import eu.kanade.presentation.components.AppBar
@@ -146,8 +145,10 @@ private fun HistoryScreenContent(
     usePanorama: Boolean,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val containerStyles by uiPreferences.containerStyles().collectAsStatePref() as State<Set<String>>
-    val useContainer = remember(containerStyles) { eu.kanade.domain.ui.ContainerStyle.HISTORY in containerStyles }
+    // ANZ -->
+    val tachiStyle by uiPreferences.tachiStyle().collectAsStatePref() as State<Boolean>
+    val useContainer = !tachiStyle
+    // ANZ <--
 
     FastScrollLazyColumn(
         contentPadding = contentPadding,

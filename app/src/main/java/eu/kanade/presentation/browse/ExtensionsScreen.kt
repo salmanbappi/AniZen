@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.anime.components.DotSeparatorNoSpaceText
 import eu.kanade.presentation.browse.components.BaseBrowseItem
@@ -108,8 +107,10 @@ fun ExtensionScreen(
 ) {
     val navigator = LocalNavigator.currentOrThrow
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val containerStyles by uiPreferences.containerStyles().collectAsState()
-    val useContainer = remember(containerStyles) { ContainerStyle.BROWSE in containerStyles }
+    // ANZ -->
+    val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+    val useContainer = !tachiStyle
+    // ANZ <--
 
     PullRefresh(
         refreshing = state.isRefreshing,

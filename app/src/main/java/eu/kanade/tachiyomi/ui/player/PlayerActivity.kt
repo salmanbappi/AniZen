@@ -106,6 +106,8 @@ import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -123,7 +125,6 @@ import tachiyomi.domain.anime.model.asAnimeCover
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.Calendar
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.milliseconds
@@ -436,6 +437,14 @@ class PlayerActivity : BaseActivity() {
         viewModel.viewModelScope.launchIO {
             updateDiscordRPC(exitingPlayer = false)
         }
+        // ANZ -->
+        combine(
+            viewModel.currentAnime.filterNotNull(),
+            viewModel.currentEpisode.filterNotNull(),
+        ) { _, _ -> }
+            .onEach { updateDiscordRPC(exitingPlayer = false) }
+            .launchIn(lifecycleScope)
+        // ANZ <--
         // <-- AM (DISCORD)
 
         // Cast -->
@@ -540,7 +549,11 @@ class PlayerActivity : BaseActivity() {
         // ANK <--
 
         // AM (DISCORD) -->
-        updateDiscordRPC(exitingPlayer = true)
+        // ANZ -->
+        if (!isInPictureInPictureMode) {
+            updateDiscordRPC(exitingPlayer = true)
+        }
+        // ANZ <--
         // <-- AM (DISCORD)
 
         // ANZ -->
@@ -564,7 +577,11 @@ class PlayerActivity : BaseActivity() {
         castManager.maintainCastSessionBackground()
 
         // AM (DISCORD) -->
-        updateDiscordRPC(exitingPlayer = true)
+        // ANZ -->
+        if (!isInPictureInPictureMode) {
+            updateDiscordRPC(exitingPlayer = true)
+        }
+        // ANZ <--
         // <-- AM (DISCORD)
 
         if (isInPictureInPictureMode) {
@@ -950,6 +967,7 @@ class PlayerActivity : BaseActivity() {
                 player.isExiting = false
                 // ANZ -->
                 viewModel.restoreAspectRatio()
+                updateDiscordRPC(exitingPlayer = false)
                 // ANZ <--
             }
             MPV.mpvEvent.MPV_EVENT_END_FILE -> {
@@ -1658,6 +1676,7 @@ class PlayerActivity : BaseActivity() {
         viewModel.checkFileLoaded()
         // ANZ -->
         viewModel.restoreAspectRatio()
+        updateDiscordRPC(exitingPlayer = false)
         // ANZ <--
 
         // aniSkip stuff
@@ -1758,6 +1777,9 @@ class PlayerActivity : BaseActivity() {
         lifecycleScope.launchIO {
             try {
                 if (!exitingPlayer) {
+                    // ANZ -->
+                    DiscordRPCService.start(this@PlayerActivity.applicationContext)
+                    // ANZ <--
                     val anime = viewModel.currentAnime.value ?: return@launchIO
                     val episode = viewModel.currentEpisode.value ?: return@launchIO
                     val isPaused = viewModel.paused.value == true
@@ -1765,17 +1787,13 @@ class PlayerActivity : BaseActivity() {
                     val (startTime, endTime) = if (isPaused) {
                         Pair(0L, 0L)
                     } else {
-                        val currentPosition = (viewModel.pos.value ?: 0).toLong() * 1000
-                        val duration = (viewModel.duration.value ?: 1440).toLong() * 1000
-
-                        val startTimestamp = Calendar.getInstance().apply {
-                            timeInMillis = System.currentTimeMillis() - currentPosition
-                        }
-                        val endTimestamp = Calendar.getInstance().apply {
-                            timeInMillis = startTimestamp.timeInMillis
-                            add(Calendar.MILLISECOND, duration.toInt())
-                        }
-                        Pair(startTimestamp.timeInMillis, endTimestamp.timeInMillis)
+                        // ANZ -->
+                        val currentPositionMs = (viewModel.pos.value ?: 0).coerceAtLeast(0).toLong() * 1000L
+                        val durationSec = viewModel.duration.value ?: 0
+                        val startMs = System.currentTimeMillis() - currentPositionMs
+                        val endMs = if (durationSec > 0) startMs + durationSec.toLong() * 1000L else null
+                        Pair(startMs, endMs)
+                        // ANZ <--
                     }
 
                     val formattedEpisodeNumber = if (connectionsPreferences.useChapterTitles().get()) {

@@ -185,6 +185,9 @@ class BrowseSourceScreenModel(
         .distinctUntilChanged()
         .map { listing ->
             // ANZ -->
+            if (source !is CatalogueSource) {
+                return@map emptyFlow()
+            }
             Pager(
                 PagingConfig(
                     pageSize = 20,
@@ -193,9 +196,9 @@ class BrowseSourceScreenModel(
                     enablePlaceholders = false,
                 ),
             ) {
-                // ANZ <--
                 getRemoteAnime.subscribe(sourceId, listing.query ?: "", listing.filters)
             }.flow.map { pagingData ->
+                // ANZ <--
                 pagingData.map {
                     val localAnime = networkToLocalAnime.getLocal(it.toDomainAnime(sourceId))
                     getAnime.subscribe(localAnime.url, localAnime.source)

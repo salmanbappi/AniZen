@@ -66,6 +66,15 @@ android {
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // ANZ -->
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++20"
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+        // ANZ <--
     }
 
     buildTypes {
@@ -203,12 +212,23 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
+        // ANZ -->
+        prefab = true
+        // ANZ <--
 
         // Disable some unused things
         aidl = true
         renderScript = false
         shaders = false
     }
+
+    // ANZ -->
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+    // ANZ <--
 
     lint {
         abortOnError = false
@@ -296,6 +316,10 @@ dependencies {
     implementation(androidx.annotation)
     implementation(androidx.appcompat)
     implementation(androidx.biometricktx)
+    // ANZ -->
+    implementation(androidx.browser)
+    implementation(files("libs/discord_partner_sdk.aar"))
+    // ANZ <--
     implementation(androidx.constraintlayout)
     implementation(aniyomilibs.compose.constraintlayout)
     implementation(androidx.corektx)

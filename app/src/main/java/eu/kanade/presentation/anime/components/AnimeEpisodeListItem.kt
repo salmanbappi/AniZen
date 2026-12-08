@@ -1,6 +1,14 @@
 package eu.kanade.presentation.anime.components
 
 import androidx.compose.foundation.background
+// ANZ -->
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.repeatable
+import androidx.compose.animation.core.tween
+// ANZ <--
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -90,6 +98,7 @@ fun AnimeEpisodeListItem(
     // <-- AM (FILE_SIZE)
     // ANZ -->
     thumbnailSize: Float = 1f, // ANZ
+    highlighted: Boolean = false,
     // ANZ <--
     modifier: Modifier = Modifier,
 ) {
@@ -172,6 +181,7 @@ fun AnimeEpisodeListItem(
                 fileSize = fileSize,
                 // ANZ -->
                 thumbnailSize = thumbnailSize, // ANZ
+                highlighted = highlighted,
                 // ANZ <--
             )
         }
@@ -198,6 +208,7 @@ fun AnimeEpisodeListItem(
             fileSize = fileSize,
             // ANZ -->
             thumbnailSize = thumbnailSize,
+            highlighted = highlighted,
             // ANZ <--
             modifier = modifier,
         )
@@ -227,13 +238,37 @@ private fun EpisodeItemRow(
     fileSize: Long?,
     // ANZ -->
     thumbnailSize: Float = 1f,
+    highlighted: Boolean = false,
     // ANZ <--
     modifier: Modifier = Modifier,
 ) {
+    // ANZ -->
+    val highlightColor by animateColorAsState(
+        targetValue = if (highlighted) {
+            MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.16f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = if (highlighted) {
+            repeatable(
+                iterations = 5,
+                animation = tween(durationMillis = 200),
+                repeatMode = RepeatMode.Reverse,
+                initialStartOffset = StartOffset(offsetMillis = 350, offsetType = StartOffsetType.Delay),
+            )
+        } else {
+            tween(durationMillis = 200)
+        },
+        label = "episode_highlight",
+    )
+    // ANZ <--
     Row(
         modifier = modifier
             .tvListItemFocusHighlight()
             .selectedBackground(selected)
+            // ANZ -->
+            .background(highlightColor)
+            // ANZ <--
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -395,6 +430,7 @@ private fun EpisodeThumbnail(
     previewUrl: String?,
     // ANZ -->
     thumbnailSize: Float = 1f, // ANZ
+    highlighted: Boolean = false,
     // ANZ <--
 ) {
     val targetWidth = ((LocalConfiguration.current.screenWidthDp * 0.4f).coerceAtMost(250f))

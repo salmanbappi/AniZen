@@ -1,7 +1,5 @@
 package eu.kanade.presentation.more.stats.data
 
-import eu.kanade.tachiyomi.network.model.ExtensionHealth
-
 sealed interface StatsData {
 
     data class AnimeOverview(
@@ -63,14 +61,6 @@ sealed interface StatsData {
 
     data class FeedActivity(
         val activity: List<SourceActivity>,
-    ) : StatsData
-
-    data class InfrastructureAnalytics(
-        val latencyMatrix: List<Pair<String, Int>>,
-        val throughputDistribution: List<Pair<String, Long>>,
-        val reliabilityIndex: List<Pair<String, Double>>,
-        val topologyBreakdown: Map<String, Int>,
-        val healthReport: List<ExtensionHealth>,
     ) : StatsData
 }
 

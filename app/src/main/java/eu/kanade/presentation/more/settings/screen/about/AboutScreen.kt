@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.icons.CustomIcons
 import tachiyomi.presentation.core.icons.Discord
 import tachiyomi.presentation.core.icons.Github
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
@@ -78,6 +80,12 @@ object AboutScreen : Screen() {
         var showWhatsNewDialog by remember { mutableStateOf(false) }
         // SY <--
 
+        // ANZ -->
+        val uiPreferences = remember { Injekt.get<UiPreferences>() }
+        val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+        val useContainer = !tachiStyle
+        // ANZ <--
+
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
@@ -89,16 +97,18 @@ object AboutScreen : Screen() {
             containerColor = MaterialTheme.colorScheme.background,
         ) { contentPadding ->
             ScrollbarLazyColumn(
-                contentPadding = PaddingValues(16.dp),
+                // ANZ -->
+                contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(vertical = 8.dp),
                 modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
+                // ANZ <--
             ) {
                 item {
                     LogoHeader()
                 }
 
                 item {
-                    MoreSection(title = "App Information") {
+                    MoreSection(title = "App Information", useContainer = useContainer) {
                         MoreItem(
                             title = stringResource(MR.strings.version),
                             subtitle = getVersionName(withBuildDate = true),
@@ -200,7 +210,7 @@ object AboutScreen : Screen() {
                 }
 
                 item {
-                    MoreSection(title = "Community") {
+                    MoreSection(title = "Community", useContainer = useContainer) {
                         MoreItem(
                             title = stringResource(MR.strings.help_translate),
                             onClick = {
@@ -223,8 +233,12 @@ object AboutScreen : Screen() {
                     }
                 }
 
+                if (!useContainer) {
+                    item { HorizontalDivider() }
+                }
+
                 item {
-                    MoreSection(title = "Links") {
+                    MoreSection(title = "Links", useContainer = useContainer) {
                         MoreItem(
                             title = "Discord",
                             subtitle = "Join our community",

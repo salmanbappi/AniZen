@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.lifecycle.asFlow
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -18,13 +20,13 @@ import eu.kanade.tachiyomi.util.system.activeNetworkState
 import eu.kanade.tachiyomi.util.system.networkStateFlow
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combineTransform
-import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.takeWhile
 import tachiyomi.domain.download.service.DownloadPreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -55,39 +57,59 @@ class DownloadJob(context: Context, workerParams: WorkerParameters) : CoroutineW
     }
 
     override suspend fun doWork(): Result {
-        var networkCheck = checkNetworkState(
+        // ANZ -->
+        val initialNetworkOk = checkNetworkState(
             applicationContext.activeNetworkState(),
             downloadPreferences.downloadOnlyOverWifi().get(),
         )
-        var active = networkCheck && (downloadManager.downloaderStart() || downloadManager.isRunning)
+        if (!initialNetworkOk && !downloadManager.isLocalPhase) {
+            return if (downloadManager.queueState.value.isNotEmpty()) Result.retry() else Result.failure()
+        }
 
+        val active = downloadManager.downloaderStart() || downloadManager.isRunning
         if (!active) {
             return Result.failure()
         }
 
         setForegroundSafely()
 
-        coroutineScope {
-            val networkJob = combineTransform(
-                applicationContext.networkStateFlow(),
-                downloadPreferences.downloadOnlyOverWifi().changes(),
-                transform = { a, b -> emit(checkNetworkState(a, b)) },
-            )
-                .onEach { networkCheck = it }
-                .launchIn(this)
-
-            try {
-                // Keep the worker running when needed
-                while (active) {
-                    delay(1000)
-                    active = !isStopped && downloadManager.isRunning && (networkCheck || downloadManager.isLocalPhase)
-                }
-            } finally {
-                networkJob.cancel()
-            }
+        var lastNetworkOk = initialNetworkOk
+        val networkCheckFlow = combine(
+            applicationContext.networkStateFlow()
+                .onStart { emit(applicationContext.activeNetworkState()) },
+            downloadPreferences.downloadOnlyOverWifi().changes(),
+        ) { state, requireWifi ->
+            checkNetworkState(state, requireWifi).also { lastNetworkOk = it }
         }
 
-        return Result.success()
+        val localPhaseSignalFlow = merge(
+            downloadManager.statusFlow().map { Unit },
+            downloadManager.queueState.map { Unit },
+        ).onStart { emit(Unit) }
+
+        combine(
+            downloadManager.isDownloaderRunning,
+            networkCheckFlow,
+            localPhaseSignalFlow,
+        ) { isRunning, networkOk, _ ->
+            val localPhase = downloadManager.isLocalPhase
+            if (isRunning && !networkOk && !localPhase) {
+                checkNetworkState(
+                    applicationContext.activeNetworkState(),
+                    downloadPreferences.downloadOnlyOverWifi().get(),
+                )
+            }
+            !isStopped && isRunning && (networkOk || localPhase)
+        }
+            .takeWhile { it }
+            .collect()
+
+        return if (!lastNetworkOk && downloadManager.queueState.value.isNotEmpty()) {
+            Result.retry()
+        } else {
+            Result.success()
+        }
+        // ANZ <--
     }
 
     private fun checkNetworkState(state: NetworkState, requireWifi: Boolean): Boolean {
@@ -110,13 +132,28 @@ class DownloadJob(context: Context, workerParams: WorkerParameters) : CoroutineW
     companion object {
         private const val TAG = "Downloader"
 
+        // ANZ -->
+        fun buildConstraints(downloadOnlyOverWifi: Boolean): Constraints {
+            val networkType = if (downloadOnlyOverWifi) {
+                NetworkType.UNMETERED
+            } else {
+                NetworkType.CONNECTED
+            }
+            return Constraints.Builder()
+                .setRequiredNetworkType(networkType)
+                .build()
+        }
+
         fun start(context: Context) {
+            val downloadOnlyOverWifi = Injekt.get<DownloadPreferences>().downloadOnlyOverWifi().get()
             val request = OneTimeWorkRequestBuilder<DownloadJob>()
+                .setConstraints(buildConstraints(downloadOnlyOverWifi))
                 .addTag(TAG)
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(TAG, ExistingWorkPolicy.KEEP, request)
         }
+        // ANZ <--
 
         fun stop(context: Context) {
             WorkManager.getInstance(context)

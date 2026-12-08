@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.more.components.LocalMoreUseContainer
 import eu.kanade.presentation.more.components.MoreItem
 import eu.kanade.presentation.more.components.MoreSection
 import eu.kanade.presentation.more.settings.screen.NavigationSettingsScreen
@@ -177,6 +179,10 @@ object SettingsMainScreen : Screen() {
 
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
         val hazeEnabled by uiPreferences.hazeEnabled().collectAsStatePref()
+        // ANZ -->
+        val tachiStyle by uiPreferences.tachiStyle().collectAsStatePref()
+        val useContainer = !tachiStyle
+        // ANZ <--
 
         Scaffold(
             topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(topBarState),
@@ -203,16 +209,38 @@ object SettingsMainScreen : Screen() {
             content = { contentPadding ->
                 val state = rememberLazyListState()
 
-                LazyColumn(
-                    state = state,
-                    contentPadding = PaddingValues(16.dp),
-                    modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    groupedItems.forEach { (category, items) ->
-                        item(key = "settings-category-$category") {
-                            MoreSection(title = category) {
-                                items.forEach { item ->
+                // ANZ -->
+                CompositionLocalProvider(LocalMoreUseContainer provides useContainer) {
+                    LazyColumn(
+                        state = state,
+                        // ANZ -->
+                        contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(0.dp),
+                        modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
+                        verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
+                        // ANZ <--
+                    ) {
+                        // ANZ -->
+                        if (useContainer) {
+                            groupedItems.forEach { (category, items) ->
+                                item(key = "settings-category-$category") {
+                                    MoreSection(title = category) {
+                                        items.forEach { item ->
+                                            val onClick = remember(item.screen, twoPane, navigator) {
+                                                { navigator.navigate(item.screen, twoPane) }
+                                            }
+                                            MoreItem(
+                                                title = stringResource(item.titleRes),
+                                                subtitle = item.formatSubtitle(),
+                                                icon = item.icon,
+                                                onClick = onClick,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            groupedItems.values.flatten().forEach { item ->
+                                item(key = "settings-item-${item.titleRes}") {
                                     val onClick = remember(item.screen, twoPane, navigator) {
                                         { navigator.navigate(item.screen, twoPane) }
                                     }
@@ -225,6 +253,7 @@ object SettingsMainScreen : Screen() {
                                 }
                             }
                         }
+                        // ANZ <--
                     }
                 }
             },

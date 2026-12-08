@@ -15,6 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
+// ANZ -->
+import androidx.lifecycle.compose.LifecycleResumeEffect
+// ANZ <--
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -25,6 +28,10 @@ import eu.kanade.domain.anime.model.hasCustomCover
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.anime.AnimeScreen
+// ANZ -->
+import eu.kanade.presentation.anime.comments.AnimeCommentsOverlay
+import eu.kanade.presentation.anime.comments.AnimeCommentsOverlayActions
+// ANZ <--
 import eu.kanade.presentation.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.anime.EditCoverAction
 import eu.kanade.presentation.anime.EpisodeOptionsDialogScreen
@@ -43,6 +50,12 @@ import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
+// ANZ -->
+import eu.kanade.tachiyomi.data.comments.CommentAuthStep
+import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
+import eu.kanade.tachiyomi.util.system.openInBrowser
+// ANZ <--
 import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.isLocalOrStub
@@ -226,6 +239,66 @@ class AnimeScreen(
             { navigator.push(SourcePreferencesScreen(successState.source.id)) }
         }.takeIf { isConfigurableSource }
         // ANZ -->
+        val commentsState by screenModel.commentsController.state.collectAsStateWithLifecycle()
+        val trackerManager: TrackerManager = remember { Injekt.get() }
+        var jumpToEpisodeNumber by remember { mutableStateOf<Int?>(null) }
+
+        LifecycleResumeEffect(commentsState.isOpen, commentsState.authStep) {
+            if (commentsState.isOpen &&
+                commentsState.authStep == CommentAuthStep.NEEDS_ANILIST_LOGIN &&
+                trackerManager.aniList.isLoggedIn
+            ) {
+                screenModel.commentsController.syncAnilistAuth()
+            }
+            onPauseOrDispose { }
+        }
+
+        // ANZ -->
+        val commentsActions = remember(screenModel, context) {
+            AnimeCommentsOverlayActions(
+                onDismiss = screenModel.commentsController::close,
+                onAnilistLogin = {
+                    context.openInBrowser(
+                        AnilistApi.authUrl(),
+                        forceDefaultBrowser = true,
+                    )
+                },
+                onSyncAuth = screenModel.commentsController::syncAnilistAuth,
+                onAcceptRules = screenModel.commentsController::acceptRules,
+                onRefresh = screenModel.commentsController::refreshFeed,
+                onLoadMore = screenModel.commentsController::loadNextPage,
+                onRetryLoadMore = screenModel.commentsController::retryLoadMore,
+                onApplyFilter = screenModel.commentsController::applyFilter,
+                onSearchQuery = screenModel.commentsController::setSearchQuery,
+                onSearchMedia = screenModel.commentsController::searchMediaCandidates,
+                onSelectMedia = screenModel.commentsController::selectMediaOverride,
+                onVote = screenModel.commentsController::vote,
+                onReply = { screenModel.commentsController.setComposerContext(replyingTo = it) },
+                onEdit = { screenModel.commentsController.setComposerContext(editingComment = it) },
+                onDelete = screenModel.commentsController::deleteComment,
+                onBan = screenModel.commentsController::banUser,
+                onReport = screenModel.commentsController::reportComment,
+                onToggleReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = false) },
+                onLoadMoreReplies = { screenModel.commentsController.loadReplies(it, loadNextPage = true) },
+                onRetryReplies = screenModel.commentsController::retryReplies,
+                onAttachImageUri = screenModel.commentsController::attachImageUri,
+                onRetryAttachment = screenModel.commentsController::retryAttachmentUpload,
+                onSearchGifs = screenModel.commentsController::searchGifs,
+                onAttachGifUrl = screenModel.commentsController::attachGifUrl,
+                onRemoveAttachment = screenModel.commentsController::removeAttachment,
+                onCancelComposerContext = { screenModel.commentsController.setComposerContext() },
+                onSetComposerEpisodeTag = screenModel.commentsController::setComposerEpisodeTag,
+                onSubmit = screenModel.commentsController::submit,
+                onDismissWarning = screenModel.commentsController::clearTransientAlerts,
+                onClearStatusMessage = screenModel.commentsController::clearStatusMessage,
+                onEpisodeJump = { epNumber ->
+                    screenModel.commentsController.close()
+                    jumpToEpisodeNumber = epNumber
+                },
+            )
+        }
+        // ANZ <--
+
         val onSeasonClicked = remember(navigator) {
             { item: tachiyomi.domain.anime.model.SeasonAnime ->
                 navigator.push(AnimeScreen(item.anime.id, fromSource = !item.anime.favorite))
@@ -279,6 +352,17 @@ class AnimeScreen(
             onInvertSelection = screenModel::invertSelection,
             // ANZ -->
             onLocalScoreClicked = screenModel::showLocalScoreDialog,
+            onCommentsClicked = screenModel::openCommentsOverlay,
+            jumpToEpisodeNumber = jumpToEpisodeNumber,
+            onJumpEpisodeConsumed = { jumpToEpisodeNumber = null },
+            commentsOverlay = {
+                AnimeCommentsOverlay(
+                    animeTitle = successState.anime.title,
+                    uiState = commentsState,
+                    hasAnilistAccount = trackerManager.aniList.isLoggedIn,
+                    actions = commentsActions,
+                )
+            },
             // ANZ <--
             onEditIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf { successState.anime.favorite },
             onToggleDiscoveryExpansion = screenModel::toggleDiscoveryExpansion,

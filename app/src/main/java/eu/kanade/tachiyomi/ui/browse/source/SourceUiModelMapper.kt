@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.browse.source
 import android.app.Application
 import eu.kanade.presentation.browse.SourceUiModel
 import eu.kanade.tachiyomi.extension.ExtensionManager
-import eu.kanade.tachiyomi.network.model.NodeStatus
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.source.model.Source
 import uy.kohesive.injekt.Injekt
@@ -17,7 +16,6 @@ class SourceUiModelMapper(
         source: Source,
         headerKey: String = "",
         isNsfw: Boolean = source.isNsfw,
-        status: NodeStatus? = null,
     ): SourceUiModel.Item {
         val extensionName = extensionManager.getExtensionNameForSource(source.id)
         val sourceLangString = LocaleHelper.getSourceDisplayName(source.lang, context)
@@ -47,7 +45,6 @@ class SourceUiModelMapper(
             source = source,
             headerKey = headerKey,
             isNsfw = isNsfw,
-            status = status,
             isBdix = isBdix,
             isApi = isApi,
             isStub = source.isStub,

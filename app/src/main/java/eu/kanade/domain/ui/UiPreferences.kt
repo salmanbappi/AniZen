@@ -104,7 +104,9 @@ class UiPreferences(
 
     fun hideBottomBarOnScroll() = preferenceStore.getBoolean("bottom_nav_hide_on_scroll", false)
 
-    fun hideTabsCompletely() = preferenceStore.getBoolean("hide_tabs_completely", false)
+    // ANZ -->
+    fun hideTabsCompletely() = preferenceStore.getBoolean("hide_tabs_completely", true)
+    // ANZ <--
 
     // Adaptive Navigation Toggles
     fun adaptiveNavEnabled() = preferenceStore.getBoolean("adaptive_nav_enabled", false)
@@ -206,16 +208,15 @@ class UiPreferences(
         return pref
     }
 
-    fun containerStyles() = preferenceStore.getStringSet(
-        "pref_ui_container_styles",
-        setOf(
-            ContainerStyle.LIBRARY,
-            ContainerStyle.UPDATES,
-            ContainerStyle.HISTORY,
-            ContainerStyle.SETTINGS,
-            ContainerStyle.BROWSE,
-        ),
-    )
+    // ANZ -->
+    fun tachiStyle() = preferenceStore.getBoolean("pref_ui_tachi_style", false)
+
+    fun showRelatedAnime() = preferenceStore.getBoolean("pref_show_related_anime", true)
+
+    fun showCast() = preferenceStore.getBoolean("pref_show_cast", true)
+
+    fun showComments() = preferenceStore.getBoolean("pref_show_comments", true)
+    // ANZ <--
 
     fun animatedTransitions() = preferenceStore.getBoolean("pref_animated_transitions_key", true)
 
@@ -232,13 +233,4 @@ class UiPreferences(
             else -> DateTimeFormatter.ofPattern(format, Locale.getDefault())
         }
     }
-}
-
-object ContainerStyle {
-    const val LIBRARY = "library"
-    const val UPDATES = "updates"
-    const val HISTORY = "history"
-    const val DETAILS = "details"
-    const val SETTINGS = "settings"
-    const val BROWSE = "browse"
 }

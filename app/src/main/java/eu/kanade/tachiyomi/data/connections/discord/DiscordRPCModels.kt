@@ -11,13 +11,16 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.isPreviewBuildType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 
 // Constant for logging tag
 const val RICH_PRESENCE_TAG = "discord_rpc"
 
 // Constant for application id
 const val RICH_PRESENCE_APPLICATION_ID = "1471263338934566972"
+
+// ANZ -->
+const val RICH_PRESENCE_APPLICATION_ID_LONG = 1471263338934566972L
+// ANZ <--
 
 const val DOWNLOAD_BUTTON_LABEL = "Download"
 const val DOWNLOAD_BUTTON_URL = "https://github.com/salmanbappi/AniZen/releases/latest"
@@ -61,96 +64,6 @@ data class Activity(
         val end: Long? = null,
         val stop: Long? = null,
     )
-}
-
-@Serializable
-data class Presence(
-    val status: String? = null,
-    val afk: Boolean = true,
-    val activities: List<Activity> = listOf(),
-    val since: Long? = null,
-) {
-    @Serializable
-    data class Response(
-        val op: Long,
-        val d: Presence,
-    )
-}
-
-@Serializable
-data class Identity(
-    val token: String,
-    @SerialName("application_id")
-    val applicationId: String? = null,
-    val properties: Properties,
-    val compress: Boolean,
-    val intents: Long,
-) {
-
-    @Serializable
-    data class Response(
-        val op: Long,
-        val d: Identity,
-    )
-
-    @Serializable
-    data class Properties(
-        @SerialName("\$os")
-        val os: String,
-
-        @SerialName("\$browser")
-        val browser: String,
-
-        @SerialName("\$device")
-        val device: String,
-    )
-}
-
-@Serializable
-data class Res(
-    val t: String?,
-    val s: Int?,
-    val op: Int,
-    val d: JsonElement,
-)
-
-@Suppress("MagicNumber")
-enum class OpCode(val value: Int) {
-    /** An event was dispatched. */
-    DISPATCH(0),
-
-    /** Fired periodically by the client to keep the connection alive. */
-    HEARTBEAT(1),
-
-    /** Starts a new session during the initial handshake. */
-    IDENTIFY(2),
-
-    /** Update the client's presence. */
-    PRESENCE_UPDATE(3),
-
-    /** Joins/leaves or moves between voice channels. */
-    VOICE_STATE(4),
-
-    /** Resume a previous session that was disconnected. */
-    RESUME(6),
-
-    /** You should attempt to reconnect and resume immediately. */
-    RECONNECT(7),
-
-    /** Request information about offline guild members in a large guild. */
-    REQUEST_GUILD_MEMBERS(8),
-
-    /** The session has been invalidated. You should reconnect and identify/resume accordingly */
-    INVALID_SESSION(9),
-
-    /** Sent immediately after connecting, contains the heartbeat_interval to use. */
-    HELLO(10),
-
-    /** Sent in response to receiving a heartbeat to acknowledge that it has been received. */
-    HEARTBEAT_ACK(11),
-
-    /** For future use or unknown opcodes. */
-    UNKNOWN(-1),
 }
 
 data class PlayerData(

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.SourceUiModel
-import eu.kanade.tachiyomi.network.model.NodeStatus
 import tachiyomi.domain.source.model.Source
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.icons.CustomIcons
@@ -90,21 +88,6 @@ private val defaultContent: @Composable RowScope.(SourceUiModel.Item) -> Unit = 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (item.status != null) {
-                // Health Pulse
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (item.status) {
-                                NodeStatus.OPERATIONAL -> Color(0xFF4CAF50)
-                                NodeStatus.DEGRADED -> Color(0xFFFFC107)
-                                else -> Color(0xFFF44336)
-                            },
-                        ),
                 )
             }
 

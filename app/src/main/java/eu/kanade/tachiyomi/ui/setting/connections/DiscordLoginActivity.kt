@@ -1,30 +1,49 @@
 // AM (DISCORD) -->
-
-// Original library from https://github.com/dead8309/KizzyRPC (Thank you)
-// Thank you to the 最高 man for the refactored and simplified code
-// https://github.com/saikou-app/saikou
+// ANZ -->
 package eu.kanade.tachiyomi.ui.setting.connections
 
-import android.annotation.SuppressLint
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.discord.socialsdk.DiscordSocialSdkInit
 import eu.kanade.domain.connections.service.ConnectionsPreferences
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.discord.DiscordAccount
+import eu.kanade.tachiyomi.data.connections.discord.DiscordSocialSdk
+import eu.kanade.tachiyomi.data.connections.discord.RICH_PRESENCE_APPLICATION_ID_LONG
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.util.system.toast
+import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
+import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.injectLazy
-import java.io.File
 
 class DiscordLoginActivity : BaseActivity() {
 
@@ -32,171 +51,154 @@ class DiscordLoginActivity : BaseActivity() {
     private val connectionsPreferences: ConnectionsPreferences by injectLazy()
     private val networkHelper: NetworkHelper by injectLazy()
 
-    private var isLoggingIn = false
-    private val handler = Handler(Looper.getMainLooper())
-
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.discord_login_activity)
-        val webView = findViewById<WebView>(R.id.webview)
+        DiscordSocialSdkInit.setEngineActivity(this)
 
-        webView.apply {
-            settings.javaScriptEnabled = true
-            settings.databaseEnabled = true
-            settings.domStorageEnabled = true
-            settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-        }
+        setComposeContent {
+            var retryTrigger by remember { mutableIntStateOf(0) }
+            var errorMessage by remember { mutableStateOf<String?>(null) }
 
-        val checkRunnable = object : Runnable {
-            override fun run() {
-                if (!isLoggingIn && !isFinishing) {
-                    checkToken(webView)
-                    handler.postDelayed(this, 1000)
-                }
+            LaunchedEffect(retryTrigger) {
+                errorMessage = null
+                val result = performOAuthLogin()
+                result.fold(
+                    onSuccess = {
+                        toast(MR.strings.login_success)
+                        setResult(RESULT_OK)
+                        finish()
+                    },
+                    onFailure = { error ->
+                        errorMessage = error.message ?: "Discord authorization failed"
+                    },
+                )
             }
-        }
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                checkToken(webView)
-                if (url != null && (url.contains("/channels/") || url.contains("/app") || url.contains("/login"))) {
-                    handler.post(checkRunnable)
-                }
-            }
-        }
-
-        webView.loadUrl("https://discord.com/login")
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        super.onDestroy()
-    }
-
-    private fun checkToken(webView: WebView) {
-        if (isLoggingIn) return
-        val js = """
-            (function() {
-                try {
-                    let localToken = window.localStorage.getItem('token');
-                    if (localToken) {
-                        localToken = localToken.replace(/^"|"$/g, '').trim();
-                        if (localToken && localToken !== 'null' && localToken !== 'undefined' && localToken.length > 10) {
-                            return localToken;
-                        }
-                    }
-                } catch(e) {}
-                try {
-                    let token = null;
-                    if (window.webpackChunkdiscord_app) {
-                        window.webpackChunkdiscord_app.push([
-                            [Symbol()],
-                            {},
-                            (req) => {
-                                for (const id in req.c) {
-                                    const exports = req.c[id]?.exports;
-                                    if (!exports) continue;
-                                    for (const key in exports) {
-                                        if (exports[key]?.getToken && typeof exports[key].getToken === 'function') {
-                                            const t = exports[key].getToken();
-                                            if (t && typeof t === 'string' && t.length > 10) {
-                                                token = t;
-                                                return;
-                                            }
-                                        }
-                                    }
-                                    if (exports.getToken && typeof exports.getToken === 'function') {
-                                        const t = exports.getToken();
-                                        if (t && typeof t === 'string' && t.length > 10) {
-                                            token = t;
-                                            return;
-                                        }
-                                    }
-                                }
-                            }
-                        ]);
-                    }
-                    if (token) return token;
-                } catch(e) {}
-                return null;
-            })()
-        """.trimIndent()
-
-        webView.evaluateJavascript(js) { rawResult ->
-            if (isLoggingIn) return@evaluateJavascript
-            val cleanToken = rawResult?.trim('"')?.replace("\\\"", "\"")?.trim()
-            if (!cleanToken.isNullOrBlank() && cleanToken != "null" && cleanToken != "undefined" && cleanToken.length > 10) {
-                isLoggingIn = true
-                handler.removeCallbacksAndMessages(null)
-                login(cleanToken)
-            }
+            DiscordLoginContent(
+                errorMessage = errorMessage,
+                onRetry = { retryTrigger++ },
+                onCancel = {
+                    setResult(RESULT_CANCELED)
+                    finish()
+                },
+            )
         }
     }
 
-    private fun login(token: String) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val request = okhttp3.Request.Builder()
-                    .url("https://discord.com/api/v10/users/@me")
-                    .addHeader("Authorization", token)
-                    .build()
+    override fun onResume() {
+        super.onResume()
+        DiscordSocialSdkInit.setEngineActivity(this)
+    }
 
-                val response = networkHelper.client.newCall(request).execute()
-                response.use { res ->
-                    if (res.isSuccessful) {
-                        val body = res.body.string()
-                        val jsonObject = org.json.JSONObject(body)
-                        val id = jsonObject.getString("id")
-                        val username = jsonObject.optString("global_name", jsonObject.getString("username"))
-                        val avatarId = jsonObject.optString("avatar")
-                        val avatarUrl = if (avatarId.isNotEmpty()) {
-                            "https://cdn.discordapp.com/avatars/$id/$avatarId.png"
-                        } else {
-                            null
+    private suspend fun performOAuthLogin(): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tokenResult = DiscordSocialSdk.authorize(RICH_PRESENCE_APPLICATION_ID_LONG).getOrThrow()
+            val statusCode = connectionsPreferences.discordRPCStatus().get()
+            DiscordSocialSdk.connectWithToken(tokenResult.accessToken, statusCode).getOrThrow()
+
+            val user = DiscordSocialSdk.getCurrentUser()
+                ?: fetchOAuthUser(tokenResult.accessToken)
+
+            val nowEpochSeconds = System.currentTimeMillis() / MILLIS_PER_SECOND
+            val account = DiscordAccount(
+                id = user.id,
+                username = user.displayName.ifBlank { user.username },
+                avatarUrl = user.avatarUrl,
+                token = tokenResult.accessToken,
+                refreshToken = tokenResult.refreshToken,
+                expiresAtEpochSeconds = nowEpochSeconds + tokenResult.expiresInSeconds,
+                isActive = true,
+            )
+
+            connectionsManager.discord.addAccount(account)
+            connectionsPreferences.connectionsToken(connectionsManager.discord).set(tokenResult.accessToken)
+            connectionsPreferences.setConnectionsCredentials(
+                connectionsManager.discord,
+                account.username,
+                "Logged In",
+            )
+            connectionsManager.discord.restartRichPresence()
+        }
+    }
+
+    private fun fetchOAuthUser(accessToken: String): DiscordSocialSdk.UserInfo {
+        val request = Request.Builder()
+            .url("https://discord.com/api/v10/users/@me")
+            .addHeader("Authorization", "Bearer $accessToken")
+            .build()
+
+        networkHelper.client.newCall(request).execute().use { res ->
+            if (!res.isSuccessful) {
+                error("Failed to fetch Discord profile (HTTP ${res.code})")
+            }
+            val json = JSONObject(res.body.string())
+            val id = json.getString("id")
+            val username = json.getString("username")
+            val displayName = json.optString("global_name").ifBlank { username }
+            val avatarId = json.optString("avatar")
+            val avatarUrl = if (avatarId.isNotBlank()) {
+                "https://cdn.discordapp.com/avatars/$id/$avatarId.png"
+            } else {
+                null
+            }
+            return DiscordSocialSdk.UserInfo(
+                id = id,
+                username = username,
+                displayName = displayName,
+                avatarUrl = avatarUrl,
+            )
+        }
+    }
+
+    companion object {
+        private const val MILLIS_PER_SECOND = 1000L
+    }
+}
+
+@Suppress("MagicNumber")
+@Composable
+private fun DiscordLoginContent(
+    errorMessage: String?,
+    onRetry: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (errorMessage == null) {
+                    CircularProgressIndicator()
+                    Text(
+                        text = stringResource(AMR.strings.discord_oauth_connecting),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = onCancel) {
+                            Text(text = stringResource(MR.strings.action_cancel))
                         }
-
-                        val account = DiscordAccount(
-                            id = id,
-                            username = username,
-                            avatarUrl = avatarUrl,
-                            token = token,
-                            isActive = true,
-                        )
-                        connectionsManager.discord.addAccount(account)
-                        connectionsPreferences.connectionsToken(connectionsManager.discord).set(token)
-                        connectionsPreferences.setConnectionsCredentials(
-                            connectionsManager.discord,
-                            username,
-                            "Logged In",
-                        )
-                        connectionsManager.discord.restartRichPresence()
-
-                        withContext(Dispatchers.Main) {
-                            toast(MR.strings.login_success)
-                            try {
-                                applicationInfo.dataDir.let { File("$it/app_webview/").deleteRecursively() }
-                            } catch (e: Exception) {
-                                // Ignore cleanup errors
-                            }
-                            setResult(RESULT_OK)
-                            finish()
-                        }
-                    } else {
-                        withContext(Dispatchers.Main) {
-                            isLoggingIn = false
-                            toast("Failed to authenticate Discord account (HTTP ${res.code})")
+                        Button(onClick = onRetry) {
+                            Text(text = stringResource(MR.strings.action_retry))
                         }
                     }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    isLoggingIn = false
-                    toast("Discord login error: ${e.message}")
                 }
             }
         }
     }
 }
+// ANZ <--
 // <-- AM (DISCORD)

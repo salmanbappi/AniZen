@@ -35,17 +35,19 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
+// ANZ -->
+import eu.kanade.tachiyomi.data.comments.CommentsSessionController
+import eu.kanade.tachiyomi.data.comments.model.CommentEpisodeOption
+// ANZ <--
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.download.parseEpisodeNumberFromDir
-import eu.kanade.tachiyomi.data.torrentServer.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.isSourceForTorrents
-import eu.kanade.tachiyomi.torrentServer.TorrentServerUtils
 import eu.kanade.tachiyomi.ui.anime.track.TrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -138,9 +140,11 @@ import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.InsertTrack
 import tachiyomi.i18n.MR
 import tachiyomi.source.localanime.LocalAnimeSource
+import tachiyomi.source.localanime.image.LocalAnimeSourceCoverManager
 import tachiyomi.source.localanime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.Instant
 import java.util.Calendar
 import kotlin.math.floor
 
@@ -180,6 +184,10 @@ class AnimeScreenModel(
     private val addTracks: AddTracks = Injekt.get(),
     private val setAnimeCategories: SetAnimeCategories = Injekt.get(),
     private val animeRepository: AnimeRepository = Injekt.get(),
+    // ANZ -->
+    private val coverCache: CoverCache = Injekt.get(),
+    private val coverManager: LocalAnimeSourceCoverManager = Injekt.get(),
+    // ANZ <--
     private val deleteEpisodes: tachiyomi.domain.episode.interactor.DeleteEpisodes = Injekt.get(),
     private val filterEpisodesForDownload: FilterEpisodesForDownload = Injekt.get(),
     internal val setAnimeViewerFlags: SetAnimeViewerFlags = Injekt.get(),
@@ -581,11 +589,10 @@ class AnimeScreenModel(
             }
 
             val animeSource = Injekt.get<SourceManager>().getOrStub(anime.source)
-            if (animeSource.isSourceForTorrents()) {
-                TorrentServerService.start()
-                TorrentServerService.wait(10)
-                TorrentServerUtils.setTrackersList()
-            }
+            // ANZ -->
+            // Start TorrentServerService on demand (episode click, playback, or download)
+            // instead of eagerly when opening an anime, season, or episode list.
+            // ANZ <--
 
             // Set initial state from database and local schedule cache
             val nowMillis = System.currentTimeMillis()
@@ -1138,11 +1145,25 @@ class AnimeScreenModel(
             val newTitle = if (title.isNullOrBlank()) anime.url else title.trim()
             val newAuthor = author?.trimOrNull()
             val newArtist = artist?.trimOrNull()
+            // ANZ -->
+            val newThumbnailUrl = thumbnailUrl?.trimOrNull()
+                ?: coverManager.find(anime.url)?.uri?.toString()
+            val thumbnailChanged = newThumbnailUrl != state.anime.thumbnailUrl ||
+                coverCache.hasCustomCover(state.anime.id)
+            val coverLastModified = if (thumbnailChanged) Instant.now().toEpochMilli() else null
+            val dbThumbnailUrl = newThumbnailUrl ?: "".takeIf { state.anime.ogThumbnailUrl != null }
+            if (thumbnailChanged) {
+                coverCache.deleteFromCache(state.anime, deleteCustomCover = true)
+            }
+            // ANZ <--
             val newDesc = description?.trimOrNull()
             anime = anime.copy(
                 ogTitle = newTitle,
                 ogAuthor = author?.trimOrNull(),
                 ogArtist = artist?.trimOrNull(),
+                // ANZ -->
+                ogThumbnailUrl = newThumbnailUrl ?: state.anime.ogThumbnailUrl,
+                // ANZ <--
                 ogDescription = description?.trimOrNull(),
                 ogGenre = tags?.nullIfEmpty(),
                 ogStatus = status ?: 0,
@@ -1156,6 +1177,10 @@ class AnimeScreenModel(
                         title = newTitle,
                         author = newAuthor,
                         artist = newArtist,
+                        // ANZ -->
+                        thumbnailUrl = dbThumbnailUrl,
+                        coverLastModified = coverLastModified,
+                        // ANZ <--
                         description = newDesc,
                         genre = tags,
                         status = status,
@@ -1164,13 +1189,21 @@ class AnimeScreenModel(
             }
         } else {
             val genre = if (!tags.isNullOrEmpty() && tags != state.anime.ogGenre) tags else null
+            // ANZ -->
+            val newThumbnailUrl = thumbnailUrl?.trimOrNull()
+            val resolvedThumbnailUrl = newThumbnailUrl ?: state.anime.ogThumbnailUrl
+            val thumbnailChanged = resolvedThumbnailUrl != state.anime.thumbnailUrl ||
+                (newThumbnailUrl != null && coverCache.hasCustomCover(state.anime.id))
+            // ANZ <--
             setCustomAnimeInfo.set(
                 CustomAnimeInfo(
                     state.anime.id,
                     title?.trimOrNull(),
                     author?.trimOrNull(),
                     artist?.trimOrNull(),
-                    thumbnailUrl?.trimOrNull(),
+                    // ANZ -->
+                    newThumbnailUrl,
+                    // ANZ <--
                     description?.trimOrNull(),
                     genre,
                     status.takeUnless { it == state.anime.ogStatus },
@@ -1178,6 +1211,14 @@ class AnimeScreenModel(
                     note?.trimOrNull(),
                 ),
             )
+            // ANZ -->
+            if (thumbnailChanged) {
+                coverCache.deleteFromCache(state.anime, deleteCustomCover = true)
+                screenModelScope.launchNonCancellable {
+                    updateAnime.awaitUpdateCoverLastModified(state.anime.id)
+                }
+            }
+            // ANZ <--
         }
     }
 
@@ -1253,10 +1294,12 @@ class AnimeScreenModel(
                     }
                 }
 
-                if (trackPreferences.trackOnAddingToLibrary().get() || trackPreferences.autoAddTrack().get()) {
+                // ANZ -->
+                if (trackPreferences.trackOnAddingToLibrary().get()) {
                     addTracks.bindEnhancedTrackers(anime, state.source)
+                }
 
-                    // ANZ -->
+                if (trackPreferences.autoAddTrack().get()) {
                     val tracks = getTracks.await(anime.id)
                     var localTrack = tracks.find { it.trackerId == TrackerManager.LOCAL }
                     if (localTrack == null) {
@@ -1278,8 +1321,8 @@ class AnimeScreenModel(
                         localTrack = localTrack.copy(status = eu.kanade.tachiyomi.data.track.local.LocalTracker.PLAN_TO_WATCH)
                     }
                     localTrack?.let { insertTrack.await(it) }
-                    // ANZ <--
                 }
+                // ANZ <--
 
                 syncAnimeOnAdd(anime)
             }
@@ -2181,6 +2224,43 @@ class AnimeScreenModel(
     fun showEditAnimeInfoDialog() = updateSuccessState { it.copySuccess(dialog = Dialog.EditAnimeInfo(it.anime)) }
 
     // ANZ -->
+    // ANZ -->
+    val commentsController: CommentsSessionController by lazy {
+        CommentsSessionController(
+            scope = screenModelScope,
+            api = Injekt.get(),
+            prefs = Injekt.get(),
+            mediaResolver = Injekt.get(),
+            imageUploader = Injekt.get(),
+            klipyGifClient = Injekt.get(),
+            trackerManager = trackerManager,
+        )
+    }
+
+    fun openCommentsOverlay() {
+        val state = successState ?: return
+        val ascendingEpisodes = state.processedEpisodes.sortedBy { it.episode.episodeNumber }
+        val episodeOptions = ascendingEpisodes.map { item ->
+            CommentEpisodeOption(
+                episodeNumber = floor(item.episode.episodeNumber).toInt(),
+                title = item.episode.name,
+                seen = item.episode.seen,
+                episodeId = item.episode.id,
+            )
+        }.distinctBy { it.episodeNumber }
+        val currentEp = ascendingEpisodes
+            .firstOrNull { !it.episode.seen }
+            ?.let { floor(it.episode.episodeNumber).toInt() }
+            ?: ascendingEpisodes.lastOrNull { it.episode.seen }
+                ?.let { floor(it.episode.episodeNumber).toInt() }
+        commentsController.open(
+            anime = state.anime,
+            trackItems = state.trackItems,
+            episodeOptions = episodeOptions,
+            currentEpisode = currentEp,
+        )
+    }
+
     fun showLocalScoreDialog() {
         val state = successState ?: return
         val localTrack = state.trackItems.find { it.tracker.id == TrackerManager.LOCAL }?.track

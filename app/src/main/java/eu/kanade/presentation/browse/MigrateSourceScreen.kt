@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.source.interactor.SetMigrateSorting
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.anime.components.BottomMenuButton
 import eu.kanade.presentation.browse.components.BaseSourceItem
@@ -141,8 +140,10 @@ private fun MigrateSourceList(
     onMigrate: () -> Unit,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val containerStyles by uiPreferences.containerStyles().collectAsState()
-    val useContainer = remember(containerStyles) { ContainerStyle.BROWSE in containerStyles }
+    // ANZ -->
+    val tachiStyle by uiPreferences.tachiStyle().collectAsState()
+    val useContainer = !tachiStyle
+    // ANZ <--
 
     val lazyListState = rememberLazyListState()
 

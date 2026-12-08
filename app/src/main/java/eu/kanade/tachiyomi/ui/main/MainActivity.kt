@@ -163,6 +163,10 @@ class MainActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
+        // ANZ -->
+        com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(this)
+        // ANZ <--
+
         val didMigration = Migrator.awaitAndRelease()
 
         // Do not let the launcher create a new activity http://stackoverflow.com/questions/16283079

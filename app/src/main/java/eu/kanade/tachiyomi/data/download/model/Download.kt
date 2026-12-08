@@ -32,6 +32,11 @@ data class Download(
 
     @Transient
     val statusFlow = _statusFlow.asStateFlow()
+
+    // ANZ -->
+    // ANZ <--
+    @Transient
+    @Volatile
     var status: State = State.NOT_DOWNLOADED
         set(value) {
             if (field == value) return
@@ -44,6 +49,11 @@ data class Download(
 
     @Transient
     val progressFlow = progressStateFlow.asStateFlow()
+
+    // ANZ -->
+    // ANZ <--
+    @Transient
+    @Volatile
     var progress: Int = 0
         set(value) {
             // PRO-LEVEL: Prevent StateFlow flood by only updating on actual integer changes
@@ -56,19 +66,55 @@ data class Download(
     @Transient var speed: String = ""
 
     @Transient var eta: String = ""
+
+    // ANZ -->
+    @Volatile
     var totalSize: Long = -1L
+
     var totalDuration: Long = 0L
 
     @Transient var downloadedSize: String = ""
 
-    @Transient var downloadedSegments: Int = 0
+    @Transient
+    @Volatile
+    var downloadedSegments: Int = 0
+
+    @Volatile
     var totalSegments: Int = 0
 
-    @Transient var activeThreads: Int = 0
-    var engineType: String = ""
+    @Transient
+    @Volatile
+    var activeThreads: Int = 0
+
+    @Volatile
+    var engineType: String? = null
+
+    @Transient
+    @Volatile
+    var downloadedBytes: Long = 0L
+
+    @Volatile
+    var useRange: Boolean? = null
+
+    @Volatile
+    var urlEpoch: Int = 0
+
+    @Volatile
+    var queueOrder: Int = -1
+
+    @Volatile
+    var etag: String? = null
+
+    @Volatile
+    var lastModified: String? = null
+    // ANZ <--
 
     // "HLS", "DASH", or "Normal"
-    @Transient var interruptedState: State? = null
+    // ANZ -->
+    @Transient
+    @Volatile
+    var interruptedState: State? = null
+    // ANZ <--
 
     // 1DM-style granular progress
     @Transient val partProgress = ConcurrentHashMap<Int, Float>()
@@ -79,9 +125,14 @@ data class Download(
 
     // PERFORMANCE: Atomic accumulators for lock-free metric updates
     private val totalBytesAccumulator = AtomicLong(0)
-    private var lastUpdateTime: Long = System.currentTimeMillis()
+
+    // ANZ -->
+    private val lastUpdateTime = AtomicLong(System.currentTimeMillis())
     private val lastBytesRead = AtomicLong(0)
-    private val speedSamples = java.util.concurrent.CopyOnWriteArrayList<Double>()
+    private val speedLock = Any()
+    private val metadataLock = Any()
+    private val speedSamples = mutableListOf<Double>()
+    // ANZ <--
 
     /**
      * Updates the status of the download
@@ -90,29 +141,107 @@ data class Download(
         if (contentLength > 0) {
             totalSize = contentLength
         }
-        totalBytesAccumulator.set(bytesRead)
 
         // ANZ -->
-        val newProgress = when { // ANZ
-            totalSize > 0 -> (100 * bytesRead / totalSize).toInt().coerceIn(0, 100)
-            totalSegments > 0 -> (100 * downloadedSegments / totalSegments).toInt().coerceIn(0, 100)
+        val safeBytes = bytesRead.coerceAtLeast(0L)
+        downloadedBytes = safeBytes
+        totalBytesAccumulator.set(safeBytes)
+
+        val newProgress = when {
+            done && totalSize <= 0L && totalSegments <= 0 -> PERCENT_MAX
+            totalSize > 0 -> (PERCENT_MAX * safeBytes / totalSize).toInt().coerceIn(0, PERCENT_MAX)
+            totalSegments > 0 -> (PERCENT_MAX * downloadedSegments / totalSegments).toInt().coerceIn(0, PERCENT_MAX)
             progress > 0 -> progress
             else -> 0
         }
-        // ANZ <--
 
-        calculateSpeed(bytesRead)
+        calculateSpeed(safeBytes)
 
         if (progress != newProgress) progress = newProgress
+        // ANZ <--
     }
 
     /**
      * Updates only the speed of the download
      */
     fun updateSpeed(bytesRead: Long) {
-        totalBytesAccumulator.set(bytesRead)
-        calculateSpeed(bytesRead)
+        // ANZ -->
+        val safeBytes = bytesRead.coerceAtLeast(0L)
+        downloadedBytes = safeBytes
+        totalBytesAccumulator.set(safeBytes)
+        calculateSpeed(safeBytes)
+        // ANZ <--
     }
+
+    // ANZ -->
+    /**
+     * Convenience helper for updating byte progress without requiring all [ProgressListener] arguments.
+     */
+    fun updateProgress(bytesRead: Long, contentLength: Long = totalSize, done: Boolean = false) {
+        update(bytesRead, contentLength, done)
+    }
+
+    /**
+     * Thread-safely updates fractional progress for a direct multi-part chunk.
+     */
+    fun updatePartProgress(partIndex: Int, downloaded: Long, partTotal: Long) {
+        val ratio = if (partTotal > 0L) {
+            (downloaded.toDouble() / partTotal).toFloat().coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        partProgress[partIndex] = ratio
+    }
+
+    /**
+     * Thread-safely updates completion state for an HLS/DASH segment and recounts completed segments.
+     */
+    fun updateSegmentProgress(
+        segmentIndex: Int,
+        completed: Boolean = true,
+        totalSegmentsCount: Int = totalSegments,
+    ) {
+        if (totalSegmentsCount > 0 && totalSegments != totalSegmentsCount) {
+            totalSegments = totalSegmentsCount
+        }
+        segmentProgress[segmentIndex] = completed
+        downloadedSegments = segmentProgress.values.count { it }
+    }
+
+    /**
+     * Atomically updates resolved stream metadata fields.
+     */
+    fun updateMetadata(
+        engineType: String? = this.engineType,
+        totalSize: Long = this.totalSize,
+        useRange: Boolean? = this.useRange,
+        etag: String? = this.etag,
+        lastModified: String? = this.lastModified,
+    ) {
+        synchronized(metadataLock) {
+            this.engineType = engineType
+            this.totalSize = totalSize
+            this.useRange = useRange
+            this.etag = etag
+            this.lastModified = lastModified
+        }
+    }
+
+    /**
+     * Advances [urlEpoch] when re-resolving an expired stream URL and optionally clears stale validators.
+     */
+    fun advanceUrlEpoch(clearValidators: Boolean = true): Int {
+        return synchronized(metadataLock) {
+            urlEpoch += 1
+            if (clearValidators) {
+                etag = null
+                lastModified = null
+                useRange = null
+            }
+            urlEpoch
+        }
+    }
+    // ANZ <--
 
     fun clearProgress() {
         progress = 0
@@ -124,49 +253,69 @@ data class Download(
         activeThreads = 0
         partProgress.clear()
         segmentProgress.clear()
-        lastUpdateTime = System.currentTimeMillis()
+        // ANZ -->
+        downloadedBytes = 0L
+        lastUpdateTime.set(System.currentTimeMillis())
         lastBytesRead.set(0)
         totalBytesAccumulator.set(0)
-        speedSamples.clear()
+        synchronized(speedLock) {
+            speedSamples.clear()
+        }
+        // ANZ <--
     }
 
     private fun calculateSpeed(bytesRead: Long) {
+        // ANZ -->
         val now = System.currentTimeMillis()
-        val timeDiff = (now - lastUpdateTime) / 1000.0
+        val initialDiff = (now - lastUpdateTime.get()) / MILLIS_PER_SECOND
+        if (initialDiff < SPEED_UPDATE_INTERVAL_SECONDS) return
 
-        // SMOOTHING: Only calculate metrics every 500ms to avoid CPU thrashing
-        if (timeDiff >= 0.5) {
-            val bytesDiff = bytesRead - lastBytesRead.get()
+        synchronized(speedLock) {
+            // SMOOTHING: Only calculate metrics every 500ms to avoid CPU thrashing
+            val timeDiff = (now - lastUpdateTime.get()) / MILLIS_PER_SECOND
+            if (timeDiff < SPEED_UPDATE_INTERVAL_SECONDS) return
+
+            val prevBytes = lastBytesRead.getAndSet(bytesRead)
+            val bytesDiff = bytesRead - prevBytes
+            if (bytesDiff < 0L) {
+                speedSamples.clear()
+                speed = ""
+                eta = ""
+                downloadedSize = formatSize(bytesRead)
+                if (totalSize > bytesRead) {
+                    downloadedSize += " / " + formatSize(totalSize)
+                }
+                lastUpdateTime.set(now)
+                return
+            }
+
             val currentSpeed = bytesDiff / timeDiff
-
-            // Lock-free sampling using CopyOnWriteArrayList and Atomic updates
             speedSamples.add(currentSpeed)
-            if (speedSamples.size > 5) speedSamples.removeAt(0)
+            if (speedSamples.size > MAX_SPEED_SAMPLES) {
+                speedSamples.removeAt(0)
+            }
             val smoothSpeed = speedSamples.average()
 
             speed = when {
-                smoothSpeed > 1024 * 1024 -> "%.2f MB/s".format(smoothSpeed / (1024 * 1024))
-                smoothSpeed > 1024 -> "%.1f KB/s".format(smoothSpeed / 1024)
+                smoothSpeed > BYTES_PER_MIB -> "%.2f MB/s".format(smoothSpeed / BYTES_PER_MIB)
+                smoothSpeed > BYTES_PER_KIB -> "%.1f KB/s".format(smoothSpeed / BYTES_PER_KIB)
                 else -> "${smoothSpeed.toLong()} B/s"
             }
 
             // Update Downloaded Size String
             downloadedSize = formatSize(bytesRead)
-            // ANZ -->
             // Only display total size when totalSize is strictly greater than bytesRead
-            if (totalSize > bytesRead) { // ANZ
+            if (totalSize > bytesRead) {
                 downloadedSize += " / " + formatSize(totalSize)
             }
-            // ANZ <--
 
             // Calculate ETA
-            // ANZ -->
             if (totalSize > bytesRead && smoothSpeed > 0) {
                 val remainingBytes = totalSize - bytesRead
                 val remainingSeconds = (remainingBytes / smoothSpeed).toLong().coerceAtLeast(0L)
                 eta = formatRemainingTime(remainingSeconds)
-            } else if (totalDuration > 0 && progress > 0 && smoothSpeed > 0) { // ANZ
-                val downloadedFraction = (progress / 100.0).coerceIn(0.01, 1.0)
+            } else if (totalDuration > 0 && progress > 0 && smoothSpeed > 0) {
+                val downloadedFraction = (progress / PERCENT_DIVISOR).coerceIn(MIN_PROGRESS_FRACTION, 1.0)
                 val estimatedTotal = bytesRead / downloadedFraction
                 val remainingBytes = (estimatedTotal - bytesRead).toLong().coerceAtLeast(0L)
                 val remainingSeconds = (remainingBytes / smoothSpeed).toLong().coerceAtLeast(0L)
@@ -174,11 +323,10 @@ data class Download(
             } else {
                 eta = ""
             }
-            // ANZ <--
 
-            lastUpdateTime = now
-            lastBytesRead.set(bytesRead)
+            lastUpdateTime.set(now)
         }
+        // ANZ <--
     }
 
     private fun formatRemainingTime(seconds: Long): String {
@@ -211,6 +359,17 @@ data class Download(
     }
 
     companion object {
+        // ANZ -->
+        private const val PERCENT_MAX = 100
+        private const val PERCENT_DIVISOR = 100.0
+        private const val MIN_PROGRESS_FRACTION = 0.01
+        private const val MILLIS_PER_SECOND = 1000.0
+        private const val SPEED_UPDATE_INTERVAL_SECONDS = 0.5
+        private const val MAX_SPEED_SAMPLES = 5
+        private const val BYTES_PER_KIB = 1024.0
+        private const val BYTES_PER_MIB = 1024.0 * 1024.0
+        // ANZ <--
+
         suspend fun fromEpisodeId(
             episodeId: Long,
             getEpisode: GetEpisode = Injekt.get(),

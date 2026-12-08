@@ -94,6 +94,9 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             tachiyomi.domain.history.service.HistoryPreferences(get())
         }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.comments.CommentsPreferences(get(), get())
+        }
         // ANZ <--
         addSingletonFactory {
             StoragePreferences(

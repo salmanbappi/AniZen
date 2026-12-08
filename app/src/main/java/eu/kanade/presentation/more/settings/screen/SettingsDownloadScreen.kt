@@ -79,21 +79,25 @@ object SettingsDownloadScreen : SearchableSettings {
             ),
             // ANZ -->
             Preference.PreferenceItem.TextPreference(
-                title = "${stringResource(MR.strings.download_speed_limit)} (Experimental)",
-                subtitle = if (speedLimit == 0) {
-                    stringResource(MR.strings.off)
-                } else {
-                    "$speedLimit KiB/s"
+                title = "Download speed limit",
+                subtitle = when {
+                    speedLimit <= 0 -> stringResource(MR.strings.off)
+                    speedLimit >= KIB_PER_MIB -> {
+                        val mib = speedLimit / KIB_PER_MIB.toDouble()
+                        if (speedLimit % KIB_PER_MIB == 0) {
+                            "${speedLimit / KIB_PER_MIB} MiB/s ($speedLimit KiB/s)"
+                        } else {
+                            "%.1f MiB/s (%d KiB/s)".format(mib, speedLimit)
+                        }
+                    }
+                    else -> "$speedLimit KiB/s"
                 },
-                onClick = { showDownloadLimitDialog = true },
+                onClick = {
+                    currentSpeedLimit = speedLimit
+                    showDownloadLimitDialog = true
+                },
             ),
             // ANZ <--
-            Preference.PreferenceItem.ListPreference(
-                pref = downloadPreferences.numberOfDownloads(),
-                title = stringResource(MR.strings.pref_download_slots),
-                entries = (1..5).associateWith { it.toString() }.toImmutableMap(),
-            ),
-            Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.download_slots_info)),
             getDeleteChaptersGroup(
                 downloadPreferences = downloadPreferences,
                 animeCategories = allAnimeCategories.toImmutableList(),
@@ -296,21 +300,31 @@ object SettingsDownloadScreen : SearchableSettings {
     private fun getInternalDownloaderGroup(
         downloadPreferences: DownloadPreferences,
     ): Preference.PreferenceGroup {
+        // ANZ -->
+        val concurrentDownloadsPref = downloadPreferences.concurrentDownloads()
+        val concurrentDownloads by concurrentDownloadsPref.collectAsState()
+        // ANZ <--
         return Preference.PreferenceGroup(
             title = "Internal Downloader",
             preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    pref = downloadPreferences.concurrentDownloads(),
-                    title = "Concurrent downloads",
-                    subtitle = "Number of episodes to download at once",
-                    entries = (1..100).associateWith { it.toString() }.toImmutableMap(),
+                // ANZ -->
+                Preference.PreferenceItem.SliderPreference(
+                    value = concurrentDownloads,
+                    min = 1,
+                    max = MAX_CONCURRENT_DOWNLOADS,
+                    steps = CONCURRENT_DOWNLOADS_STEPS,
+                    showPill = true,
+                    title = "Concurrent source downloads",
+                    subtitle = null,
+                    onValueChanged = { true },
+                    onValueChangeFinished = { concurrentDownloadsPref.set(it) },
                 ),
                 Preference.PreferenceItem.ListPreference(
                     pref = downloadPreferences.downloadThreads(),
-                    title = "Download threads",
-                    subtitle = "Number of connections per file (for supported sources)",
-                    entries = (1..64).associateWith { it.toString() }.toImmutableMap(),
+                    title = "Number of threads",
+                    entries = (1..MAX_DOWNLOAD_THREADS).associateWith { it.toString() }.toImmutableMap(),
                 ),
+                // ANZ <--
                 // ANZ -->
                 Preference.PreferenceItem.SwitchPreference(
                     pref = downloadPreferences.remuxSidecarSubtitles(),
@@ -331,7 +345,9 @@ object SettingsDownloadScreen : SearchableSettings {
     ) {
         AlertDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text(stringResource(MR.strings.download_speed_limit)) },
+            // ANZ -->
+            title = { Text("Download speed limit") },
+            // ANZ <--
             text = {
                 Column {
                     Row(
@@ -342,7 +358,9 @@ object SettingsDownloadScreen : SearchableSettings {
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         OutlinedNumericChooser(
-                            label = stringResource(MR.strings.download_speed_limit),
+                            // ANZ -->
+                            label = "Download speed limit",
+                            // ANZ <--
                             placeholder = "0",
                             suffix = "KiB/s",
                             value = initialValue,
@@ -370,4 +388,11 @@ object SettingsDownloadScreen : SearchableSettings {
             },
         )
     }
+
+    // ANZ -->
+    private const val KIB_PER_MIB = 1024
+    private const val MAX_CONCURRENT_DOWNLOADS = 10
+    private const val CONCURRENT_DOWNLOADS_STEPS = 8
+    private const val MAX_DOWNLOAD_THREADS = 64
+    // ANZ <--
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -238,36 +239,57 @@ fun SliderItem(
 }
 
 // ANZ -->
+@Suppress("LongParameterList")
 @Composable
 fun SliderItem( // ANZ
     value: Int,
     valueRange: IntRange,
     label: String,
     onChange: (Int) -> Unit,
-    steps: Int = with(valueRange) { (last - first) - 1 },
+    modifier: Modifier = Modifier,
+    steps: Int = with(valueRange) { (last - first) - 1 }.coerceAtLeast(0),
     valueString: String = value.toString(),
     labelStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     pillColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = SettingsItemsPaddings.Horizontal,
+        vertical = SettingsItemsPaddings.Vertical,
+    ),
 ) {
     val haptic = LocalHapticFeedback.current
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
-            ),
+            .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
         ) {
-            Text(
-                text = label,
-                style = labelStyle,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = labelStyle,
+                    color = if (enabled) {
+                        Color.Unspecified
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+                    },
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.let { color ->
+                            if (enabled) color else color.copy(alpha = DISABLED_ALPHA)
+                        },
+                    )
+                }
+            }
             Pill(
                 text = valueString,
                 fontSize = MaterialTheme.typography.bodyMedium.fontSize,
@@ -281,8 +303,10 @@ fun SliderItem( // ANZ
                 onChange(it)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
+            enabled = enabled,
             valueRange = valueRange,
             steps = steps,
+            onValueChangeFinished = onValueChangeFinished,
         )
     }
 }

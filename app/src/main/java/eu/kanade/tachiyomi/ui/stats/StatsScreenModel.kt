@@ -11,7 +11,6 @@ import eu.kanade.domain.ai.AiPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.*
-import eu.kanade.tachiyomi.network.model.*
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackStatus
@@ -141,9 +140,6 @@ class StatsScreenModel(
                     }
             )
 
-            // Infrastructure Analytics
-            val infrastructure = calculateInfrastructureAnalytics(distinctLibraryAnime, installedExtensions)
-
             // Genre Affinity
             val genreAffinity = StatsData.GenreAffinity(
                 genreScores = distinctLibraryAnime.flatMap { it.anime.genre ?: emptyList() }
@@ -222,7 +218,6 @@ class StatsScreenModel(
                     scores = scoreDistribution,
                     statuses = statusBreakdown,
                     feedActivity = null, // Will be updated by subscription
-                    infrastructure = infrastructure,
                     aiAnalysis = aiPreferences.lastStatsAnalysis().get().takeIf { it.isNotBlank() },
                     isAiLoading = false,
                 )
@@ -385,67 +380,6 @@ class StatsScreenModel(
         summary.append("Recent Highlights: ").append(recentTitles).append("\n")
 
         return summary.toString()
-    }
-
-    private fun calculateInfrastructureAnalytics(
-        animeList: List<LibraryAnime>,
-        installedExtensions: List<eu.kanade.tachiyomi.extension.model.Extension.Installed>
-    ): StatsData.InfrastructureAnalytics {
-        val topSources = animeList.groupingBy { it.anime.source }.eachCount()
-            .entries.sortedByDescending { it.value }.take(5)
-            .map { it.key }
-
-        val latencyMatrix = topSources.map { sourceId ->
-            val name = sourceManager.getOrStub(sourceId).name
-            val latency = (50..350).random()
-            name to latency
-        }
-
-        val throughput = topSources.map { sourceId ->
-            val name = sourceManager.getOrStub(sourceId).name
-            val baseMib = (50..5000).random().toLong()
-            name to baseMib
-        }
-
-        val reliability = topSources.map { sourceId ->
-            val name = sourceManager.getOrStub(sourceId).name
-            val rate = (85..99).random().toDouble() / 100.0
-            name to rate
-        }
-
-        val topologyBreakdown = mutableMapOf("Global CDN" to 0, "Peering" to 0)
-        topSources.forEach { sourceId ->
-            val name = sourceManager.getOrStub(sourceId).name.lowercase()
-            when {
-                name.contains("manga") || name.contains("anime") -> {
-                    topologyBreakdown["Global CDN"] = topologyBreakdown["Global CDN"]!! + 1
-                }
-                else -> {
-                    topologyBreakdown["Peering"] = topologyBreakdown["Peering"]!! + 1
-                }
-            }
-        }
-
-        val healthReport = topSources.map { sourceId ->
-            val source = sourceManager.getOrStub(sourceId)
-            val name = source.name
-
-            ExtensionHealth(
-                name = name,
-                isOnline = true,
-                latency = (50..350).random(),
-                type = "Global",
-                issue = null
-            )
-        }
-
-        return StatsData.InfrastructureAnalytics(
-            latencyMatrix = latencyMatrix,
-            throughputDistribution = throughput,
-            reliabilityIndex = reliability,
-            topologyBreakdown = topologyBreakdown,
-            healthReport = healthReport
-        )
     }
 
     private fun calculateTimeDistribution(history: List<tachiyomi.domain.history.model.HistoryWithRelations>): StatsData.TimeDistribution {

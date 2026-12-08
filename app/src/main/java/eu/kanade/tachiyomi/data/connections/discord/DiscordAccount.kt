@@ -8,5 +8,9 @@ data class DiscordAccount(
     val username: String,
     val avatarUrl: String?,
     val token: String,
+    // ANZ -->
+    val refreshToken: String = "",
+    val expiresAtEpochSeconds: Long = 0L,
+    // ANZ <--
     val isActive: Boolean = false,
 )

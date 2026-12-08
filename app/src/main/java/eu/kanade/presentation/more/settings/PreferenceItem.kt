@@ -5,15 +5,19 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.presentation.more.settings.widget.ConnectionsPreferenceWidget
@@ -21,9 +25,13 @@ import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.InfoWidget
 import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.MultiSelectListPreferenceWidget
+import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
+import eu.kanade.presentation.more.settings.widget.PrefsVerticalPadding
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.more.settings.widget.TitleFontSize
 import eu.kanade.presentation.more.settings.widget.TrackingPreferenceWidget
+import eu.kanade.presentation.more.settings.widget.highlightBackground
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.presentation.core.components.SliderItem
@@ -83,25 +91,58 @@ internal fun PreferenceItem(
                 )
             }
             is Preference.PreferenceItem.SliderPreference -> {
-                var sliderValue by androidx.compose.runtime.remember(item.value) { androidx.compose.runtime.mutableIntStateOf(item.value) }
-                SliderItem(
-                    label = item.title,
-                    min = item.min,
-                    max = item.max,
-                    value = sliderValue,
-                    valueText = item.subtitle.takeUnless { it.isNullOrEmpty() } ?: sliderValue.toString(),
-                    onChange = { newValue ->
-                        sliderValue = newValue
-                        scope.launch {
-                            item.onValueChanged(newValue)
-                        }
-                    },
-                    onValueChangeFinished = {
-                        scope.launch {
-                            item.onValueChangeFinished?.invoke(sliderValue)
-                        }
-                    },
-                )
+                // ANZ -->
+                var sliderValue by remember(item.value) {
+                    mutableIntStateOf(item.value.coerceIn(item.min, item.max))
+                }
+                if (item.showPill) {
+                    SliderItem(
+                        value = sliderValue,
+                        valueRange = item.min..item.max,
+                        label = item.title,
+                        onChange = { newValue ->
+                            sliderValue = newValue
+                            scope.launch {
+                                item.onValueChanged(newValue)
+                            }
+                        },
+                        modifier = Modifier.highlightBackground(LocalPreferenceHighlighted.current),
+                        steps = item.steps,
+                        valueString = item.valueTextFormatter?.invoke(sliderValue) ?: sliderValue.toString(),
+                        labelStyle = MaterialTheme.typography.titleLarge.copy(fontSize = TitleFontSize),
+                        subtitle = item.subtitle,
+                        enabled = item.enabled,
+                        onValueChangeFinished = {
+                            scope.launch {
+                                item.onValueChangeFinished?.invoke(sliderValue)
+                            }
+                        },
+                        contentPadding = PaddingValues(
+                            horizontal = PrefsHorizontalPadding,
+                            vertical = PrefsVerticalPadding,
+                        ),
+                    )
+                } else {
+                    SliderItem(
+                        label = item.title,
+                        min = item.min,
+                        max = item.max,
+                        value = sliderValue,
+                        valueText = item.subtitle.takeUnless { it.isNullOrEmpty() } ?: sliderValue.toString(),
+                        onChange = { newValue ->
+                            sliderValue = newValue
+                            scope.launch {
+                                item.onValueChanged(newValue)
+                            }
+                        },
+                        onValueChangeFinished = {
+                            scope.launch {
+                                item.onValueChangeFinished?.invoke(sliderValue)
+                            }
+                        },
+                    )
+                }
+                // ANZ <--
             }
             is Preference.PreferenceItem.ListPreference<*> -> {
                 val value by item.pref.collectAsState()

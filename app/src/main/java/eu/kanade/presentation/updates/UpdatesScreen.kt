@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
-import eu.kanade.domain.ui.ContainerStyle
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.PanoramaMode
 import eu.kanade.presentation.anime.components.AnimeBottomActionMenu
@@ -91,8 +90,10 @@ fun UpdateScreen(
     }
     // ANZ <--
 
-    val containerStyles by uiPreferences.containerStyles().collectAsStatePref() as State<Set<String>>
-    val useContainer = remember(containerStyles) { ContainerStyle.UPDATES in containerStyles }
+    // ANZ -->
+    val tachiStyle by uiPreferences.tachiStyle().collectAsStatePref() as State<Boolean>
+    val useContainer = !tachiStyle
+    // ANZ <--
 
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 

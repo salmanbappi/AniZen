@@ -2,6 +2,9 @@ package eu.kanade.tachiyomi.data.download
 
 import com.hippo.unifile.UniFile
 import tachiyomi.domain.episode.service.EpisodeRecognition
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
 
 /**
  * Shared rules deciding whether an on-disk artifact counts as a playable downloaded episode,
@@ -19,7 +22,10 @@ import tachiyomi.domain.episode.service.EpisodeRecognition
  * a video-extension child is already strong evidence that finalization wrote content.
  */
 
+// ANZ -->
 internal const val MIN_VALID_VIDEO_BYTES: Long = 1024L * 1024L
+private const val MEDIA_SIGNATURE_PROBE_BYTES: Int = 512
+// ANZ <--
 
 /** Extensions accepted for stray top-level files in the anime directory. */
 // ANZ -->
@@ -52,27 +58,77 @@ private val LEADING_SIZE_PREFIX_REGEX = Regex(
     RegexOption.IGNORE_CASE,
 )
 
+// ANZ -->
 fun UniFile.hasPlayableVideo(): Boolean {
     if (isFile) {
-        val extension = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
-        return extension in STRICT_VIDEO_EXTENSIONS && length() >= MIN_VALID_VIDEO_BYTES
+        return hasVerifiedVideoContent(STRICT_VIDEO_EXTENSIONS)
     }
     if (!isDirectory) return false
     return listFiles().orEmpty().any { child ->
-        val extension = child.name?.substringAfterLast('.', "")?.lowercase().orEmpty()
-        if (!child.isFile || extension !in VIDEO_EXTENSIONS) return@any false
-        val length = child.length()
-        // 0 can mean "unknown" on SAF documents; anything positive must look like a video.
-        length == 0L || length >= MIN_VALID_VIDEO_BYTES
+        child.hasVerifiedVideoContent(VIDEO_EXTENSIONS)
     }
 }
 
-// ANZ -->
 internal fun UniFile.isPlayableVideoFile(): Boolean {
-    if (!isFile) return false // ANZ
+    if (!isFile) return false
     val extension = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
     val mimeType = type.orEmpty().lowercase()
-    return "video" in mimeType || extension in VIDEO_EXTENSIONS
+    if ("video" !in mimeType && extension !in VIDEO_EXTENSIONS) return false
+    return verifyStreamOrFallbackSize(extension)
+}
+
+fun File.hasValidVideoSignature(): Boolean {
+    if (!isFile || length() <= 0L) return false
+    val extension = name.substringAfterLast('.', "").lowercase()
+    return try {
+        inputStream().use { probeMediaStream(it, type = null, extension = extension) }
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+}
+
+fun UniFile.hasValidVideoSignature(): Boolean {
+    if (!isFile) return false
+    val extension = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
+    return verifyStreamOrFallbackSize(extension)
+}
+
+private fun UniFile.hasVerifiedVideoContent(allowedExtensions: Set<String>): Boolean {
+    if (!isFile) return false
+    val extension = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
+    if (extension !in allowedExtensions) return false
+    return verifyStreamOrFallbackSize(extension)
+}
+
+private fun UniFile.verifyStreamOrFallbackSize(extension: String): Boolean {
+    return try {
+        openInputStream().use { stream ->
+            probeMediaStream(stream, type = type, extension = extension)
+        }
+    } catch (_: IOException) {
+        length() >= MIN_VALID_VIDEO_BYTES
+    } catch (_: SecurityException) {
+        length() >= MIN_VALID_VIDEO_BYTES
+    }
+}
+
+private fun probeMediaStream(
+    stream: InputStream,
+    type: String?,
+    extension: String,
+): Boolean {
+    val head = ByteArray(MEDIA_SIGNATURE_PROBE_BYTES)
+    var totalRead = 0
+    while (totalRead < head.size) {
+        val read = stream.read(head, totalRead, head.size - totalRead)
+        if (read <= 0) break
+        totalRead += read
+    }
+    if (totalRead <= 0) return false
+    if (DownloadHttpPolicy.isLikelyHtmlOrCorrupt(type, head, totalRead)) return false
+    return DownloadHttpPolicy.hasValidMediaSignature(head, totalRead, extension)
 }
 // ANZ <--
 
