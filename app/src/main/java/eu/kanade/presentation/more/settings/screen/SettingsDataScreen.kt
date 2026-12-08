@@ -319,7 +319,7 @@ object SettingsDataScreen : SearchableSettings {
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = file.displayablePath(context),
+                                        text = file.displayablePath,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

@@ -86,7 +86,7 @@ class CreateBackupScreen : Screen() {
                             val file = StorageManager.createFallbackBackupFile(context, storageManager, filename)
                             if (file != null) {
                                 model.createBackup(context, file.uri)
-                                context.toast(context.stringResource(AMR.strings.backup_saved_to, file.displayablePath(context)))
+                                context.toast(context.stringResource(AMR.strings.backup_saved_to, file.displayablePath))
                                 navigator.pop()
                             } else {
                                 context.toast(MR.strings.file_picker_error)
