@@ -323,7 +323,7 @@ class StorageManager(
             }
 
             collectFromUniDir(storageManager.getAutomaticBackupsDirectory())
-            collectFromUniDir(storageManager.getBaseDirectory())
+            collectFromUniDir(storageManager.getOrResolveBaseDir())
             context.getExternalFilesDir(null)?.let { collectFromFileDir(it, depth = 2) }
 
             if (hasManageExternalStoragePermission(context)) {
