@@ -282,14 +282,6 @@ class PlayerActivity : BaseActivity() {
         /** Upper bound on how long player startup blocks on a pending mpv config copy. */
         private const val MPV_COPY_AWAIT_TIMEOUT_MS = 5_000L
         // ANK <--
-
-        // ANK -->
-        /** mpv option names start alphanumeric and hold nothing but these; anything else is not one. */
-        private val MPV_OPTION_NAME_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
-
-        /** A value made up of only these needs none of mpv's escaping mechanisms. */
-        private val MPV_PLAIN_OPTION_VALUE_REGEX = Regex("^[a-zA-Z0-9_.:/+-]*$")
-        // ANK <--
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -643,6 +635,7 @@ class PlayerActivity : BaseActivity() {
             }
             viewModel.pause()
         } else if (!isInPictureInPictureMode || !powerManager.isInteractive) {
+            viewModel.clearPreload(clearMpvPlaylist = true)
             viewModel.saveCurrentEpisodeWatchingProgress()
             viewModel.pause()
         }
@@ -972,6 +965,11 @@ class PlayerActivity : BaseActivity() {
             }
             MPV.mpvEvent.MPV_EVENT_END_FILE -> {
                 val errorNode = node.asMap()?.get("file_error") ?: return
+                // ANZ -->
+                if (viewModel.tryRecoverPlaylistNextError()) {
+                    return
+                }
+                // ANZ <--
                 var errorMessage = errorNode.asString() ?: "Error: File ended"
 
                 val httpError = playerObserver.httpError
@@ -1288,6 +1286,19 @@ class PlayerActivity : BaseActivity() {
     internal fun changeEpisode(episodeId: Long?, autoPlay: Boolean = false) {
         viewModel.sheetShown.update { _ -> Sheets.None }
         viewModel.panelShown.update { _ -> Panels.None }
+        // ANZ -->
+        if (viewModel.tryPlaylistNextHandoff(episodeId)) {
+            if (isInPictureInPictureMode && playerPreferences.pipEpisodeToasts().get()) {
+                val title = viewModel.currentAnime.value?.title.orEmpty()
+                val epName = viewModel.currentEpisode.value?.name.orEmpty()
+                if (title.isNotEmpty() || epName.isNotEmpty()) {
+                    toast("$title - $epName".trim(' ', '-'))
+                }
+            }
+            updateDiscordRPC(exitingPlayer = false)
+            return
+        }
+        // ANZ <--
         viewModel.pause()
         viewModel.clearTracks()
         viewModel.isLoading.update { _ -> true }
@@ -1436,37 +1447,6 @@ class PlayerActivity : BaseActivity() {
             "0",
             formatMpvOptions(mpvArgs + forcedOptions),
         )
-    }
-
-    /**
-     * Formats [options] for the `options` argument of `loadfile`.
-     *
-     * mpv parses that argument as its own `key=value` list and never hands it to a shell, so the
-     * FFmpeg sanitizers must not be reused here: they reject values mpv accepts (`$`, `(`, `\`, or
-     * anything starting with `-`) and they *throw*, which would tear down the event collector that
-     * calls [setVideo] -- or crash the app outright from [torrentLinkHandler]'s coroutine.
-     *
-     * Any value the list syntax itself would otherwise eat -- one holding a `,`, a quote, or
-     * whitespace -- is emitted with mpv's `%<bytes>%<value>` escaping. Quoting cannot do the job:
-     * mpv's quoted form ends at the first `"` and has no escape for a literal one, so a value
-     * containing a quote used to produce an unparsable list and lose every option in it. Option
-     * names are validated rather than escaped, since a name mpv could not accept is a mistake in
-     * the extension either way.
-     */
-    private fun formatMpvOptions(options: List<Pair<String, String>>): String {
-        val (valid, invalid) = options.partition { (option, _) -> MPV_OPTION_NAME_REGEX.matches(option) }
-
-        invalid.forEach { (option, _) ->
-            logcat(LogPriority.WARN) { "Ignoring mpv option with unusable name: $option" }
-        }
-
-        return valid.joinToString(",") { (option, value) ->
-            if (MPV_PLAIN_OPTION_VALUE_REGEX.matches(value)) {
-                "$option=$value"
-            } else {
-                "$option=%${value.toByteArray().size}%$value"
-            }
-        }
     }
     // ANK <--
 
@@ -1667,6 +1647,9 @@ class PlayerActivity : BaseActivity() {
     private fun fileLoaded() {
         if (player.isExiting) return
 
+        // ANZ -->
+        viewModel.onFileLoadedHandoffCleanup()
+        // ANZ <--
         setMpvOptions()
         setMpvMediaTitle()
         // ANZ -->

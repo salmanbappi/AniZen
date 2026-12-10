@@ -56,7 +56,11 @@ import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.track.interactor.TrackEpisode
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
+import androidx.core.net.toUri
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.torrentServer.TorrentServerUtils
+import eu.kanade.tachiyomi.util.system.DeviceTierManager
+import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.toHosterList
@@ -210,7 +214,15 @@ class PlayerViewModel @JvmOverloads constructor(
         it.setOptionString("config-dir", context.filesDir.resolve(MPV_DIR).toString())
         it.setOptionString("gpu-shader-cache-dir", cachePath)
         it.setOptionString("icc-cache-dir", cachePath)
-        it.setOptionString("keep-open", "yes")
+        // ANZ -->
+        val bufferPreloadActive = playerPreferences.preloadMode().get() != PreloadMode.Off &&
+            playerPreferences.intelligentBufferHandoff().get() &&
+            DeviceTierManager.getTier(context) != DeviceTierManager.Tier.LOW
+        it.setOptionString("keep-open", if (bufferPreloadActive) "always" else "yes")
+        if (bufferPreloadActive) {
+            it.setOptionString("prefetch-playlist", "yes")
+        }
+        // ANZ <--
         // ANZ -->
         it.setOptionString("volume-max", (audioPreferences.volumeBoostCap().get() + 100).toString())
         // Start the engine at the remembered speed. This must happen here, as a pre-init option,
@@ -2036,6 +2048,10 @@ class PlayerViewModel @JvmOverloads constructor(
         // ANK --> Don't carry a postponed selection over from the previous episode
         hasPendingVideoFallback.set(false)
         // ANK <--
+        // ANZ -->
+        val preloaded = pendingPreloadForReplace
+        pendingPreloadForReplace = null
+        // ANZ <--
 
         _hosterList.update { _ -> hosterList }
         _hosterExpandedList.update { _ ->
@@ -2044,22 +2060,51 @@ class PlayerViewModel @JvmOverloads constructor(
 
         getHosterVideoLinksJob?.cancel()
         getHosterVideoLinksJob = viewModelScope.launchIO {
-            _hosterState.update { _ ->
-                hosterList.map { hoster ->
-                    if (hoster.lazy) {
-                        HosterState.Idle(hoster.hosterName)
-                    } else if (hoster.videoList == null) {
-                        HosterState.Loading(hoster.hosterName)
-                    } else {
-                        val videoList = hoster.videoList!!
-                        HosterState.Ready(
-                            hoster.hosterName,
-                            videoList,
-                            List(videoList.size) { Video.State.QUEUE },
-                        )
+            // ANZ -->
+            val preloadedStates = preloaded?.hosterStates
+            if (preloadedStates != null && preloadedStates.size == hosterList.size) {
+                _hosterState.update { _ -> preloadedStates }
+            } else {
+                // ANZ <--
+                _hosterState.update { _ ->
+                    hosterList.map { hoster ->
+                        if (hoster.lazy) {
+                            HosterState.Idle(hoster.hosterName)
+                        } else if (hoster.videoList == null) {
+                            HosterState.Loading(hoster.hosterName)
+                        } else {
+                            val videoList = hoster.videoList!!
+                            HosterState.Ready(
+                                hoster.hosterName,
+                                videoList,
+                                List(videoList.size) { Video.State.QUEUE },
+                            )
+                        }
+                    }
+                }
+                // ANZ -->
+            }
+
+            val preloadedVideo = preloaded?.video
+            if (
+                preloadedVideo != null &&
+                preloaded.hosterIndex >= 0 &&
+                preloaded.videoIndex >= 0 &&
+                hosterIndex == -1
+            ) {
+                if (hasFoundPreferredVideo.compareAndSet(false, true)) {
+                    val success = loadVideo(
+                        source = source,
+                        video = preloadedVideo,
+                        hosterIndex = preloaded.hosterIndex,
+                        videoIndex = preloaded.videoIndex,
+                    )
+                    if (!success) {
+                        hasFoundPreferredVideo.set(false)
                     }
                 }
             }
+            // ANZ <--
 
             // ANZ -->
             val defaultSelector = if (hosterIndex == -1) {
@@ -2073,6 +2118,11 @@ class PlayerViewModel @JvmOverloads constructor(
                 coroutineScope {
                     hosterList.mapIndexed { hosterIdx, hoster ->
                         async {
+                            // ANZ -->
+                            if (preloadedStates?.getOrNull(hosterIdx) is HosterState.Ready && hasFoundPreferredVideo.get()) {
+                                return@async
+                            }
+                            // ANZ <--
                             val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
 
                             _hosterState.updateAt(hosterIdx, hosterState)
@@ -2369,6 +2419,19 @@ class PlayerViewModel @JvmOverloads constructor(
 
         val chosenEpisode = currentPlaylist.value.firstOrNull { ep -> ep.id == episodeId } ?: return null
 
+        // ANZ -->
+        val matchedPreload = takeFreshPreload(episodeId)
+        if (matchedPreload == null && preloadedEpisode?.isAppendedToMpv == true) {
+            clearPreload(clearMpvPlaylist = true)
+        } else {
+            preloadJob?.cancel()
+            preloadJob = null
+        }
+        pendingPreloadForReplace = matchedPreload
+        prefetchedEpisodeId = null
+        lastPlaylistNextHandoffAtMs = 0L
+        // ANZ <--
+
         _currentEpisode.update { _ -> chosenEpisode }
         // ANZ -->
         hasTriggeredWatching = false
@@ -2384,11 +2447,18 @@ class PlayerViewModel @JvmOverloads constructor(
                 val currentEpisode =
                     currentEpisode.value
                         ?: throw ExceptionWithStringResource("No episode loaded", MR.strings.no_episode_loaded)
-                currentHosterList = EpisodeLoader.getHosters(
-                    currentEpisode.toDomainEpisode()!!,
-                    anime,
-                    source,
-                )
+                // ANZ -->
+                currentHosterList = if (matchedPreload != null) {
+                    logcat { "Preload: Reusing preloaded hoster list for episode=${currentEpisode.name}" }
+                    matchedPreload.hosterList
+                } else {
+                    EpisodeLoader.getHosters(
+                        currentEpisode.toDomainEpisode()!!,
+                        anime,
+                        source,
+                    )
+                }
+                // ANZ <--
 
                 this@PlayerViewModel.episodeId = currentEpisode.id!!
             } catch (e: Exception) {
@@ -2486,8 +2556,353 @@ class PlayerViewModel @JvmOverloads constructor(
             lastDownloadCheckMs = nowMs
             downloadNextEpisodes()
         }
+
+        handleNextEpisodePreloadTick(
+            progress = seconds.toDouble() / totalSeconds,
+            remainingSeconds = (totalSeconds - seconds) / 1000.0,
+        )
         // ANZ <--
     }
+
+    // ANZ -->
+    private data class PreloadedEpisode(
+        val episodeId: Long,
+        val hosterList: List<Hoster>,
+        val hosterStates: List<HosterState>? = null,
+        val video: Video? = null,
+        val hosterIndex: Int = -1,
+        val videoIndex: Int = -1,
+        val isAppendedToMpv: Boolean = false,
+        val createdAtMs: Long = SystemClock.elapsedRealtime(),
+    )
+
+    private val _nextEpisodeState = MutableStateFlow(PreloadState.None)
+    val nextEpisodeState = _nextEpisodeState.asStateFlow()
+
+    private var preloadedEpisode: PreloadedEpisode? = null
+    private var pendingPreloadForReplace: PreloadedEpisode? = null
+    private var preloadJob: Job? = null
+    private var prefetchedEpisodeId: Long? = null
+    private var lastPreloadFailAtMs: Long = 0L
+
+    private var isPlaylistNextTransition: Boolean = false
+    private var playlistNextFailedRecoveryUsed: Boolean = false
+    private var lastTransitionEpisodeId: Long = -1L
+    private var lastPlaylistNextHandoffAtMs: Long = 0L
+
+    private fun isMpvActive(): Boolean = !isMpvClosed.get() && mpv.isInitialized
+
+    private fun safeMpvCommand(vararg args: String) {
+        if (isMpvActive()) {
+            runCatching { mpv.command(*args) }
+        }
+    }
+
+    private fun isPreloadFresh(preload: PreloadedEpisode): Boolean =
+        SystemClock.elapsedRealtime() - preload.createdAtMs < PRELOAD_TTL_MS
+
+    private fun takeFreshPreload(targetEpisodeId: Long?): PreloadedEpisode? {
+        val preload = preloadedEpisode ?: return null
+        preloadedEpisode = null
+        _nextEpisodeState.value = PreloadState.None
+        if (targetEpisodeId == null || preload.episodeId != targetEpisodeId) return null
+        if (!isPreloadFresh(preload)) {
+            logcat { "Preload: Cached entry for episode=${preload.episodeId} expired (TTL)" }
+            return null
+        }
+        return preload
+    }
+
+    fun clearPreload(clearMpvPlaylist: Boolean = true) {
+        preloadJob?.cancel()
+        preloadJob = null
+        val wasAppended = preloadedEpisode?.isAppendedToMpv == true
+        preloadedEpisode = null
+        prefetchedEpisodeId = null
+        _nextEpisodeState.value = PreloadState.None
+        if (clearMpvPlaylist && wasAppended) {
+            safeMpvCommand("playlist-clear")
+        }
+    }
+
+    fun onFileLoadedHandoffCleanup() {
+        if (isPlaylistNextTransition) {
+            isPlaylistNextTransition = false
+            prefetchedEpisodeId = null
+            safeMpvCommand("playlist-clear")
+            unpause()
+        }
+    }
+
+    fun tryRecoverPlaylistNextError(): Boolean {
+        val withinRecoveryWindow = isPlaylistNextTransition ||
+            (lastTransitionEpisodeId > 0L && SystemClock.elapsedRealtime() - lastPlaylistNextHandoffAtMs < SELF_HEAL_WINDOW_MS)
+        if (!withinRecoveryWindow || playlistNextFailedRecoveryUsed) return false
+        if (!playerPreferences.selfHealingLinks().get()) return false
+        val failedEpisodeId = lastTransitionEpisodeId
+        if (failedEpisodeId <= 0L) return false
+
+        playlistNextFailedRecoveryUsed = true
+        isPlaylistNextTransition = false
+        lastPlaylistNextHandoffAtMs = 0L
+        clearPreload(clearMpvPlaylist = true)
+        logcat(LogPriority.WARN) { "Preload: playlist-next failed; recovering via fresh replace for episode=$failedEpisodeId" }
+        viewModelScope.launch {
+            eventChannel.send(Event.ChangeEpisode(episodeId = failedEpisodeId, autoPlay = true))
+        }
+        return true
+    }
+
+    fun tryPlaylistNextHandoff(targetEpisodeId: Long?): Boolean {
+        if (targetEpisodeId == null) return false
+        val preload = preloadedEpisode ?: return false
+        if (preload.episodeId != targetEpisodeId || !preload.isAppendedToMpv || preload.video == null) {
+            return false
+        }
+        if (!isPreloadFresh(preload)) {
+            logcat { "Preload: Appended buffer for episode=$targetEpisodeId is stale; falling back to replace" }
+            clearPreload(clearMpvPlaylist = true)
+            return false
+        }
+
+        val anime = currentAnime.value ?: return false
+        val chosenEpisode = currentPlaylist.value.firstOrNull { it.id == targetEpisodeId } ?: return false
+
+        // Persist outgoing episode's final watch progress before mutating active episode state
+        saveCurrentEpisodeWatchingProgress()
+
+        preloadedEpisode = null
+        pendingPreloadForReplace = null
+        prefetchedEpisodeId = null
+        _nextEpisodeState.value = PreloadState.None
+
+        updateIsLoadingEpisode(false)
+        updateIsLoadingHosters(false)
+        cancelHosterVideoLinksJob()
+        isLoading.update { _ -> false }
+        setIsStopped(false)
+        if (hasLoadedTracks.value) {
+            clearTracks()
+        }
+
+        _currentEpisode.update { _ -> chosenEpisode }
+        hasTriggeredWatching = false
+        updateEpisode(chosenEpisode)
+        _hasPreviousEpisode.update { _ -> getCurrentEpisodeIndex() != 0 }
+        _hasNextEpisode.update { _ -> getCurrentEpisodeIndex() != currentPlaylist.value.size - 1 }
+
+        currentHosterList = preload.hosterList
+        _hosterList.update { _ -> preload.hosterList }
+        _hosterExpandedList.update { _ -> List(preload.hosterList.size) { true } }
+        preload.hosterStates?.let { states ->
+            _hosterState.update { _ -> states }
+        }
+        if (preload.hosterIndex >= 0 && preload.videoIndex >= 0) {
+            _selectedHosterVideoIndex.update { _ -> Pair(preload.hosterIndex, preload.videoIndex) }
+            qualityIndex = Pair(preload.hosterIndex, preload.videoIndex)
+        }
+        _currentVideo.update { _ -> preload.video }
+        this.episodeId = targetEpisodeId
+
+        isPlaylistNextTransition = true
+        playlistNextFailedRecoveryUsed = false
+        lastTransitionEpisodeId = targetEpisodeId
+        lastPlaylistNextHandoffAtMs = SystemClock.elapsedRealtime()
+
+        viewModelScope.launchIO {
+            loadThumbnails(preload.video, currentSource.value)
+        }
+
+        logcat { "Preload: Instant playlist-next handoff to episode=${chosenEpisode.name} (${anime.title})" }
+        safeMpvCommand("playlist-next")
+        unpause()
+        return true
+    }
+
+    private fun handleNextEpisodePreloadTick(progress: Double, remainingSeconds: Double) {
+        val mode = playerPreferences.preloadMode().get()
+        val modeAllowed = when (mode) {
+            PreloadMode.Off -> false
+            PreloadMode.Always -> true
+            PreloadMode.WifiOnly -> context.isConnectedToWifi()
+        }
+        if (!modeAllowed) return
+
+        val throttlingEnabled = playerPreferences.networkAwareThrottling().get()
+        val isStruggling = isLoading.value || pausedForCache.value == true
+        if (throttlingEnabled && isStruggling) {
+            if (preloadedEpisode?.isAppendedToMpv == true) {
+                logcat { "Preload: Network throttling active; clearing appended buffer to protect current playback" }
+                clearPreload(clearMpvPlaylist = true)
+            }
+            return
+        }
+
+        val isWithinLeadWindow = progress > PRELOAD_LEAD_PROGRESS || remainingSeconds <= PRELOAD_LEAD_SECONDS
+        if (!isWithinLeadWindow || !isMpvActive() || mpv.getPropertyBoolean("pause") == true) return
+
+        val nextEpisodeId = getAdjacentEpisodeId(previous = false)
+        if (nextEpisodeId == -1L) {
+            if (_nextEpisodeState.value != PreloadState.Unavailable) {
+                _nextEpisodeState.value = PreloadState.Unavailable
+            }
+            return
+        }
+
+        if (prefetchedEpisodeId == nextEpisodeId || preloadJob?.isActive == true) return
+        if (_nextEpisodeState.value == PreloadState.Failed &&
+            SystemClock.elapsedRealtime() - lastPreloadFailAtMs < PRELOAD_RETRY_BACKOFF_MS
+        ) {
+            return
+        }
+
+        preloadNextEpisode(nextEpisodeId)
+    }
+
+    private fun preloadNextEpisode(nextEpisodeId: Long) {
+        val anime = currentAnime.value ?: return
+        val nextEpisode = currentPlaylist.value.firstOrNull { it.id == nextEpisodeId } ?: return
+        val source = sourceManager.getOrStub(anime.source)
+
+        prefetchedEpisodeId = nextEpisodeId
+        _nextEpisodeState.value = PreloadState.MetadataLoading
+
+        preloadJob = viewModelScope.launchIO {
+            try {
+                logcat { "Preload: Fetching hosters for next episode=${nextEpisode.name}" }
+                val hosterList = EpisodeLoader.getHosters(
+                    nextEpisode.toDomainEpisode()!!,
+                    anime,
+                    source,
+                )
+                if (hosterList.isEmpty()) {
+                    _nextEpisodeState.value = PreloadState.Unavailable
+                    return@launchIO
+                }
+
+                val enableBuffering = playerPreferences.intelligentBufferHandoff().get()
+                val enableSelfHealing = playerPreferences.selfHealingLinks().get()
+
+                var resolvedStates: List<HosterState>? = null
+                var resolvedVideo: Video? = null
+                var resolvedHosterIdx = -1
+                var resolvedVideoIdx = -1
+                var appendedToMpv = false
+
+                if (enableBuffering || enableSelfHealing) {
+                    _nextEpisodeState.value = PreloadState.PreloadingBuffer
+                    resolvedStates = coroutineScope {
+                        hosterList.map { hoster ->
+                            async { EpisodeLoader.loadHosterVideos(source, hoster) }
+                        }.awaitAll()
+                    }
+
+                    val defaultSelector = getEffectiveDefaultStreamSelector()
+                    val (hIdx, vIdx) = HosterLoader.selectBestVideo(resolvedStates, defaultSelector)
+                    if (hIdx >= 0 && vIdx >= 0) {
+                        val readyState = resolvedStates[hIdx] as? HosterState.Ready
+                        val candidate = readyState?.videoList?.getOrNull(vIdx)
+                        if (candidate != null) {
+                            resolvedVideo = HosterLoader.getResolvedVideo(source, candidate)
+                            if (resolvedVideo != null && resolvedVideo.videoUrl.isNotBlank()) {
+                                resolvedHosterIdx = hIdx
+                                resolvedVideoIdx = vIdx
+                                resolvedStates = resolvedStates.toMutableList().apply {
+                                    this[hIdx] = readyState.getChangedAt(vIdx, resolvedVideo, Video.State.READY)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val tier = DeviceTierManager.getTier(context)
+                val canAppend = enableBuffering && tier != DeviceTierManager.Tier.LOW && resolvedVideo != null
+                if (canAppend && canSafelyAppendToMpv(currentVideo.value, resolvedVideo, source)) {
+                    val preservePos = playerPreferences.preserveWatchingPosition().get()
+                    val startMs = if (nextEpisode.seen && !preservePos) 0L else nextEpisode.last_second_seen
+                    val resolvedUrl = resolvedVideo.videoUrl.toUri().resolveUri(context) ?: resolvedVideo.videoUrl
+                    val appendOptions = formatMpvOptions(
+                        resolvedVideo.mpvArgs + listOf(
+                            "sid" to "no",
+                            "aid" to "no",
+                            "start" to "${startMs / MS_PER_SECOND}",
+                        ),
+                    )
+                    safeMpvCommand("loadfile", resolvedUrl, "append", "-1", appendOptions)
+                    appendedToMpv = true
+                    logcat { "Preload: Appended next episode to mpv prefetch playlist (start=${startMs / MS_PER_SECOND}s)" }
+                }
+
+                preloadedEpisode = PreloadedEpisode(
+                    episodeId = nextEpisodeId,
+                    hosterList = hosterList,
+                    hosterStates = resolvedStates,
+                    video = resolvedVideo,
+                    hosterIndex = resolvedHosterIdx,
+                    videoIndex = resolvedVideoIdx,
+                    isAppendedToMpv = appendedToMpv,
+                )
+                _nextEpisodeState.value = if (appendedToMpv || resolvedVideo != null) {
+                    PreloadState.BufferReady
+                } else {
+                    PreloadState.MetadataReady
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Preload: Failed for episode=$nextEpisodeId" }
+                lastPreloadFailAtMs = SystemClock.elapsedRealtime()
+                prefetchedEpisodeId = null
+                _nextEpisodeState.value = PreloadState.Failed
+            }
+        }
+    }
+
+    private fun isLocalVideoUrl(url: String): Boolean {
+        val scheme = url.toUri().scheme?.lowercase()
+        return scheme == null || scheme in setOf("file", "content", "data")
+    }
+
+    private fun isTorrentUrl(url: String): Boolean =
+        url.startsWith(TorrentServerUtils.hostUrl) ||
+            url.startsWith("magnet") ||
+            url.endsWith(".torrent")
+
+    private fun effectiveHttpHeaders(video: Video?, source: AnimeSource?): Map<String, String> {
+        if (video == null || isLocalVideoUrl(video.videoUrl)) return emptyMap()
+        val httpSource = source as? AnimeHttpSource
+        val rawHeaders = video.headers ?: httpSource?.headers ?: return emptyMap()
+        return rawHeaders.toMultimap().mapValues { it.value.firstOrNull() ?: "" }
+    }
+
+    private fun effectiveHttpMpvArgs(video: Video?): Map<String, String> {
+        if (video == null) return emptyMap()
+        return video.mpvArgs
+            .filter { (k, _) -> k in HTTP_SENSITIVE_MPV_ARGS }
+            .toMap()
+    }
+
+    private fun canSafelyAppendToMpv(current: Video?, next: Video, source: AnimeSource?): Boolean {
+        if (next.videoUrl.isBlank() || isTorrentUrl(next.videoUrl) || next.usesHttpServer()) {
+            return false
+        }
+        val nextIsLocal = isLocalVideoUrl(next.videoUrl)
+        if (nextIsLocal) return true
+
+        val nextHeaders = effectiveHttpHeaders(next, source)
+        val nextHttpArgs = effectiveHttpMpvArgs(next)
+
+        val currentIsLocal = current == null || isLocalVideoUrl(current.videoUrl)
+        if (currentIsLocal) {
+            // Local -> remote: mpv has no remote HTTP config active; only append if Ep 2 needs no HTTP options
+            return nextHeaders.isEmpty() && nextHttpArgs.isEmpty()
+        }
+
+        val currentHeaders = effectiveHttpHeaders(current, source)
+        val currentHttpArgs = effectiveHttpMpvArgs(current)
+        return currentHeaders == nextHeaders && currentHttpArgs == nextHttpArgs
+    }
+    // ANZ <--
 
     private fun updateEpisodeProgressOnComplete(currentEp: Episode) {
         currentEp.seen = true
@@ -3214,6 +3629,18 @@ class PlayerViewModel @JvmOverloads constructor(
 private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
 private const val DOWNLOAD_CHECK_INTERVAL_MS = 10_000L
 private const val MAX_CACHED_THUMBNAIL_TILES = 12
+private const val PRELOAD_TTL_MS = 5 * 60_000L
+private const val PRELOAD_RETRY_BACKOFF_MS = 60_000L
+private const val SELF_HEAL_WINDOW_MS = 15_000L
+private const val PRELOAD_LEAD_PROGRESS = 0.75
+private const val PRELOAD_LEAD_SECONDS = 180.0
+private const val MS_PER_SECOND = 1000F
+private val HTTP_SENSITIVE_MPV_ARGS = setOf(
+    "http-header-fields",
+    "user-agent",
+    "referrer",
+    "stream-lavf-o",
+)
 // ANZ <--
 
 private val FONT_EXTENSION_REGEX = Regex($$""".*\.[ot]tf$""")

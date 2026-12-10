@@ -91,6 +91,28 @@ internal fun videoDisplaySize(screenSize: IntSize, mpv: MPV? = null): Pair<Float
     val sa = sw / sh
     return if (va >= sa) Pair(sw, sw / va) else Pair(sh * va, sh)
 }
+
+private val MPV_OPTION_NAME_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
+private val MPV_PLAIN_OPTION_VALUE_REGEX = Regex("^[a-zA-Z0-9_.:/+-]*$")
+
+/**
+ * Formats [options] for the `options` argument of `loadfile`.
+ */
+internal fun formatMpvOptions(options: List<Pair<String, String>>): String {
+    val (valid, invalid) = options.partition { (option, _) -> MPV_OPTION_NAME_REGEX.matches(option) }
+
+    invalid.forEach { (option, _) ->
+        logcat(LogPriority.WARN) { "Ignoring mpv option with unusable name: $option" }
+    }
+
+    return valid.joinToString(",") { (option, value) ->
+        if (MPV_PLAIN_OPTION_VALUE_REGEX.matches(value)) {
+            "$option=$value"
+        } else {
+            "$option=%${value.toByteArray().size}%$value"
+        }
+    }
+}
 // ANZ <--
 
 fun parseButtons(
