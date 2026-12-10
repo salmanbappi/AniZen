@@ -250,8 +250,8 @@ class StorageManager(
         ) {
             if (hasManageExternalStoragePermission(context)) {
                 updateStoragePreference(context, storageDirPref)
-            } else {
-                requestManageExternalStoragePermission(context)
+            } else if (!requestManageExternalStoragePermission(context)) {
+                fallbackToScopedStorage(context, storageDirPref)
             }
         }
 
@@ -267,29 +267,39 @@ class StorageManager(
             }
         }
 
-        fun requestManageExternalStoragePermission(context: Context) {
+        fun requestManageExternalStoragePermission(context: Context): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                try {
+                return try {
                     val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                         data = "package:${context.packageName}".toUri()
                     }
                     context.startActivity(intent)
+                    true
                 } catch (e: ActivityNotFoundException) {
-                    val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                    context.startActivity(intent)
+                    try {
+                        val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                        context.startActivity(intent)
+                        true
+                    } catch (e: ActivityNotFoundException) {
+                        false
+                    }
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val activity = context as? Activity ?: return false
                 ActivityCompat.requestPermissions(
-                    context as Activity,
+                    activity,
                     arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
                     1001,
                 )
+                return true
             } else {
+                val activity = context as? Activity ?: return false
                 ActivityCompat.requestPermissions(
-                    context as Activity,
+                    activity,
                     arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
                     1001,
                 )
+                return true
             }
         }
 

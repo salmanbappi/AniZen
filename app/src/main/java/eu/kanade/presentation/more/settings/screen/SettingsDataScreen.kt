@@ -334,7 +334,9 @@ object SettingsDataScreen : SearchableSettings {
                     if (!hasStoragePermission) {
                         TextButton(
                             onClick = {
-                                StorageManager.requestManageExternalStoragePermission(context)
+                                if (!StorageManager.requestManageExternalStoragePermission(context)) {
+                                    context.toast(MR.strings.file_picker_error)
+                                }
                             },
                         ) {
                             Text(stringResource(AMR.strings.backup_picker_grant_storage))
