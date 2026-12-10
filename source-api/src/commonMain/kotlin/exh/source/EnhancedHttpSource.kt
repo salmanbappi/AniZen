@@ -1,9 +1,15 @@
 package exh.source
 
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.PreferenceScreen
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
 import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.HttpServer
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
+import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
+import eu.kanade.tachiyomi.animesource.model.ThumbnailInfo
 import eu.kanade.tachiyomi.source.model.AnimesPage
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SAnime
@@ -324,6 +330,37 @@ class EnhancedHttpSource(
      * Returns the list of filters for the source.
      */
     override fun getFilterList() = source().getFilterList()
+
+    // ANZ -->
+    override fun getHomeUrl(): String = source().getHomeUrl()
+
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate = source().getAnimeEpisodeUpdate(anime, episodes, fetchDetails, fetchEpisodes)
+
+    override suspend fun getAnimeSeasonUpdate(
+        anime: SAnime,
+        seasons: List<SAnime>,
+        fetchDetails: Boolean,
+        fetchSeasons: Boolean,
+    ): SAnimeSeasonUpdate = source().getAnimeSeasonUpdate(anime, seasons, fetchDetails, fetchSeasons)
+
+    override fun createHttpServer(): HttpServer? = source().createHttpServer()
+
+    override suspend fun getVideoThumbnails(video: Video): ThumbnailInfo? =
+        source().getVideoThumbnails(video)
+
+    override suspend fun getImageTile(url: String): Bitmap? = source().getImageTile(url)
+
+    override val supportsRelatedAnime: Boolean
+        get() = source().supportsRelatedAnime
+
+    override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> =
+        source().getRelatedAnimeList(anime)
+    // ANZ <--
 
     fun source(): HttpSource {
         return if (Injekt.get<DelegateSourcePreferences>().delegateSources().get()) {

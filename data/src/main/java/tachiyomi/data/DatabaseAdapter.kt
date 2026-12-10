@@ -4,6 +4,10 @@ import app.cash.sqldelight.ColumnAdapter
 import eu.kanade.tachiyomi.animesource.model.Credit
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import mihon.core.common.extensions.EMPTY
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Date
@@ -75,3 +79,17 @@ object CreditListColumnAdapter {
         }
     }
 }
+
+// ANZ -->
+object JsonObjectColumnAdapter : ColumnAdapter<JsonObject, String> {
+    override fun decode(databaseValue: String): JsonObject {
+        if (databaseValue.isEmpty() || databaseValue == "{}") return JsonObject.EMPTY
+        return runCatching { Json.decodeFromString<JsonObject>(databaseValue) }
+            .getOrDefault(JsonObject.EMPTY)
+    }
+
+    override fun encode(value: JsonObject): String {
+        return if (value.isEmpty()) "{}" else Json.encodeToString(value)
+    }
+}
+// ANZ <--

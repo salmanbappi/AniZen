@@ -131,7 +131,9 @@ data class SourceSearchScreen(
                     val source = screenModel.source as? HttpSource ?: return@BrowseSourceContent
                     navigator.push(
                         WebViewScreen(
-                            url = source.baseUrl,
+                            // ANZ -->
+                            url = source.getHomeUrl(),
+                            // ANZ <--
                             initialTitle = source.name,
                             sourceId = source.id,
                         ),

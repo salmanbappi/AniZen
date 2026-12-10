@@ -1,6 +1,8 @@
 package tachiyomi.domain.episode.model
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.json.JsonObject
+import mihon.core.common.extensions.EMPTY
 
 typealias Chapter = Episode
 
@@ -26,6 +28,9 @@ data class Episode(
     val previewUrl: String?,
     val lastModifiedAt: Long,
     val version: Long,
+    // ANZ -->
+    val memo: JsonObject = JsonObject.EMPTY,
+    // ANZ <--
 ) {
     val isRecognizedNumber: Boolean
         get() = episodeNumber >= 0f
@@ -39,6 +44,9 @@ data class Episode(
             scanlator = other.scanlator?.ifBlank { null },
             summary = other.summary?.ifBlank { null },
             previewUrl = other.previewUrl?.ifBlank { null },
+            // ANZ -->
+            memo = other.memo,
+            // ANZ <--
         )
     }
 

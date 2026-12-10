@@ -170,7 +170,9 @@ data class BrowseSourceScreen(
             val source = screenModel.source as? HttpSource ?: return@f
             navigator.push(
                 WebViewScreen(
-                    url = source.baseUrl,
+                    // ANZ -->
+                    url = source.getHomeUrl(),
+                    // ANZ <--
                     initialTitle = source.name,
                     sourceId = source.id,
                 ),

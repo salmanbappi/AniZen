@@ -3,6 +3,7 @@ package tachiyomi.domain.anime.model
 import eu.kanade.tachiyomi.animesource.model.Credit
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import kotlinx.serialization.json.JsonObject
 
 data class AnimeUpdate(
     val id: Long,
@@ -34,6 +35,9 @@ data class AnimeUpdate(
     val backgroundUrl: String? = null,
     val backgroundLastModified: Long? = null,
     val cast: List<Credit>? = null,
+    // ANZ -->
+    val memo: JsonObject? = null,
+    // ANZ <--
     // SY -->
     val filteredScanlators: List<String>? = null,
     // SY <--
@@ -72,5 +76,8 @@ fun Anime.toAnimeUpdate(): AnimeUpdate {
         backgroundUrl = backgroundUrl,
         backgroundLastModified = backgroundLastModified,
         cast = cast,
+        // ANZ -->
+        memo = memo,
+        // ANZ <--
     )
 }
