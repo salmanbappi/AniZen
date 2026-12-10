@@ -189,7 +189,10 @@ class ExtensionManager(
      * Loads and registers the installed animeextensions.
      */
     private suspend fun initAnimeExtensions() {
-        val animeextensions = ExtensionLoader.loadExtensions(context)
+        val animeextensions = ExtensionLoader.loadExtensions(
+            context = context,
+            alreadyLoaded = installedExtensionsMapFlow.value,
+        )
 
         // ANZ -->
         if (cachedRepos.isEmpty()) { // ANZ
