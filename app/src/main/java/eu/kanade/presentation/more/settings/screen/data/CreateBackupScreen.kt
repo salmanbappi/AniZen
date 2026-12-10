@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more.settings.screen.data
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -51,11 +50,15 @@ class CreateBackupScreen : Screen() {
             contract = ActivityResultContracts.CreateDocument("application/*"),
         ) {
             if (it != null) {
-                context.contentResolver.takePersistableUriPermission(
-                    it,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        it,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                } catch (_: SecurityException) {
+                    // Non-persistable URIs still allow immediate write.
+                }
                 model.createBackup(context, it)
                 navigator.pop()
             }
@@ -79,7 +82,6 @@ class CreateBackupScreen : Screen() {
                         // ANZ -->
                         val filename = BackupCreator.getFilename()
                         val createDocIntent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/*")
                         val fallbackCreate = {
                             val storageManager = Injekt.get<StorageManager>()
@@ -95,7 +97,7 @@ class CreateBackupScreen : Screen() {
                         if (StorageManager.isFilePickerAvailable(context, createDocIntent)) {
                             try {
                                 chooseBackupDir.launch(filename)
-                            } catch (_: ActivityNotFoundException) {
+                            } catch (_: Exception) {
                                 fallbackCreate()
                             }
                         } else {

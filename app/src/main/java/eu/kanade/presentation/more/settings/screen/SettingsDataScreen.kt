@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more.settings.screen
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -72,6 +71,7 @@ import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveSyncService
 import eu.kanade.tachiyomi.ui.storage.StorageScreen
 import eu.kanade.tachiyomi.util.system.DeviceUtil
+import eu.kanade.tachiyomi.util.system.isTv
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -262,6 +262,15 @@ object SettingsDataScreen : SearchableSettings {
                 return@rememberLauncherForActivityResult
             }
 
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {
+                // Non-persistable URIs from third-party file managers still allow immediate restore reads.
+            }
+
             navigator.push(RestoreBackupScreen(it.toString()))
         }
 
@@ -385,25 +394,24 @@ object SettingsDataScreen : SearchableSettings {
                                             }
 
                                             // ANZ -->
-                                            val getContentIntent = Intent(Intent.ACTION_GET_CONTENT)
-                                                .addCategory(Intent.CATEGORY_OPENABLE)
-                                                .setType("*/*")
                                             val openDocIntent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                                .setType("*/*")
+                                            val getContentIntent = Intent(Intent.ACTION_GET_CONTENT)
                                                 .addCategory(Intent.CATEGORY_OPENABLE)
                                                 .setType("*/*")
                                             try {
                                                 when {
-                                                    StorageManager.isFilePickerAvailable(context, getContentIntent) -> {
-                                                        chooseBackup.launch("*/*")
-                                                    }
                                                     StorageManager.isFilePickerAvailable(context, openDocIntent) -> {
                                                         openDocumentBackup.launch(arrayOf("*/*"))
+                                                    }
+                                                    !context.isTv() && StorageManager.isFilePickerAvailable(context, getContentIntent) -> {
+                                                        chooseBackup.launch("*/*")
                                                     }
                                                     else -> {
                                                         showBackupPickerDialog = true
                                                     }
                                                 }
-                                            } catch (_: ActivityNotFoundException) {
+                                            } catch (_: Exception) {
                                                 showBackupPickerDialog = true
                                             }
                                             // ANZ <--

@@ -2,7 +2,6 @@ package tachiyomi.domain.storage.service
 
 import android.Manifest
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -226,7 +225,7 @@ class StorageManager(
                 } else {
                     pickStorageLocation()
                 }
-            } catch (e: ActivityNotFoundException) {
+            } catch (_: Exception) {
                 fallbackToScopedStorage(context, storageDirPref)
             }
         }
@@ -275,12 +274,12 @@ class StorageManager(
                     }
                     context.startActivity(intent)
                     true
-                } catch (e: ActivityNotFoundException) {
+                } catch (_: Exception) {
                     try {
                         val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
                         context.startActivity(intent)
                         true
-                    } catch (e: ActivityNotFoundException) {
+                    } catch (_: Exception) {
                         false
                     }
                 }
@@ -411,7 +410,11 @@ class StorageManager(
             // Android TV: ResolveInfo{c236166 com.android.tv.frameworkpackagestubs/.Stubs$DocumentsStub m=0x108000 userHandle=UserHandle{0}}
             val resolveInfo = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
             return resolveInfo.any {
-                it.activityInfo.packageName != null && it.activityInfo.packageName != "com.android.tv.frameworkpackagestubs"
+                val pkg = it.activityInfo.packageName
+                pkg != null &&
+                    it.activityInfo.exported &&
+                    pkg != "com.android.tv.frameworkpackagestubs" &&
+                    !pkg.endsWith(".frameworkpackagestubs")
             }
         }
     }
