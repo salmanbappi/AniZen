@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import tachiyomi.data.CreditListColumnAdapter
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.FetchTypeColumnAdapter
+import tachiyomi.data.JsonObjectColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
 import tachiyomi.domain.anime.interactor.FetchInterval
 import tachiyomi.domain.anime.interactor.GetAnime
@@ -161,6 +162,9 @@ class AnimeRestorer(
                 backgroundLastModified = anime.backgroundLastModified,
                 castMembers = anime.cast?.let(CreditListColumnAdapter::encode),
                 animeId = anime.id,
+                // ANZ -->
+                memo = JsonObjectColumnAdapter.encode(anime.memo),
+                // ANZ <--
             )
         }
         return getAnime.await(anime.id)!!
@@ -256,6 +260,9 @@ class AnimeRestorer(
                     summary = episode.summary,
                     previewUrl = episode.previewUrl,
                     version = episode.version,
+                    // ANZ -->
+                    memo = episode.memo,
+                    // ANZ <--
                 )
             }
         }
@@ -285,6 +292,9 @@ class AnimeRestorer(
                     episodeId = episode.id,
                     version = episode.version,
                     isSyncing = 0L,
+                    // ANZ -->
+                    memo = JsonObjectColumnAdapter.encode(episode.memo),
+                    // ANZ <--
                 )
             }
         }
@@ -326,6 +336,9 @@ class AnimeRestorer(
                 backgroundUrl = anime.backgroundUrl,
                 backgroundLastModified = anime.backgroundLastModified,
                 castMembers = anime.cast?.let(CreditListColumnAdapter::encode),
+                // ANZ -->
+                memo = anime.memo,
+                // ANZ <--
             )
             animesQueries.selectLastInsertedRowId()
         }

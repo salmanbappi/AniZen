@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.backup.models
 
+import kotlinx.serialization.json.JsonObject
+
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 import tachiyomi.domain.episode.model.Episode
@@ -81,6 +83,9 @@ val backupEpisodeMapper = {
         lastModifiedAt: Long,
         version: Long,
         _: Long,
+        // ANZ -->
+        _: JsonObject,
+        // ANZ <--
     ->
     BackupEpisode(
         url = url,
