@@ -34,7 +34,6 @@ import eu.kanade.tachiyomi.ui.player.settings.DecoderPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitleAssOverride
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
-import eu.kanade.tachiyomi.util.system.DeviceTierManager
 import eu.kanade.tachiyomi.util.system.findActivity
 import `is`.xyz.mpv.BaseMPVView
 import `is`.xyz.mpv.KeyMapping
@@ -167,18 +166,11 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
         // Limit demuxer cache since the defaults are too high for mobile devices
         // ANZ -->
-        val tier = DeviceTierManager.getTier(context)
-        val bufferPreloadActive = playerPreferences.preloadMode().get() != PreloadMode.Off &&
-            playerPreferences.intelligentBufferHandoff().get() &&
-            tier != DeviceTierManager.Tier.LOW
-        val cacheMegs = when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 -> 32
-            bufferPreloadActive && tier == DeviceTierManager.Tier.MID -> 32
-            else -> 64
-        }
+        val preloadActive = playerPreferences.preloadNextEpisode().get()
+        val cacheMegs = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) 32 else 64
         setSafeOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
         setSafeOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
-        if (bufferPreloadActive) {
+        if (preloadActive) {
             setSafeOptionString("prefetch-playlist", "yes")
             setSafeOptionString("keep-open", "always")
         }

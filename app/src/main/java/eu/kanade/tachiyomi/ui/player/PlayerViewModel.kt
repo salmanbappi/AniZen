@@ -59,8 +59,6 @@ import eu.kanade.domain.ui.UiPreferences
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.torrentServer.TorrentServerUtils
-import eu.kanade.tachiyomi.util.system.DeviceTierManager
-import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.toHosterList
@@ -215,11 +213,9 @@ class PlayerViewModel @JvmOverloads constructor(
         it.setOptionString("gpu-shader-cache-dir", cachePath)
         it.setOptionString("icc-cache-dir", cachePath)
         // ANZ -->
-        val bufferPreloadActive = playerPreferences.preloadMode().get() != PreloadMode.Off &&
-            playerPreferences.intelligentBufferHandoff().get() &&
-            DeviceTierManager.getTier(context) != DeviceTierManager.Tier.LOW
-        it.setOptionString("keep-open", if (bufferPreloadActive) "always" else "yes")
-        if (bufferPreloadActive) {
+        val preloadActive = playerPreferences.preloadNextEpisode().get()
+        it.setOptionString("keep-open", if (preloadActive) "always" else "yes")
+        if (preloadActive) {
             it.setOptionString("prefetch-playlist", "yes")
         }
         // ANZ <--
@@ -2638,7 +2634,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val withinRecoveryWindow = isPlaylistNextTransition ||
             (lastTransitionEpisodeId > 0L && SystemClock.elapsedRealtime() - lastPlaylistNextHandoffAtMs < SELF_HEAL_WINDOW_MS)
         if (!withinRecoveryWindow || playlistNextFailedRecoveryUsed) return false
-        if (!playerPreferences.selfHealingLinks().get()) return false
+        if (!playerPreferences.preloadNextEpisode().get()) return false
         val failedEpisodeId = lastTransitionEpisodeId
         if (failedEpisodeId <= 0L) return false
 
@@ -2720,13 +2716,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun handleNextEpisodePreloadTick(progress: Double, remainingSeconds: Double) {
-        val mode = playerPreferences.preloadMode().get()
-        val modeAllowed = when (mode) {
-            PreloadMode.Off -> false
-            PreloadMode.Always -> true
-            PreloadMode.WifiOnly -> context.isConnectedToWifi()
-        }
-        if (!modeAllowed) return
+        if (!playerPreferences.preloadNextEpisode().get()) return
 
         val throttlingEnabled = playerPreferences.networkAwareThrottling().get()
         val isStruggling = isLoading.value || pausedForCache.value == true
@@ -2780,16 +2770,13 @@ class PlayerViewModel @JvmOverloads constructor(
                     return@launchIO
                 }
 
-                val enableBuffering = playerPreferences.intelligentBufferHandoff().get()
-                val enableSelfHealing = playerPreferences.selfHealingLinks().get()
-
                 var resolvedStates: List<HosterState>? = null
                 var resolvedVideo: Video? = null
                 var resolvedHosterIdx = -1
                 var resolvedVideoIdx = -1
                 var appendedToMpv = false
 
-                if (enableBuffering || enableSelfHealing) {
+                run {
                     _nextEpisodeState.value = PreloadState.PreloadingBuffer
                     val mutableStates = hosterList.map { hoster ->
                         when {
@@ -2843,9 +2830,7 @@ class PlayerViewModel @JvmOverloads constructor(
                     resolvedStates = mutableStates
                 }
 
-                val tier = DeviceTierManager.getTier(context)
-                val canAppend = enableBuffering && tier != DeviceTierManager.Tier.LOW && resolvedVideo != null
-                if (canAppend) {
+                if (resolvedVideo != null) {
                     val preservePos = playerPreferences.preserveWatchingPosition().get()
                     val startMs = if (nextEpisode.seen && !preservePos) 0L else nextEpisode.last_second_seen
                     val resolvedUrl = resolvedVideo.videoUrl.toUri().resolveUri(context) ?: resolvedVideo.videoUrl

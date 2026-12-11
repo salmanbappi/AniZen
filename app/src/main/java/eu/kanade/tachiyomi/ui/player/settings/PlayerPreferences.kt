@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.player.settings
 
 import eu.kanade.tachiyomi.ui.player.PlayerOrientation
-import eu.kanade.tachiyomi.ui.player.PreloadMode
 import eu.kanade.tachiyomi.ui.player.VideoAspect
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -133,9 +132,7 @@ class PlayerPreferences(
 
     fun switchOnFailure() = preferenceStore.getBoolean("pref_switch_on_failure", true)
 
-    fun preloadMode() = preferenceStore.getEnum("pref_preload_mode_key", PreloadMode.WifiOnly)
-    fun selfHealingLinks() = preferenceStore.getBoolean("pref_self_healing_links", true)
-    fun intelligentBufferHandoff() = preferenceStore.getBoolean("pref_intelligent_buffer_handoff", false)
+    fun preloadNextEpisode() = preferenceStore.getBoolean("pref_preload_next_episode", true)
     fun networkAwareThrottling() = preferenceStore.getBoolean("pref_network_aware_throttling", true)
 
     // Layout
