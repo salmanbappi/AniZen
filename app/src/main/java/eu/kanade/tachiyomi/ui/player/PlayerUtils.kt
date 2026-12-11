@@ -96,6 +96,20 @@ private val MPV_OPTION_NAME_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
 private val MPV_PLAIN_OPTION_VALUE_REGEX = Regex("^[a-zA-Z0-9_.:/+-]*$")
 
 /**
+ * Appends `demuxer-lavf-format=dash` for `.mpd` manifests when not already specified so FFmpeg's
+ * libxml2-backed DASH demuxer handles signed or extension-masked URLs cleanly.
+ */
+internal fun withDashDemuxerIfNeeded(
+    url: String,
+    mpvArgs: List<Pair<String, String>>,
+): List<Pair<String, String>> {
+    if (mpvArgs.any { it.first == "demuxer-lavf-format" }) return mpvArgs
+    val path = runCatching { Uri.parse(url).path }.getOrNull() ?: ""
+    val isDash = path.endsWith(".mpd", ignoreCase = true) || url.contains(".mpd", ignoreCase = true)
+    return if (isDash) mpvArgs + ("demuxer-lavf-format" to "dash") else mpvArgs
+}
+
+/**
  * Formats [options] for the `options` argument of `loadfile`.
  */
 internal fun formatMpvOptions(options: List<Pair<String, String>>): String {

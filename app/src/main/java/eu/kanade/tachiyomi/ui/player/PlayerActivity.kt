@@ -1440,12 +1440,14 @@ class PlayerActivity : BaseActivity() {
             Pair("aid", "no"),
         )
 
+        val effectiveArgs = withDashDemuxerIfNeeded(url, mpvArgs)
+
         mpv.command(
             "loadfile",
             url,
             "replace",
             "0",
-            formatMpvOptions(mpvArgs + forcedOptions),
+            formatMpvOptions(effectiveArgs + forcedOptions),
         )
     }
     // ANK <--
