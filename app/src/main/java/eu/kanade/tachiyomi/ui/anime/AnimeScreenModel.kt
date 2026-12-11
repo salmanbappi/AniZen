@@ -1642,7 +1642,9 @@ class AnimeScreenModel(
             DownloadAction.NEXT_5_EPISODES -> getUnseenEpisodesSorted().take(5)
             DownloadAction.NEXT_10_EPISODES -> getUnseenEpisodesSorted().take(10)
             DownloadAction.NEXT_25_EPISODES -> getUnseenEpisodesSorted().take(25)
-            DownloadAction.UNSEEN_EPISODES -> getUnseenEpisodes()
+            // ANZ -->
+            DownloadAction.UNSEEN_EPISODES -> getUnseenEpisodesSorted()
+            // ANZ <--
         }
         if (episodesToDownload.isNotEmpty()) startDownload(episodesToDownload, false)
     }
@@ -1709,7 +1711,10 @@ class AnimeScreenModel(
 
     private fun downloadEpisodes(episodes: List<Episode>, alt: Boolean = false, video: Video? = null) {
         val anime = successState?.anime ?: return
-        downloadManager.downloadEpisodes(anime, episodes, true, alt, video)
+        // ANZ -->
+        val sortedEpisodes = episodes.sortedWith(getEpisodeSort(anime, sortDescending = false))
+        downloadManager.downloadEpisodes(anime, sortedEpisodes, true, alt, video)
+        // ANZ <--
         toggleAllSelection(false)
     }
 
