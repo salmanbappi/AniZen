@@ -18,6 +18,9 @@ data class MALAnime(
     val mediaType: String,
     @SerialName("start_date")
     val startDate: String?,
+    // ANZ -->
+    val genres: List<MALGenre> = emptyList(),
+    // ANZ <--
 )
 
 @Serializable
@@ -25,3 +28,11 @@ data class MALAnimeCovers(
     val large: String = "",
     val medium: String,
 )
+
+// ANZ -->
+@Serializable
+data class MALGenre(
+    val id: Long,
+    val name: String,
+)
+// ANZ <--

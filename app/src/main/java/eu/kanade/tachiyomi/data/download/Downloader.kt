@@ -141,6 +141,7 @@ class Downloader(
     private val dispatchChannel = Channel<Unit>(Channel.CONFLATED)
     private val generationTracker = DownloadGenerationTracker()
     private val episodeIoMutexes = ConcurrentHashMap<Long, Mutex>()
+    private val sourceResolveMutexes = ConcurrentHashMap<Long, Mutex>()
     private val episodeRateLimiters = ConcurrentHashMap<Long, EpisodeRateLimiter>()
     private val urlRefreshCoordinator = UrlRefreshCoordinator<Video>(MAX_URL_REFRESHES)
     private var downloaderJob: Job? = null
@@ -737,25 +738,32 @@ class Downloader(
     }
 
     private suspend fun resolveVideoForDownload(download: Download): Video {
-        val hosters = EpisodeLoader.getHosters(
-            download.episode,
-            download.anime,
-            download.source as AnimeSource,
-            allowDownloaded = false,
-        )
-        val defaultSelector = DefaultStreamPreferenceStore(
-            Injekt.get<PlayerPreferences>(),
-        ).getEffectiveSelector(download.anime.id)
-        val resolved = if (defaultSelector.isNotBlank()) {
-            HosterLoader.resolveDefaultStream(download.source as AnimeSource, hosters, defaultSelector)
-        } else {
-            null
-        } ?: HosterLoader.getBestVideo(download.source as AnimeSource, hosters)
-            ?: throw IOException(context.stringResource(MR.strings.video_list_empty_error))
-        if (resolved.videoUrl.isBlank()) {
-            throw IOException(context.stringResource(MR.strings.video_list_empty_error))
+        // ANZ -->
+        // Serialize per-source video/hoster resolution so concurrent episode downloads do not
+        // hammer rate-limited sources (e.g. AnimePahe/Kwik) simultaneously and fall back to lowest quality.
+        val mutex = sourceResolveMutexes.computeIfAbsent(download.source.id) { Mutex() }
+        return mutex.withLock {
+            val hosters = EpisodeLoader.getHosters(
+                download.episode,
+                download.anime,
+                download.source as AnimeSource,
+                allowDownloaded = false,
+            )
+            val defaultSelector = DefaultStreamPreferenceStore(
+                Injekt.get<PlayerPreferences>(),
+            ).getEffectiveSelector(download.anime.id)
+            val resolved = if (defaultSelector.isNotBlank()) {
+                HosterLoader.resolveDefaultStream(download.source as AnimeSource, hosters, defaultSelector)
+            } else {
+                null
+            } ?: HosterLoader.getBestVideo(download.source as AnimeSource, hosters)
+                ?: throw IOException(context.stringResource(MR.strings.video_list_empty_error))
+            if (resolved.videoUrl.isBlank()) {
+                throw IOException(context.stringResource(MR.strings.video_list_empty_error))
+            }
+            resolved
         }
-        return resolved
+        // ANZ <--
     }
 
     private suspend fun refreshExpiredVideoUrl(

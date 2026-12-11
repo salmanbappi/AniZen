@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.track.myanimelist
 import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.database.models.Track
+import eu.kanade.tachiyomi.data.track.model.TrackAnimeMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALAnime
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALListItem
@@ -93,33 +94,55 @@ class MyAnimeListApi(
         }
     }
 
-    suspend fun getAnimeDetails(id: Int): TrackSearch {
+    // ANZ -->
+    private suspend fun fetchAnimeDetails(id: Int, fields: String): MALAnime {
         return withIOContext {
             val url = "$BASE_API_URL/anime".toUri().buildUpon()
                 .appendPath(id.toString())
-                .appendQueryParameter(
-                    "fields",
-                    "id,title,synopsis,num_episodes,mean,main_picture,status,media_type,start_date",
-                )
+                .appendQueryParameter("fields", fields)
                 .build()
             with(json) {
                 authClient.newCall(GET(url.toString()))
                     .awaitSuccess()
-                    .parseAs<MALAnime>()
-                    .let {
-                        TrackSearch.create(trackId).apply {
-                            remote_id = it.id
-                            title = it.title
-                            summary = it.synopsis
-                            total_episodes = it.numEpisodes
-                            score = it.mean
-                            cover_url = it.covers.large
-                            tracking_url = "https://myanimelist.net/anime/$remote_id"
-                            publishing_status = it.status.replace("_", " ")
-                            publishing_type = it.mediaType.replace("_", " ")
-                            start_date = it.startDate ?: ""
-                        }
-                    }
+                    .parseAs()
+            }
+        }
+    }
+
+    suspend fun getAnimeMetadata(id: Int): TrackAnimeMetadata {
+        return fetchAnimeDetails(
+            id = id,
+            fields = "id,title,synopsis,num_episodes,mean,main_picture,status,media_type,start_date,genres",
+        ).let {
+            TrackAnimeMetadata(
+                remoteId = it.id,
+                title = it.title,
+                thumbnailUrl = it.covers.large,
+                description = it.synopsis,
+                author = null,
+                artist = null,
+                genres = it.genres.map { genre -> genre.name }.takeIf { list -> list.isNotEmpty() },
+            )
+        }
+    }
+    // ANZ <--
+
+    suspend fun getAnimeDetails(id: Int): TrackSearch {
+        return fetchAnimeDetails(
+            id = id,
+            fields = "id,title,synopsis,num_episodes,mean,main_picture,status,media_type,start_date",
+        ).let {
+            TrackSearch.create(trackId).apply {
+                remote_id = it.id
+                title = it.title
+                summary = it.synopsis
+                total_episodes = it.numEpisodes
+                score = it.mean
+                cover_url = it.covers.large
+                tracking_url = "https://myanimelist.net/anime/$remote_id"
+                publishing_status = it.status.replace("_", " ")
+                publishing_type = it.mediaType.replace("_", " ")
+                start_date = it.startDate ?: ""
             }
         }
     }
