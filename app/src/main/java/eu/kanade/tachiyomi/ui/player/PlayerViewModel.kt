@@ -1600,8 +1600,6 @@ class PlayerViewModel @JvmOverloads constructor(
         speedChannel.close()
         synchronized(mpvLifecycleLock) {
             isMpvClosed.set(true)
-            preloadMpv?.let { runCatching { it.close() } }
-            preloadMpv = null
             mpv.close()
         }
         // ANZ <--
@@ -2584,7 +2582,6 @@ class PlayerViewModel @JvmOverloads constructor(
     private var preloadedEpisode: PreloadedEpisode? = null
     private var pendingPreloadForReplace: PreloadedEpisode? = null
     private var preloadJob: Job? = null
-    private var preloadMpv: MPV? = null
     private var prefetchedEpisodeId: Long? = null
     private var lastPreloadFailAtMs: Long = 0L
 
@@ -2594,59 +2591,6 @@ class PlayerViewModel @JvmOverloads constructor(
     private var lastPlaylistNextHandoffAtMs: Long = 0L
 
     private fun isMpvActive(): Boolean = !isMpvClosed.get() && mpv.isInitialized
-
-    private fun closePreloadMpv() {
-        synchronized(mpvLifecycleLock) {
-            val inst = preloadMpv ?: return
-            preloadMpv = null
-            runCatching { inst.close() }
-        }
-    }
-
-    private fun prewarmInSecondaryMpv(
-        url: String,
-        video: Video,
-        source: AnimeSource?,
-        startMs: Long,
-    ) {
-        val headers = effectiveHttpHeaders(video, source)
-        val httpHeaderString = headers.takeIf { it.isNotEmpty() }?.entries?.joinToString(",") {
-            "${it.key}: ${it.value.replace(",", "\\,")}"
-        }
-        val effectiveArgs = withDashDemuxerIfNeeded(url, video.mpvArgs) + listOf(
-            "sid" to "no",
-            "aid" to "no",
-            "start" to "${startMs / MS_PER_SECOND}",
-        )
-        synchronized(mpvLifecycleLock) {
-            if (isMpvClosed.get()) return
-            preloadMpv?.let { runCatching { it.close() } }
-            preloadMpv = null
-            runCatching {
-                val inst = MPV(context.applicationContext) {
-                    it.setOptionString("vo", "null")
-                    it.setOptionString("ao", "null")
-                    it.setOptionString("hwdec", "no")
-                    it.setOptionString("ytdl", "no")
-                    it.setOptionString("idle", "yes")
-                    it.setOptionString("msg-level", "all=error")
-                    it.setOptionString("tls-verify", "yes")
-                    it.setOptionString("tls-ca-file", "${context.filesDir.path}/$MPV_DIR/cacert.pem")
-                    it.setOptionString("demuxer-max-bytes", "${16 * 1024 * 1024}")
-                    it.setOptionString("demuxer-max-back-bytes", "${4 * 1024 * 1024}")
-                    if (httpHeaderString != null) {
-                        it.setOptionString("http-header-fields", httpHeaderString)
-                    }
-                }
-                inst.setPropertyBoolean("pause", true)
-                inst.command("loadfile", url, "replace", "0", formatMpvOptions(effectiveArgs))
-                preloadMpv = inst
-                logcat { "Preload: Pre-warming next episode in isolated secondary MPV instance" }
-            }.onFailure {
-                logcat(LogPriority.WARN, it) { "Preload: Secondary MPV pre-warm failed" }
-            }
-        }
-    }
 
     private fun safeMpvCommand(vararg args: String) {
         if (isMpvActive()) {
@@ -2658,7 +2602,6 @@ class PlayerViewModel @JvmOverloads constructor(
         SystemClock.elapsedRealtime() - preload.createdAtMs < PRELOAD_TTL_MS
 
     private fun takeFreshPreload(targetEpisodeId: Long?): PreloadedEpisode? {
-        closePreloadMpv()
         val preload = preloadedEpisode ?: return null
         preloadedEpisode = null
         _nextEpisodeState.value = PreloadState.None
@@ -2673,7 +2616,6 @@ class PlayerViewModel @JvmOverloads constructor(
     fun clearPreload(clearMpvPlaylist: Boolean = true) {
         preloadJob?.cancel()
         preloadJob = null
-        closePreloadMpv()
         val wasAppended = preloadedEpisode?.isAppendedToMpv == true
         preloadedEpisode = null
         prefetchedEpisodeId = null
@@ -2918,8 +2860,6 @@ class PlayerViewModel @JvmOverloads constructor(
                         safeMpvCommand("loadfile", resolvedUrl, "append", "-1", appendOptions)
                         appendedToMpv = true
                         logcat { "Preload: Appended next episode to mpv prefetch playlist (start=${startMs / MS_PER_SECOND}s)" }
-                    } else if (!isTorrentUrl(resolvedVideo.videoUrl) && !resolvedVideo.usesHttpServer()) {
-                        prewarmInSecondaryMpv(resolvedUrl, resolvedVideo, source, startMs)
                     }
                 }
 
