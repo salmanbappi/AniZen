@@ -2849,28 +2849,56 @@ class PlayerViewModel @JvmOverloads constructor(
 
                 if (enableBuffering || enableSelfHealing) {
                     _nextEpisodeState.value = PreloadState.PreloadingBuffer
-                    resolvedStates = coroutineScope {
-                        hosterList.map { hoster ->
-                            async { EpisodeLoader.loadHosterVideos(source, hoster) }
-                        }.awaitAll()
+                    val mutableStates = hosterList.map { hoster ->
+                        when {
+                            hoster.lazy -> HosterState.Idle(hoster.hosterName)
+                            hoster.videoList == null -> HosterState.Loading(hoster.hosterName)
+                            else -> {
+                                val videos = hoster.videoList!!
+                                HosterState.Ready(hoster.hosterName, videos, List(videos.size) { Video.State.QUEUE })
+                            }
+                        }
+                    }.toMutableList()
+
+                    // Resolve hosters sequentially (preferred/active hoster first) and stop once a playable
+                    // video is found so Cloudflare-protected extensions don't burst concurrent WebView fetches.
+                    val activeHosterName = currentHosterList
+                        ?.getOrNull(selectedHosterVideoIndex.value.first)
+                        ?.hosterName
+                    val candidateIndices = buildList {
+                        if (activeHosterName != null) {
+                            val matchIdx = hosterList.indexOfFirst {
+                                it.hosterName.equals(activeHosterName, ignoreCase = true)
+                            }
+                            if (matchIdx >= 0) add(matchIdx)
+                        }
+                        hosterList.indices.forEach { idx ->
+                            if (idx !in this && !hosterList[idx].lazy) add(idx)
+                        }
                     }
 
                     val defaultSelector = getEffectiveDefaultStreamSelector()
-                    val (hIdx, vIdx) = HosterLoader.selectBestVideo(resolvedStates, defaultSelector)
-                    if (hIdx >= 0 && vIdx >= 0) {
-                        val readyState = resolvedStates[hIdx] as? HosterState.Ready
-                        val candidate = readyState?.videoList?.getOrNull(vIdx)
-                        if (candidate != null) {
-                            resolvedVideo = HosterLoader.getResolvedVideo(source, candidate)
-                            if (resolvedVideo != null && resolvedVideo.videoUrl.isNotBlank()) {
-                                resolvedHosterIdx = hIdx
-                                resolvedVideoIdx = vIdx
-                                resolvedStates = resolvedStates.toMutableList().apply {
-                                    this[hIdx] = readyState.getChangedAt(vIdx, resolvedVideo, Video.State.READY)
-                                }
+                    for (idx in candidateIndices) {
+                        val state = (mutableStates[idx] as? HosterState.Ready)
+                            ?: EpisodeLoader.loadHosterVideos(source, hosterList[idx]).also {
+                                mutableStates[idx] = it
                             }
+                        if (state !is HosterState.Ready) continue
+
+                        val (localHIdx, vIdx) = HosterLoader.selectBestVideo(listOf(state), defaultSelector)
+                        if (localHIdx < 0 || vIdx < 0) continue
+
+                        val candidate = state.videoList.getOrNull(vIdx) ?: continue
+                        val resolved = HosterLoader.getResolvedVideo(source, candidate)
+                        if (resolved != null && resolved.videoUrl.isNotBlank()) {
+                            resolvedVideo = resolved
+                            resolvedHosterIdx = idx
+                            resolvedVideoIdx = vIdx
+                            mutableStates[idx] = state.getChangedAt(vIdx, resolved, Video.State.READY)
+                            break
                         }
                     }
+                    resolvedStates = mutableStates
                 }
 
                 val tier = DeviceTierManager.getTier(context)
