@@ -282,7 +282,27 @@ class PlayerActivity : BaseActivity() {
         /** Upper bound on how long player startup blocks on a pending mpv config copy. */
         private const val MPV_COPY_AWAIT_TIMEOUT_MS = 5_000L
         // ANK <--
+
+        // ANZ -->
+        private const val STATE_ANIME_ID = "state_anime_id"
+        private const val STATE_EPISODE_ID = "state_episode_id"
+        // ANZ <--
     }
+
+    // ANZ -->
+    private fun syncIntentWithCurrentEpisode(episodeId: Long, animeId: Long? = null) {
+        val currentIntent = intent ?: return
+        if (animeId != null) {
+            currentIntent.putExtra("animeId", animeId)
+        }
+        if (currentIntent.getLongExtra("episodeId", -1L) != episodeId) {
+            currentIntent.putExtra("episodeId", episodeId)
+            currentIntent.removeExtra("hostList")
+            currentIntent.removeExtra("hostIndex")
+            currentIntent.removeExtra("vidIndex")
+        }
+    }
+    // ANZ <--
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -433,8 +453,11 @@ class PlayerActivity : BaseActivity() {
         combine(
             viewModel.currentAnime.filterNotNull(),
             viewModel.currentEpisode.filterNotNull(),
-        ) { _, _ -> }
-            .onEach { updateDiscordRPC(exitingPlayer = false) }
+        ) { anime, episode -> anime to episode }
+            .onEach { (anime, episode) ->
+                episode.id?.let { syncIntentWithCurrentEpisode(it, anime.id) }
+                updateDiscordRPC(exitingPlayer = false)
+            }
             .launchIn(lifecycleScope)
         // ANZ <--
         // <-- AM (DISCORD)
@@ -495,6 +518,19 @@ class PlayerActivity : BaseActivity() {
             },
         )
         // ANK <--
+
+        // ANZ -->
+        savedInstanceState?.let { state ->
+            val savedAnimeId = state.getLong(STATE_ANIME_ID, -1L)
+            val savedEpisodeId = state.getLong(STATE_EPISODE_ID, -1L)
+            if (savedEpisodeId != -1L) {
+                syncIntentWithCurrentEpisode(
+                    episodeId = savedEpisodeId,
+                    animeId = savedAnimeId.takeIf { it != -1L },
+                )
+            }
+        }
+        // ANZ <--
 
         onNewIntent(this.intent)
     }
@@ -1275,6 +1311,10 @@ class PlayerActivity : BaseActivity() {
         if (!isChangingConfigurations) {
             viewModel.onSaveInstanceStateNonConfigurationChange()
         }
+        // ANZ -->
+        viewModel.currentAnime.value?.id?.let { outState.putLong(STATE_ANIME_ID, it) }
+        viewModel.currentEpisode.value?.id?.let { outState.putLong(STATE_EPISODE_ID, it) }
+        // ANZ <--
         super.onSaveInstanceState(outState)
     }
 
