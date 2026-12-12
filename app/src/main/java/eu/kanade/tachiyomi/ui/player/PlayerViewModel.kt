@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.Bitmap
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.model.ThumbnailInfo
 import eu.kanade.tachiyomi.animesource.model.TileInfo
 import eu.kanade.tachiyomi.data.filler.AnimeFillerListFetcher
@@ -1611,6 +1612,8 @@ class PlayerViewModel @JvmOverloads constructor(
         // closed when the ViewModel itself is cleared, not on every activity destruction
         // (e.g. config changes), otherwise a recreated activity gets a dead MPV instance.
         // ANZ -->
+        stopPreloadHttpServer()
+        stopActivePreloadHttpServer()
         speedChannel.close()
         synchronized(mpvLifecycleLock) {
             isMpvClosed.set(true)
@@ -2440,6 +2443,13 @@ class PlayerViewModel @JvmOverloads constructor(
         } else {
             preloadJob?.cancel()
             preloadJob = null
+            if (matchedPreload != null) {
+                stopActivePreloadHttpServer()
+                activePreloadHttpServer = preloadHttpServer
+                preloadHttpServer = null
+            } else {
+                stopPreloadHttpServer()
+            }
         }
         pendingPreloadForReplace = matchedPreload
         prefetchedEpisodeId = null
@@ -2604,6 +2614,29 @@ class PlayerViewModel @JvmOverloads constructor(
     private var lastTransitionEpisodeId: Long = -1L
     private var lastPlaylistNextHandoffAtMs: Long = 0L
 
+    private var preloadHttpServer: HttpServer? = null
+    private var activePreloadHttpServer: HttpServer? = null
+
+    private fun stopPreloadHttpServer() {
+        val server = preloadHttpServer
+        preloadHttpServer = null
+        if (server != null) {
+            viewModelScope.launchIO {
+                runCatching { server.stop() }
+            }
+        }
+    }
+
+    fun stopActivePreloadHttpServer() {
+        val server = activePreloadHttpServer
+        activePreloadHttpServer = null
+        if (server != null) {
+            viewModelScope.launchIO {
+                runCatching { server.stop() }
+            }
+        }
+    }
+
     private fun isMpvActive(): Boolean = !isMpvClosed.get() && mpv.isInitialized
 
     private fun safeMpvCommand(vararg args: String) {
@@ -2634,6 +2667,7 @@ class PlayerViewModel @JvmOverloads constructor(
         preloadedEpisode = null
         prefetchedEpisodeId = null
         _nextEpisodeState.value = PreloadState.None
+        stopPreloadHttpServer()
         if (clearMpvPlaylist && wasAppended) {
             safeMpvCommand("playlist-clear")
         }
@@ -2689,6 +2723,9 @@ class PlayerViewModel @JvmOverloads constructor(
         pendingPreloadForReplace = null
         prefetchedEpisodeId = null
         _nextEpisodeState.value = PreloadState.None
+        stopActivePreloadHttpServer()
+        activePreloadHttpServer = preloadHttpServer
+        preloadHttpServer = null
 
         updateIsLoadingEpisode(false)
         updateIsLoadingHosters(false)
@@ -2849,6 +2886,20 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
 
                 if (resolvedVideo != null) {
+                    if (resolvedVideo.usesHttpServer()) {
+                        val httpSource = source as? AnimeHttpSource
+                        val server = httpSource?.let {
+                            runCatching { it.createHttpServer()?.also { s -> s.start() } }.getOrNull()
+                        }
+                        val port = server?.listeningPort ?: 0
+                        if (server != null && port > 0) {
+                            stopPreloadHttpServer()
+                            preloadHttpServer = server
+                            resolvedVideo = resolvedVideo.copyHttpServer(port)
+                        } else {
+                            runCatching { server?.stop() }
+                        }
+                    }
                     val preservePos = playerPreferences.preserveWatchingPosition().get()
                     val startMs = if (nextEpisode.seen && !preservePos) 0L else nextEpisode.last_second_seen
                     val resolvedUrl = resolvedVideo.videoUrl.toUri().resolveUri(context) ?: resolvedVideo.videoUrl

@@ -539,6 +539,7 @@ class PlayerActivity : BaseActivity() {
         player.isExiting = true
 
         // ANZ -->
+        viewModel.stopActivePreloadHttpServer()
         val serverToStop = httpServer
         httpServer = null
         if (serverToStop != null) {
@@ -620,6 +621,7 @@ class PlayerActivity : BaseActivity() {
         player.isExiting = true
 
         // ANZ -->
+        viewModel.stopActivePreloadHttpServer()
         val serverToStop = httpServer
         httpServer = null
         if (serverToStop != null) {
@@ -1421,6 +1423,7 @@ class PlayerActivity : BaseActivity() {
         }
 
         // ANZ -->
+        viewModel.stopActivePreloadHttpServer()
         val serverToStop = httpServer
         httpServer = null
         if (serverToStop != null) {

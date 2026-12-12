@@ -324,6 +324,9 @@ private val playerSettingScreens = listOf(
 
 private val settingScreens = listOf(
     SettingsAppearanceScreen,
+    // ANZ -->
+    NavigationSettingsScreen(),
+    // ANZ <--
     SettingsLibraryScreen,
     SettingsScheduleScreen,
     SettingsDownloadScreen,

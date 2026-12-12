@@ -290,4 +290,7 @@
 
     <!-- Anime Overflow -->
     <string name="action_recommendations">Recommendations</string>
+
+    <!-- Themes -->
+    <string name="theme_taison" translatable="false">Taison</string>
 </resources>
