@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.group
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import mihon.icons.materialsymbols.MaterialSymbols
 
@@ -22,7 +21,7 @@ val MaterialSymbols.Rounded.ChevronRight: ImageVector
             viewportHeight = 960f,
         ).apply {
             group(translationX = -0f, translationY = 960f) {
-                path(
+                addPath(
                     fill = SolidColor(Color.Black),
                     pathData = PathParser().parsePathString("M504-480 348-636q-11-11-11-28t11-28q11-11 28-11t28 11l184 184q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L404-268q-11 11-28 11t-28-11q-11-11-11-28t11-28l156-156Z").toNodes(),
                 )
