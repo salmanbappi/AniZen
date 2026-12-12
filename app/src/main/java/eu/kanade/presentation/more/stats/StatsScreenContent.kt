@@ -77,8 +77,9 @@ import eu.kanade.domain.ai.AiPreferences
 import eu.kanade.presentation.anime.components.MarkdownRender
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.util.toDurationString
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Person
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -209,11 +210,14 @@ private fun ProfileHeaderSection(state: StatsScreenState.SuccessAnime) {
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 } else {
-                    AsyncImage(
-                        model = R.drawable.ic_splash_logo,
+                    // ANZ -->
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Person,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
+                    // ANZ <--
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -259,7 +263,9 @@ private fun ProfileHeaderSection(state: StatsScreenState.SuccessAnime) {
                         Box(contentAlignment = Alignment.Center) {
                             if (editText.isEmpty()) {
                                 Text(
-                                    text = "Your Name",
+                                    // ANZ -->
+                                    text = "Anonymous",
+                                    // ANZ <--
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),

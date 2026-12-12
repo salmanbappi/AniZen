@@ -23,6 +23,10 @@ import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.collections.immutable.persistentListOf
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -112,6 +116,9 @@ fun BrowseSourceToolbar(
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.label_help),
                                             onClick = onHelpClick,
+                                            // ANZ -->
+                                            icon = MaterialSymbols.AutoMirroredRounded.Help,
+                                            // ANZ <--
                                         ),
                                     )
                                 } else {
@@ -119,6 +126,9 @@ fun BrowseSourceToolbar(
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.action_open_in_web_view),
                                             onClick = onWebViewClick,
+                                            // ANZ -->
+                                            icon = MaterialSymbols.Rounded.Public,
+                                            // ANZ <--
                                         ),
                                     )
                                 }
@@ -127,6 +137,9 @@ fun BrowseSourceToolbar(
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.action_settings),
                                             onClick = onSettingsClick,
+                                            // ANZ -->
+                                            icon = MaterialSymbols.Rounded.Settings,
+                                            // ANZ <--
                                         ),
                                     )
                                 }
