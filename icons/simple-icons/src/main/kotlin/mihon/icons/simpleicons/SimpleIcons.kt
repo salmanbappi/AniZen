@@ -1,4 +1,3 @@
 package mihon.icons.simpleicons
 
-object SimpleIcons {
-}
+object SimpleIcons
