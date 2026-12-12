@@ -610,7 +610,9 @@ fun PlayerControls(
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier.constrainAs(portraitBottomBar) {
-                        bottom.linkTo(parent.bottom, spacing.medium)
+                        // ANZ -->
+                        bottom.linkTo(parent.bottom, spacing.small)
+                        // ANZ <--
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
                         width = Dimension.fillToConstraints
@@ -630,6 +632,9 @@ fun PlayerControls(
                                 castManager = castManager,
                                 onBackPress = onBackPress,
                                 onCastClick = { showCastSheet = true },
+                                // ANZ -->
+                                verticalSpacing = spacing.small,
+                                // ANZ <--
                             )
                         }
                     }
@@ -651,7 +656,9 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec())
                     },
                     modifier = Modifier.constrainAs(bottomRightControls) {
-                        bottom.linkTo(parent.bottom, spacing.medium)
+                        // ANZ -->
+                        bottom.linkTo(parent.bottom, spacing.small)
+                        // ANZ <--
                         end.linkTo(seekbar.end)
                     },
                 ) {
@@ -679,7 +686,9 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec())
                     },
                     modifier = Modifier.constrainAs(bottomLeftControls) {
-                        bottom.linkTo(parent.bottom, spacing.medium)
+                        // ANZ -->
+                        bottom.linkTo(parent.bottom, spacing.small)
+                        // ANZ <--
                         start.linkTo(seekbar.start)
                         width = Dimension.fillToConstraints
                         end.linkTo(bottomRightControls.start)

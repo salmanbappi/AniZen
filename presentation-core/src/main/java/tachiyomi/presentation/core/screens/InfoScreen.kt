@@ -142,7 +142,10 @@ fun InfoScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        // ANZ -->
+                        .verticalScroll(rememberScrollState()),
+                    // ANZ <--
                 ) {
                     content()
                 }
@@ -218,7 +221,9 @@ fun InfoScreen(
                     .verticalScroll(rememberScrollState())
                     .fillMaxWidth()
                     .padding(paddingValues)
-                    .padding(top = 48.dp)
+                    // ANZ -->
+                    .padding(top = 24.dp)
+                    // ANZ <--
                     .padding(horizontal = MaterialTheme.padding.medium),
             ) {
                 Icon(

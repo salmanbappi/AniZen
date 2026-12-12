@@ -49,6 +49,9 @@ fun BottomRightPlayerControls(
                 castManager = castManager,
                 onBackPress = onBackPress,
                 onCastClick = onCastClick,
+                // ANZ -->
+                verticalSpacing = MaterialTheme.padding.small,
+                // ANZ <--
             )
         }
     }

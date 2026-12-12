@@ -283,6 +283,11 @@ dependencies {
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
     implementation(projects.telemetry)
+    // ANZ -->
+    implementation(projects.icons.materialSymbols)
+    implementation(projects.icons.customMaterialSymbols)
+    implementation(projects.icons.simpleIcons)
+    // ANZ <--
 
     // Compose
     implementation(compose.activity)

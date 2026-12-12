@@ -59,6 +59,11 @@ include(":flagkit")
 // SY -->
 include(":i18n-sy")
 // SY <--
+// ANZ -->
+include(":icons:custom-material-symbols")
+include(":icons:material-symbols")
+include(":icons:simple-icons")
+// ANZ <--
 include(":macrobenchmark")
 include(":presentation-core")
 include(":presentation-widget")

@@ -17,12 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -61,6 +57,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.ImmutableList
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
@@ -143,7 +144,9 @@ fun AppBar(
                 if (isActionMode) {
                     IconButton(onClick = onCancelActionMode) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            // ANZ -->
+                            imageVector = MaterialSymbols.Rounded.Close,
+                            // ANZ <--
                             contentDescription = stringResource(MR.strings.action_cancel),
                         )
                     }
@@ -245,7 +248,9 @@ fun AppBarActions(
         }
     }
 
-    val overflowActions = actions.filterIsInstance<AppBar.OverflowAction>()
+    // ANZ -->
+    val overflowActions = actions.filter { it is AppBar.OverflowAction || it is AppBar.OverflowSeparator }
+    // ANZ <--
     if (overflowActions.isNotEmpty()) {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -260,7 +265,9 @@ fun AppBarActions(
                 onClick = { showMenu = !showMenu },
             ) {
                 Icon(
-                    Icons.Outlined.MoreVert,
+                    // ANZ -->
+                    MaterialSymbols.Rounded.MoreVert,
+                    // ANZ <--
                     contentDescription = stringResource(MR.strings.action_menu_overflow_description),
                 )
             }
@@ -270,15 +277,33 @@ fun AppBarActions(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
         ) {
-            overflowActions.forEach {
-                DropdownMenuItem(
-                    onClick = {
-                        it.onClick()
-                        showMenu = false
-                    },
-                    text = { Text(it.title, fontWeight = FontWeight.Normal) },
-                )
+            // ANZ -->
+            overflowActions.forEach { action ->
+                when (action) {
+                    is AppBar.OverflowAction -> {
+                        DropdownMenuItem(
+                            onClick = {
+                                action.onClick()
+                                showMenu = false
+                            },
+                            leadingIcon = action.icon?.let { icon ->
+                                {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            text = { Text(action.title, fontWeight = FontWeight.Normal) },
+                        )
+                    }
+                    AppBar.OverflowSeparator -> {
+                        HorizontalDivider()
+                    }
+                    else -> Unit
+                }
             }
+            // ANZ <--
         }
     }
 }
@@ -387,7 +412,9 @@ fun SearchToolbar(
                 if (searchEnabled) {
                     IconButton(onClick = { onChangeSearchQuery("") }) {
                         Icon(
-                            Icons.Outlined.Search,
+                            // ANZ -->
+                            MaterialSymbols.Rounded.Search,
+                            // ANZ <--
                             contentDescription = stringResource(MR.strings.action_search),
                         )
                     }
@@ -400,7 +427,9 @@ fun SearchToolbar(
                     },
                 ) {
                     Icon(
-                        Icons.Outlined.Close,
+                        // ANZ -->
+                        MaterialSymbols.Rounded.Close,
+                        // ANZ <--
                         contentDescription = stringResource(MR.strings.action_reset),
                     )
                 }
@@ -416,7 +445,9 @@ fun SearchToolbar(
 fun UpIcon(
     navigationIcon: ImageVector? = null,
 ) {
-    val icon = navigationIcon ?: Icons.AutoMirrored.Outlined.ArrowBack
+    // ANZ -->
+    val icon = navigationIcon ?: MaterialSymbols.AutoMirroredRounded.ArrowBack
+    // ANZ <--
     Icon(
         imageVector = icon,
         contentDescription = stringResource(MR.strings.action_webview_back),
@@ -464,5 +495,12 @@ sealed interface AppBar {
     data class OverflowAction(
         val title: String,
         val onClick: () -> Unit,
+        // ANZ -->
+        val icon: ImageVector? = null,
+        // ANZ <--
     ) : AppBarAction
+
+    // ANZ -->
+    data object OverflowSeparator : AppBarAction
+    // ANZ <--
 }

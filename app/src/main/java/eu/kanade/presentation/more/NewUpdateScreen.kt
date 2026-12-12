@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.UpdateDisabled
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +97,7 @@ fun NewUpdateScreen(
                 onClick = { showSkipDialog = true },
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Block,
+                    imageVector = Icons.Outlined.UpdateDisabled,
                     contentDescription = stringResource(AMR.strings.update_check_skip),
                 )
             }
@@ -106,7 +106,7 @@ fun NewUpdateScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = MaterialTheme.padding.large),
+                .padding(vertical = MaterialTheme.padding.medium),
         ) {
             MarkdownRender(
                 content = changelogInfo,

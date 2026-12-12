@@ -18,26 +18,27 @@
 package eu.kanade.tachiyomi.ui.player
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AspectRatio
-import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.FastForward
-import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.ScreenRotation
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.player.settings.DecoderPreferences
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.AspectRatio
+import mihon.icons.materialsymbols.rounded.Cast
+import mihon.icons.materialsymbols.rounded.MobileRotate
+import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.MusicNote
+import mihon.icons.materialsymbols.rounded.PictureInPictureAlt
+import mihon.icons.materialsymbols.rounded.PlayCircle
+import mihon.icons.materialsymbols.rounded.Speed
+import mihon.icons.materialsymbols.roundedfilled.Bookmarks
+import mihon.icons.materialsymbols.roundedfilled.FastForward
+import mihon.icons.materialsymbols.roundedfilled.HighQuality
+import mihon.icons.materialsymbols.roundedfilled.LockOpen
+import mihon.icons.materialsymbols.roundedfilled.Subtitles
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.i18n.MR
 
@@ -382,25 +383,27 @@ enum class PlayerButton(
     CustomButton(MR.strings.player_button_custom_button),
 }
 
+// ANZ -->
 fun PlayerButton.getIcon(): ImageVector = when (this) {
-    PlayerButton.BackArrow -> Icons.AutoMirrored.Outlined.ArrowBack
+    PlayerButton.BackArrow -> MaterialSymbols.AutoMirroredRounded.ArrowBack
     PlayerButton.VideoTitle -> Icons.Outlined.Title
-    PlayerButton.AutoPlay -> Icons.Outlined.PlayCircle
-    PlayerButton.Cast -> Icons.Outlined.Cast
-    PlayerButton.SubtitleTracks -> Icons.Outlined.Subtitles
-    PlayerButton.AudioTracks -> Icons.Outlined.Audiotrack
-    PlayerButton.QualityTracks -> Icons.Outlined.HighQuality
-    PlayerButton.MoreOptions -> Icons.Outlined.MoreVert
-    PlayerButton.PlaybackSpeed -> Icons.Outlined.Speed
-    PlayerButton.CurrentChapter -> Icons.Outlined.Bookmarks
-    PlayerButton.LockControls -> Icons.Outlined.LockOpen
-    PlayerButton.ScreenRotation -> Icons.Outlined.ScreenRotation
-    PlayerButton.PictureInPicture -> Icons.Outlined.PictureInPictureAlt
-    PlayerButton.AspectRatio -> Icons.Outlined.AspectRatio
+    PlayerButton.AutoPlay -> MaterialSymbols.Rounded.PlayCircle
+    PlayerButton.Cast -> MaterialSymbols.Rounded.Cast
+    PlayerButton.SubtitleTracks -> MaterialSymbols.RoundedFilled.Subtitles
+    PlayerButton.AudioTracks -> MaterialSymbols.Rounded.MusicNote
+    PlayerButton.QualityTracks -> MaterialSymbols.RoundedFilled.HighQuality
+    PlayerButton.MoreOptions -> MaterialSymbols.Rounded.MoreVert
+    PlayerButton.PlaybackSpeed -> MaterialSymbols.Rounded.Speed
+    PlayerButton.CurrentChapter -> MaterialSymbols.RoundedFilled.Bookmarks
+    PlayerButton.LockControls -> MaterialSymbols.RoundedFilled.LockOpen
+    PlayerButton.ScreenRotation -> MaterialSymbols.Rounded.MobileRotate
+    PlayerButton.PictureInPicture -> MaterialSymbols.Rounded.PictureInPictureAlt
+    PlayerButton.AspectRatio -> MaterialSymbols.Rounded.AspectRatio
     PlayerButton.VideoZoom -> Icons.Outlined.ZoomIn
-    PlayerButton.SkipIntro -> Icons.Outlined.FastForward
+    PlayerButton.SkipIntro -> MaterialSymbols.RoundedFilled.FastForward
     PlayerButton.CustomButton -> Icons.Outlined.TouchApp
 }
+// ANZ <--
 
 val allPlayerButtons = PlayerButton.entries.filter {
     it != PlayerButton.BackArrow && it != PlayerButton.VideoTitle

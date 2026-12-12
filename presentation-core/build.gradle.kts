@@ -35,6 +35,11 @@ dependencies {
     // SY -->
     api(projects.i18nSy)
     // SY <--
+    // ANZ -->
+    api(projects.icons.materialSymbols)
+    api(projects.icons.customMaterialSymbols)
+    api(projects.icons.simpleIcons)
+    // ANZ <--
 
     // Compose
     implementation(compose.activity)

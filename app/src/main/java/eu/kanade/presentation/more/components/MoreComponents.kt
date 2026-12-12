@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -94,6 +95,7 @@ fun MoreItem(
             // ANZ -->
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (useContainer) Modifier else Modifier.sizeIn(minHeight = 56.dp))
                 .padding(horizontal = 16.dp, vertical = if (useContainer) 12.dp else 16.dp),
             // ANZ <--
             verticalAlignment = Alignment.CenterVertically,
@@ -121,8 +123,15 @@ fun MoreItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
                     // ANZ -->
+                    style = if (useContainer) {
+                        MaterialTheme.typography.bodyLarge
+                    } else {
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Normal,
+                        )
+                    },
                     color = if (useContainer) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     // ANZ <--
                 )
@@ -130,7 +139,7 @@ fun MoreItem(
                     Text(
                         text = subtitle,
                         // ANZ -->
-                        style = if (useContainer) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (useContainer) 0.6f else 0.78f),
                         // ANZ <--
                     )
