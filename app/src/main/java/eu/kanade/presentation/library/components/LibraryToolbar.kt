@@ -16,6 +16,8 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import kotlinx.collections.immutable.persistentListOf
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.LabelRefresh
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
@@ -126,7 +128,7 @@ private fun LibraryRegularToolbar(
                         title = stringResource(MR.strings.action_update_category),
                         onClick = onClickRefresh,
                         // ANZ -->
-                        icon = MaterialSymbols.Rounded.Refresh,
+                        icon = CustomMaterialSymbols.Rounded.LabelRefresh,
                         // ANZ <--
                     ),
                     AppBar.OverflowAction(
