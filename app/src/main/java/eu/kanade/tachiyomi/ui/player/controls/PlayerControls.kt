@@ -560,10 +560,16 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec())
                     },
                     modifier = Modifier.constrainAs(topLeftControls) {
+                        // ANZ -->
+                        if (isLandscape) {
+                            end.linkTo(topRightControls.start)
+                        } else {
+                            end.linkTo(parent.end)
+                        }
+                        // ANZ <--
                         top.linkTo(parent.top, spacing.medium)
                         start.linkTo(parent.start)
                         width = Dimension.fillToConstraints
-                        end.linkTo(topRightControls.start)
                     },
                 ) {
                     val animeTitle by viewModel.animeTitle.collectAsState()
@@ -591,7 +597,13 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec())
                     },
                     modifier = Modifier.constrainAs(topRightControls) {
-                        top.linkTo(parent.top, spacing.medium)
+                        // ANZ -->
+                        if (isLandscape) {
+                            top.linkTo(parent.top, spacing.medium)
+                        } else {
+                            top.linkTo(topLeftControls.bottom)
+                        }
+                        // ANZ <--
                         end.linkTo(parent.end)
                     },
                 ) {

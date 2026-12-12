@@ -287,4 +287,7 @@
     <!-- Discord Social SDK -->
     <string name="connections_discord_info_official">Connect your Discord account via official Discord OAuth2 (PKCE). Your tokens are stored locally and %s does not share them anywhere else.</string>
     <string name="discord_oauth_connecting">Connecting with Discord…</string>
+
+    <!-- Anime Overflow -->
+    <string name="action_recommendations">Recommendations</string>
 </resources>

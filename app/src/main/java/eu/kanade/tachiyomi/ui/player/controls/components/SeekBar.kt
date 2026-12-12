@@ -159,10 +159,6 @@ fun VideoTimer(
         color = Color.White,
         textAlign = TextAlign.Center,
         onTextLayout = onTextLayout,
-        style = MaterialTheme.typography.labelLarge.copy(
-            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-            fontFeatureSettings = "tnum",
-        ),
     )
 }
 

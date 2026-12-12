@@ -275,6 +275,9 @@ fun AppBarActions(
 
         DropdownMenu(
             expanded = showMenu,
+            // ANZ -->
+            shape = RoundedCornerShape(14.dp),
+            // ANZ <--
             onDismissRequest = { showMenu = false },
         ) {
             // ANZ -->
@@ -298,7 +301,7 @@ fun AppBarActions(
                         )
                     }
                     AppBar.OverflowSeparator -> {
-                        HorizontalDivider()
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 10.dp))
                     }
                     else -> Unit
                 }

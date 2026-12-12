@@ -248,7 +248,6 @@ fun RenderPlayerButton(
                             activity.enterPictureInPictureMode(activity.createPipParams())
                         }
                     },
-                    horizontalSpacing = MaterialTheme.padding.mediumSmall,
                     // ANZ -->
                     verticalSpacing = verticalSpacing,
                     // ANZ <--
@@ -272,7 +271,6 @@ fun RenderPlayerButton(
                     )
                 },
                 onLongClick = { viewModel.showSheet(Sheets.AspectRatios) },
-                horizontalSpacing = MaterialTheme.padding.mediumSmall,
                 // ANZ -->
                 verticalSpacing = verticalSpacing,
                 // ANZ <--

@@ -50,6 +50,7 @@ import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.SwapCalls
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -284,7 +285,9 @@ fun AnimeToolbar(
                                 if (onClickSuggestions != null) {
                                     add(
                                         AppBar.OverflowAction(
-                                            title = stringResource(tachiyomi.i18n.sy.SYMR.strings.az_recommends),
+                                            // ANZ -->
+                                            title = stringResource(AMR.strings.action_recommendations),
+                                            // ANZ <--
                                             onClick = onClickSuggestions,
                                             // ANZ -->
                                             icon = Icons.Outlined.Recommend,
