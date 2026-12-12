@@ -3,7 +3,7 @@ package mihon.icons.simpleicons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 val SimpleIcons.Discord: ImageVector
@@ -18,10 +18,54 @@ val SimpleIcons.Discord: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f,
         ).apply {
-            addPath(
-                fill = SolidColor(Color.Black),
-                pathData = PathParser().parsePathString("M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z").toNodes(),
-            )
+            // ANZ -->
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(20.317f, 4.3698f)
+                arcToRelative(19.7913f, 19.7913f, 0f, isMoreThanHalf = false, isPositiveArc = false, -4.8851f, -1.5152f)
+                arcToRelative(0.0741f, 0.0741f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.0785f, 0.0371f)
+                curveToRelative(-0.211f, 0.3753f, -0.4447f, 0.8648f, -0.6083f, 1.2495f)
+                curveToRelative(-1.8447f, -0.2762f, -3.68f, -0.2762f, -5.4868f, 0f)
+                curveToRelative(-0.1636f, -0.3933f, -0.4058f, -0.8742f, -0.6177f, -1.2495f)
+                arcToRelative(0.077f, 0.077f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.0785f, -0.037f)
+                arcToRelative(19.7363f, 19.7363f, 0f, isMoreThanHalf = false, isPositiveArc = false, -4.8852f, 1.515f)
+                arcToRelative(0.0699f, 0.0699f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.0321f, 0.0277f)
+                curveTo(0.5334f, 9.0458f, -0.319f, 13.5799f, 0.0992f, 18.0578f)
+                arcToRelative(0.0824f, 0.0824f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0.0312f, 0.0561f)
+                curveToRelative(2.0528f, 1.5076f, 4.0413f, 2.4228f, 5.9929f, 3.0294f)
+                arcToRelative(0.0777f, 0.0777f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0.0842f, -0.0276f)
+                curveToRelative(0.4616f, -0.6304f, 0.8731f, -1.2952f, 1.226f, -1.9942f)
+                arcToRelative(0.076f, 0.076f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.0416f, -0.1057f)
+                curveToRelative(-0.6528f, -0.2476f, -1.2743f, -0.5495f, -1.8722f, -0.8923f)
+                arcToRelative(0.077f, 0.077f, 0f, isMoreThanHalf = false, isPositiveArc = true, -0.0076f, -0.1277f)
+                curveToRelative(0.1258f, -0.0943f, 0.2517f, -0.1923f, 0.3718f, -0.2914f)
+                arcToRelative(0.0743f, 0.0743f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0.0776f, -0.0105f)
+                curveToRelative(3.9278f, 1.7933f, 8.18f, 1.7933f, 12.0614f, 0f)
+                arcToRelative(0.0739f, 0.0739f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0.0785f, 0.0095f)
+                curveToRelative(0.1202f, 0.099f, 0.246f, 0.1981f, 0.3728f, 0.2924f)
+                arcToRelative(0.077f, 0.077f, 0f, isMoreThanHalf = false, isPositiveArc = true, -0.0066f, 0.1276f)
+                arcToRelative(12.2986f, 12.2986f, 0f, isMoreThanHalf = false, isPositiveArc = true, -1.873f, 0.8914f)
+                arcToRelative(0.0766f, 0.0766f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.0407f, 0.1067f)
+                curveToRelative(0.3604f, 0.698f, 0.7719f, 1.3628f, 1.225f, 1.9932f)
+                arcToRelative(0.076f, 0.076f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0.0842f, 0.0286f)
+                curveToRelative(1.961f, -0.6067f, 3.9495f, -1.5219f, 6.0023f, -3.0294f)
+                arcToRelative(0.077f, 0.077f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0.0313f, -0.0552f)
+                curveToRelative(0.5004f, -5.177f, -0.8382f, -9.6739f, -3.5485f, -13.6604f)
+                arcToRelative(0.061f, 0.061f, 0f, isMoreThanHalf = false, isPositiveArc = false, -0.0312f, -0.0286f)
+                close()
+                moveTo(8.02f, 15.3312f)
+                curveToRelative(-1.1825f, 0f, -2.1569f, -1.0857f, -2.1569f, -2.419f)
+                curveToRelative(0f, -1.3332f, 0.9555f, -2.4189f, 2.157f, -2.4189f)
+                curveToRelative(1.2108f, 0f, 2.1757f, 1.0952f, 2.1568f, 2.419f)
+                curveToRelative(0f, 1.3332f, -0.9555f, 2.4189f, -2.1569f, 2.4189f)
+                close()
+                moveToRelative(7.9748f, 0f)
+                curveToRelative(-1.1825f, 0f, -2.1569f, -1.0857f, -2.1569f, -2.419f)
+                curveToRelative(0f, -1.3332f, 0.9554f, -2.4189f, 2.1569f, -2.4189f)
+                curveToRelative(1.2108f, 0f, 2.1757f, 1.0952f, 2.1568f, 2.419f)
+                curveToRelative(0f, 1.3332f, -0.946f, 2.4189f, -2.1568f, 2.4189f)
+                close()
+            }
+            // ANZ <--
         }.build()
         return _discord!!
     }

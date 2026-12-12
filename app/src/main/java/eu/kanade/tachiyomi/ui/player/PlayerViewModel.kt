@@ -819,9 +819,6 @@ class PlayerViewModel @JvmOverloads constructor(
         // that race routes the outgoing file's tracks into this function while hasLoadedTracks is
         // still false, and the new file's own list then arrives at onTrackAdded() and never gets
         // a preferred-track selection at all.
-        mpv.setPropertyBoolean("sid", false)
-        mpv.setPropertyBoolean("secondary-sid", false)
-        mpv.setPropertyBoolean("aid", false)
         // ANK <--
         val embeddedSubs = tracks.filter { it.isSubtitle }
         val embeddedAudio = tracks.filter { it.isAudio }
@@ -837,21 +834,42 @@ class PlayerViewModel @JvmOverloads constructor(
             tracks = embeddedSubs.map { VideoTrack.Internal(it) } + externalSubs,
             subtitle = true,
         )
-        if (preferredSubtitle == null) {
+        // ANZ -->
+        val currentSid = mpv.getPropertyInt("sid")
+        val currentSecondarySid = mpv.getPropertyInt("secondary-sid")
+        if (preferredSubtitle is VideoTrack.Internal && currentSid == preferredSubtitle.data.id) {
+            if (currentSecondarySid != null) {
+                mpv.setPropertyBoolean("secondary-sid", false)
+            }
             hasLoadedSubs.update { _ -> true }
         } else {
-            selectSub(preferredSubtitle)
+            mpv.setPropertyBoolean("sid", false)
+            mpv.setPropertyBoolean("secondary-sid", false)
+            if (preferredSubtitle == null) {
+                hasLoadedSubs.update { _ -> true }
+            } else {
+                selectSub(preferredSubtitle)
+            }
         }
+        // ANZ <--
 
         val preferredAudio = trackSelect.getPreferredTrackIndex(
             tracks = embeddedAudio.map { VideoTrack.Internal(it) } + externalAudio,
             subtitle = false,
         )
-        if (preferredAudio == null) {
+        // ANZ -->
+        val currentAid = mpv.getPropertyInt("aid")
+        if (preferredAudio is VideoTrack.Internal && currentAid == preferredAudio.data.id) {
             hasLoadedAudio.update { _ -> true }
         } else {
-            selectAudio(preferredAudio)
+            mpv.setPropertyBoolean("aid", false)
+            if (preferredAudio == null) {
+                hasLoadedAudio.update { _ -> true }
+            } else {
+                selectAudio(preferredAudio)
+            }
         }
+        // ANZ <--
 
         // ANK -->
         // Nothing is waiting on an external track when neither branch above started a load, and
@@ -2837,8 +2855,8 @@ class PlayerViewModel @JvmOverloads constructor(
                     if (canSafelyAppendToMpv(currentVideo.value, resolvedVideo, source)) {
                         val appendOptions = formatMpvOptions(
                             withDashDemuxerIfNeeded(resolvedUrl, resolvedVideo.mpvArgs) + listOf(
-                                "sid" to "no",
-                                "aid" to "no",
+                                "sid" to "auto",
+                                "aid" to "auto",
                                 "start" to "${startMs / MS_PER_SECOND}",
                             ),
                         )

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
-import androidx.compose.material.icons.outlined.Recommend
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,9 @@ import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.DeleteSweep
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Edit
-import mihon.icons.materialsymbols.rounded.EditNote
+import mihon.icons.materialsymbols.rounded.HeartPlus
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.HeartPlusNote
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.Folder
@@ -289,7 +290,7 @@ fun AnimeToolbar(
                                             // ANZ <--
                                             onClick = onClickSuggestions,
                                             // ANZ -->
-                                            icon = Icons.Outlined.Recommend,
+                                            icon = MaterialSymbols.Rounded.HeartPlus,
                                             // ANZ <--
                                         ),
                                     )
