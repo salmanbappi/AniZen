@@ -13,7 +13,6 @@ plugins {
     alias(libs.plugins.moko) apply false
     alias(libs.plugins.sqldelight) apply false
     alias(libs.plugins.detekt)
-    alias(libs.plugins.valkyrie) apply false
 }
 
 detekt {
