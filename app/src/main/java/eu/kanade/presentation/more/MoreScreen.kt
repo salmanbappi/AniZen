@@ -111,14 +111,10 @@ fun MoreScreen(
                 // ANZ <--
             ) {
                 item {
-                    LogoHeader()
+                    // ANZ -->
+                    LogoHeader(showDivider = !useContainer)
+                    // ANZ <--
                 }
-
-                // ANZ -->
-                if (!useContainer) {
-                    item { HorizontalDivider() }
-                }
-                // ANZ <--
 
                 item {
                     MoreSection(title = "Preferences", useContainer = useContainer) {

@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -94,6 +92,8 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Verified
+import mihon.icons.materialsymbols.roundedfilled.Favorite as RoundedFilledFavorite
 import tachiyomi.core.common.Constants
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.source.model.StubSource
@@ -280,7 +280,9 @@ data class BrowseSourceScreen(
                             modifier = if (isPopularSelected) chipFocusModifier.focusRequester(selectedChipFocusRequester) else chipFocusModifier,
                             leadingIcon = {
                                 Icon(
-                                    imageVector = MaterialSymbols.Rounded.Favorite,
+                                    // ANZ -->
+                                    imageVector = MaterialSymbols.RoundedFilled.RoundedFilledFavorite,
+                                    // ANZ <--
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(FilterChipDefaults.IconSize),
@@ -303,7 +305,9 @@ data class BrowseSourceScreen(
                                 modifier = if (isLatestSelected) chipFocusModifier.focusRequester(selectedChipFocusRequester) else chipFocusModifier,
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.NewReleases,
+                                        // ANZ -->
+                                        imageVector = MaterialSymbols.Rounded.Verified,
+                                        // ANZ <--
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(FilterChipDefaults.IconSize),

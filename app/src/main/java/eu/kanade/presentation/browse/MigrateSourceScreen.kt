@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,9 +54,13 @@ import eu.kanade.tachiyomi.ui.browse.migration.sources.MigrateSourceScreenModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.collections.immutable.ImmutableList
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ArrowDownward
+import mihon.icons.materialsymbols.rounded.ArrowUpward
 import mihon.icons.materialsymbols.rounded.Deselect
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.Numbers
 import mihon.icons.materialsymbols.rounded.SelectAll
+import mihon.icons.materialsymbols.rounded.SortByAlpha
 import mihon.icons.materialsymbols.rounded.Verified
 import tachiyomi.domain.source.model.Source
 import tachiyomi.i18n.MR
@@ -67,6 +73,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.icons.FlagEmoji
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.theme.header
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.isScrollingUp
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -161,7 +168,9 @@ private fun MigrateSourceList(
             state = lazyListState,
             contentPadding = PaddingValues(
                 start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
-                top = searchBoxHeight,
+                // ANZ -->
+                top = searchBoxHeight + 48.dp,
+                // ANZ <--
                 end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
                 bottom = contentPadding.calculateBottomPadding() + if (state.selectionMode) 80.dp else 0.dp,
             ),
@@ -224,17 +233,62 @@ private fun MigrateSourceList(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter),
         ) {
-            SourcesSearchBox(
-                searchQuery = state.searchQuery,
-                onChangeSearchQuery = onChangeSearchQuery,
-                placeholderText = stringResource(MR.strings.action_search_for_source),
+            // ANZ -->
+            Column(
                 modifier = Modifier
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(
-                        horizontal = MaterialTheme.padding.medium,
-                        vertical = MaterialTheme.padding.small,
-                    ),
-            )
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = MaterialTheme.padding.medium),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.migration_selection_prompt),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.header,
+                    )
+
+                    IconButton(onClick = onToggleSortingMode) {
+                        when (sortingMode) {
+                            SetMigrateSorting.Mode.ALPHABETICAL -> Icon(
+                                MaterialSymbols.Rounded.SortByAlpha,
+                                contentDescription = stringResource(MR.strings.action_sort_alpha),
+                            )
+                            SetMigrateSorting.Mode.TOTAL -> Icon(
+                                MaterialSymbols.Rounded.Numbers,
+                                contentDescription = stringResource(MR.strings.action_sort_count),
+                            )
+                        }
+                    }
+                    IconButton(onClick = onToggleSortingDirection) {
+                        when (sortingDirection) {
+                            SetMigrateSorting.Direction.ASCENDING -> Icon(
+                                MaterialSymbols.Rounded.ArrowUpward,
+                                contentDescription = stringResource(MR.strings.action_asc),
+                            )
+                            SetMigrateSorting.Direction.DESCENDING -> Icon(
+                                MaterialSymbols.Rounded.ArrowDownward,
+                                contentDescription = stringResource(MR.strings.action_desc),
+                            )
+                        }
+                    }
+                }
+                SourcesSearchBox(
+                    searchQuery = state.searchQuery,
+                    onChangeSearchQuery = onChangeSearchQuery,
+                    placeholderText = stringResource(MR.strings.action_search_for_source),
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(
+                            horizontal = MaterialTheme.padding.medium,
+                            vertical = MaterialTheme.padding.small,
+                        ),
+                )
+            }
+            // ANZ <--
         }
 
         MigrateBottomActionMenu(

@@ -112,7 +112,9 @@ object AboutScreen : Screen() {
                 // ANZ <--
             ) {
                 item {
-                    LogoHeader()
+                    // ANZ -->
+                    LogoHeader(showDivider = !useContainer)
+                    // ANZ <--
                 }
 
                 item {
