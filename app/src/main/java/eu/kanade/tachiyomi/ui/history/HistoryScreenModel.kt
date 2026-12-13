@@ -37,7 +37,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 // ANZ -->
-import tachiyomi.domain.anime.interactor.UpdateAnime
+import eu.kanade.domain.anime.interactor.UpdateAnime
 import tachiyomi.domain.episode.interactor.GetEpisodesByAnimeId
 // ANZ <--
 import tachiyomi.domain.episode.model.Episode
