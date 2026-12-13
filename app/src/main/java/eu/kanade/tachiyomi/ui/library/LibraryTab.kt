@@ -89,7 +89,7 @@ data object LibraryTab : Tab {
             return TabOptions(
                 index = 0u,
                 title = stringResource(title),
-                icon = rememberAnimatedVectorPainter(AnimatedImageVector.animatedVectorResource(R.drawable.anim_library_enter), false),
+                icon = rememberAnimatedVectorPainter(AnimatedImageVector.animatedVectorResource(R.drawable.animated_library), false),
             )
         }
 

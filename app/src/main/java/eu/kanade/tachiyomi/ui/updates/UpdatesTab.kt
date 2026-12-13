@@ -55,7 +55,7 @@ data object UpdatesTab : Tab {
             return TabOptions(
                 index = index,
                 title = stringResource(MR.strings.label_recent_updates),
-                icon = rememberAnimatedVectorPainter(AnimatedImageVector.animatedVectorResource(R.drawable.anim_updates_enter), false),
+                icon = rememberAnimatedVectorPainter(AnimatedImageVector.animatedVectorResource(R.drawable.animated_updates), false),
             )
         }
 

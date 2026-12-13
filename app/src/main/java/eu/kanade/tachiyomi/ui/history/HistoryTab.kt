@@ -59,7 +59,7 @@ data object HistoryTab : Tab {
             return TabOptions(
                 index = index,
                 title = stringResource(MR.strings.history),
-                icon = rememberAnimatedVectorPainter(AnimatedImageVector.animatedVectorResource(R.drawable.anim_history_enter), false),
+                icon = rememberAnimatedVectorPainter(AnimatedImageVector.animatedVectorResource(R.drawable.animated_history), false),
             )
         }
 
