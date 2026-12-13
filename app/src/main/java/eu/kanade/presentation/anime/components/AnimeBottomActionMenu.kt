@@ -39,6 +39,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.DonePrevious
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
@@ -173,7 +175,9 @@ fun AnimeBottomActionMenu(
                 if (onMarkPreviousAsSeenClicked != null) {
                     BottomMenuButton(
                         title = stringResource(MR.strings.action_mark_previous_as_seen),
-                        icon = ImageVector.vectorResource(R.drawable.ic_done_prev_24dp),
+                        // ANZ -->
+                        icon = CustomMaterialSymbols.Rounded.DonePrevious,
+                        // ANZ <--
                         toConfirm = confirm[6],
                         onLongClick = { onLongClickItem(6) },
                         onClick = onMarkPreviousAsSeenClicked,

@@ -31,8 +31,10 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.DownloadArrow
+import mihon.icons.custommaterialsymbols.rounded.DownloadCircle
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.ArrowDownward
 import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.i18n.MR
@@ -108,12 +110,14 @@ private fun NotDownloadedIndicator(
             .secondaryItemAlpha(),
         contentAlignment = Alignment.Center,
     ) {
+        // ANZ -->
         Icon(
-            painter = painterResource(R.drawable.ic_download_item_24dp),
+            imageVector = CustomMaterialSymbols.Rounded.DownloadCircle,
             contentDescription = stringResource(MR.strings.manga_download),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // ANZ <--
     }
 }
 
@@ -149,12 +153,14 @@ private fun DownloadingIndicator(
                 trackColor = Color.Transparent,
                 strokeCap = StrokeCap.Butt,
             )
+            // ANZ -->
             Icon(
-                imageVector = MaterialSymbols.Rounded.ArrowDownward,
+                imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
                 contentDescription = null,
                 modifier = ArrowModifier,
                 tint = strokeColor,
             )
+            // ANZ <--
         } else {
             val animatedProgress by animateFloatAsState(
                 targetValue = downloadProgress / 100f,
@@ -171,12 +177,14 @@ private fun DownloadingIndicator(
                 strokeCap = StrokeCap.Butt,
                 gapSize = 0.dp,
             )
+            // ANZ -->
             Icon(
-                imageVector = MaterialSymbols.Rounded.ArrowDownward,
+                imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
                 contentDescription = null,
                 modifier = ArrowModifier,
                 tint = if (animatedProgress < 0.5f) strokeColor else backgroundColor,
             )
+            // ANZ <--
         }
         DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
             DropdownMenuItem(
