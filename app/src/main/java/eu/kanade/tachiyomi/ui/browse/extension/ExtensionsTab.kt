@@ -26,8 +26,8 @@ import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.map
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Extension
 import mihon.icons.materialsymbols.rounded.FilterList
-import mihon.icons.materialsymbols.roundedfilled.Extension
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -76,7 +76,7 @@ fun extensionsTab(
                     title = labelExtensionRepos,
                     onClick = { navigator.push(ExtensionReposScreen()) },
                     // ANZ -->
-                    icon = MaterialSymbols.RoundedFilled.Extension,
+                    icon = MaterialSymbols.Rounded.Extension,
                     // ANZ <--
                 ),
             ),
