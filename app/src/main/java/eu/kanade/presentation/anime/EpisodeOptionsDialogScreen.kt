@@ -76,6 +76,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
+import mihon.icons.materialsymbols.rounded.Cast
+import mihon.icons.materialsymbols.rounded.ChevronRight
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.Input
+import mihon.icons.materialsymbols.rounded.Subtitles
+import mihon.icons.materialsymbols.rounded.SystemUpdateAlt
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withIOContext
@@ -96,18 +108,6 @@ import uy.kohesive.injekt.api.get
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import tachiyomi.core.common.i18n.stringResource as stringResourceContext
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
-import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
-import mihon.icons.materialsymbols.rounded.Cast
-import mihon.icons.materialsymbols.rounded.ChevronRight
-import mihon.icons.materialsymbols.rounded.ContentCopy
-import mihon.icons.materialsymbols.rounded.Download
-import mihon.icons.materialsymbols.rounded.Error
-import mihon.icons.materialsymbols.rounded.Input
-import mihon.icons.materialsymbols.rounded.Subtitles
-import mihon.icons.materialsymbols.rounded.SystemUpdateAlt
-import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 
 private val playerPreferences = Injekt.get<PlayerPreferences>()
 

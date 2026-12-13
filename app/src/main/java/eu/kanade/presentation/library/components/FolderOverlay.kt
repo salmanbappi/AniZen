@@ -40,13 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.collections.immutable.toImmutableList
-import tachiyomi.domain.library.model.LibraryFolder
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.FilterList
+import tachiyomi.domain.library.model.LibraryFolder
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable

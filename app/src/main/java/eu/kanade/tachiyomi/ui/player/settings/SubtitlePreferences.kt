@@ -4,13 +4,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.SubtitlesBorderStyle
-import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.core.common.preference.getEnum
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FormatAlignCenter
 import mihon.icons.materialsymbols.rounded.FormatAlignJustify
 import mihon.icons.materialsymbols.rounded.FormatAlignLeft
 import mihon.icons.materialsymbols.rounded.FormatAlignRight
+import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.preference.getEnum
 
 class SubtitlePreferences(
     private val preferenceStore: PreferenceStore,

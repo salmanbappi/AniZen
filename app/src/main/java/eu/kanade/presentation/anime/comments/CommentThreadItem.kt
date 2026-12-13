@@ -58,7 +58,6 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
-import java.time.Instant
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.ContentCopy
@@ -70,6 +69,7 @@ import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Refresh
+import java.time.Instant
 
 @Immutable
 data class CommentRowCallbacks(

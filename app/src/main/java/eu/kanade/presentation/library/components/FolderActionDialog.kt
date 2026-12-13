@@ -27,11 +27,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Edit
 import tachiyomi.domain.library.model.LibraryFolder
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Edit
 
 @Composable
 fun FolderActionDialog(

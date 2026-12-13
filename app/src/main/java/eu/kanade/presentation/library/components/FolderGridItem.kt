@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.anime.components.AnimeCover
 import eu.kanade.tachiyomi.ui.library.LibraryDisplayItem
 import eu.kanade.tachiyomi.ui.library.LibraryItem
-import tachiyomi.domain.library.model.LibraryDisplayMode
-import uy.kohesive.injekt.api.get
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Folder
+import tachiyomi.domain.library.model.LibraryDisplayMode
+import uy.kohesive.injekt.api.get
 
 @Composable
 fun FolderGridItem(

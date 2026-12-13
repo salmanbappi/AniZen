@@ -19,13 +19,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.i18n.stringResource
-import androidx.compose.material3.DropdownMenu as ComposeDropdownMenu
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowRight
 import mihon.icons.materialsymbols.rounded.RadioButtonChecked
 import mihon.icons.materialsymbols.rounded.RadioButtonUnchecked
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.material3.DropdownMenu as ComposeDropdownMenu
 
 /**
  * DropdownMenu but overlaps anchor and has width constraints to better

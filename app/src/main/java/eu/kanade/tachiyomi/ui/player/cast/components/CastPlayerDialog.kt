@@ -36,9 +36,6 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.ui.player.CastManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import tachiyomi.i18n.ank.AMR
-import tachiyomi.presentation.core.components.material.TextButton
-import tachiyomi.presentation.core.i18n.stringResource
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.rounded.SkipPrevious
@@ -46,6 +43,9 @@ import mihon.icons.materialsymbols.roundedfilled.FastForward
 import mihon.icons.materialsymbols.roundedfilled.FastRewind
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import tachiyomi.i18n.ank.AMR
+import tachiyomi.presentation.core.components.material.TextButton
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun CastPlayerDialog(

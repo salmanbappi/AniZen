@@ -8,9 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import eu.kanade.domain.ui.model.PanoramaMode
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Photo
+import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 
 @Composable
 fun PanoramaModeToggle(

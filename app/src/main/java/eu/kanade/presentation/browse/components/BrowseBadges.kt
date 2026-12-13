@@ -1,9 +1,9 @@
 package eu.kanade.presentation.browse.components
 
 import androidx.compose.runtime.Composable
-import tachiyomi.presentation.core.components.Badge
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
+import tachiyomi.presentation.core.components.Badge
 
 @Composable
 fun InLibraryBadge(enabled: Boolean) {

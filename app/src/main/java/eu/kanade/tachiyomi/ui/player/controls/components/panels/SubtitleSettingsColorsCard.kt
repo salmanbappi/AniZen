@@ -54,6 +54,12 @@ import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.MPV
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.BorderColor
+import mihon.icons.materialsymbols.rounded.FormatColorFill
+import mihon.icons.materialsymbols.rounded.FormatColorText
+import mihon.icons.materialsymbols.rounded.Palette
+import mihon.icons.materialsymbols.roundedfilled.FormatColorReset
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.i18n.MR
@@ -61,12 +67,6 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.BorderColor
-import mihon.icons.materialsymbols.rounded.FormatColorFill
-import mihon.icons.materialsymbols.rounded.FormatColorText
-import mihon.icons.materialsymbols.rounded.Palette
-import mihon.icons.materialsymbols.roundedfilled.FormatColorReset
 
 // ANZ -->
 @Composable

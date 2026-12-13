@@ -45,9 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import tachiyomi.presentation.core.components.material.padding
-import java.text.NumberFormat
-import kotlin.math.roundToInt
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.BrightnessMedium
 import mihon.icons.materialsymbols.roundedfilled.ModeNight
@@ -55,6 +52,9 @@ import mihon.icons.materialsymbols.roundedfilled.VolumeDown
 import mihon.icons.materialsymbols.roundedfilled.VolumeMute
 import mihon.icons.materialsymbols.roundedfilled.VolumeOff
 import mihon.icons.materialsymbols.roundedfilled.VolumeUp
+import tachiyomi.presentation.core.components.material.padding
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 
 private fun percentage(value: Float, range: ClosedFloatingPointRange<Float>): Float {
     return ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)

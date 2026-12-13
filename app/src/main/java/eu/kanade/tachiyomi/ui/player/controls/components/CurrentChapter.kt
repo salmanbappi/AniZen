@@ -45,9 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.vivvvek.seeker.Segment
 import `is`.xyz.mpv.Utils
-import tachiyomi.presentation.core.components.material.padding
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Bookmarks
+import tachiyomi.presentation.core.components.material.padding
 
 @Composable
 fun CurrentChapter(

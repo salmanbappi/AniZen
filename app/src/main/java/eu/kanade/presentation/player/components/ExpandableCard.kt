@@ -44,9 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
-import tachiyomi.presentation.core.components.material.padding
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ArrowDropDown
+import tachiyomi.presentation.core.components.material.padding
 
 @SuppressLint("UnrememberedMutableState")
 @Composable

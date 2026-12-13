@@ -57,7 +57,6 @@ import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import kotlinx.collections.immutable.ImmutableList
-import kotlin.coroutines.cancellation.CancellationException
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Close
@@ -66,6 +65,7 @@ import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.Lock
 import mihon.icons.materialsymbols.roundedfilled.Warning
+import kotlin.coroutines.cancellation.CancellationException
 
 // ANZ -->
 private val DIALOG_MEDIA_LIST_MAX_HEIGHT = 260.dp

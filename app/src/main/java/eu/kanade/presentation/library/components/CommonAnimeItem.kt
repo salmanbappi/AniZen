@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.anime.components.AnimeCover
 import eu.kanade.presentation.anime.components.CoverSettings
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
@@ -55,9 +58,6 @@ import tachiyomi.presentation.core.util.tvFocusHighlight
 import tachiyomi.presentation.core.util.tvListItemFocusHighlight
 import uy.kohesive.injekt.api.get
 import tachiyomi.domain.anime.model.AnimeCover as EntryCoverModel
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.roundedfilled.CheckCircle
-import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 
 object CommonAnimeItemDefaults {
     val GridHorizontalSpacer = 4.dp

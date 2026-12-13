@@ -52,14 +52,14 @@ import eu.kanade.tachiyomi.ui.player.LayoutRegion
 import eu.kanade.tachiyomi.ui.player.PlayerButton
 import eu.kanade.tachiyomi.ui.player.allPlayerButtons
 import eu.kanade.tachiyomi.ui.player.getIcon
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.AddCircle
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.roundedfilled.AddCircle
 
 class PlayerSettingsLayoutScreen(val initialRegion: LayoutRegion) : Screen() {
 

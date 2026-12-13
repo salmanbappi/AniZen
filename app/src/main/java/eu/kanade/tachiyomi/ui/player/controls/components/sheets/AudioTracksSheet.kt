@@ -39,12 +39,12 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.player.TrackState
 import eu.kanade.tachiyomi.ui.player.VideoTrack
 import kotlinx.collections.immutable.ImmutableList
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.padding
-import tachiyomi.presentation.core.i18n.stringResource
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.MoreTime
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.i18n.stringResource
 
 // ANZ -->
 @Composable

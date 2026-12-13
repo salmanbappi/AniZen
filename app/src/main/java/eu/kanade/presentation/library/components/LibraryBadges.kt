@@ -18,13 +18,13 @@ import androidx.compose.ui.unit.dp
 import com.murgupluoglu.flagkit.FlagKit
 import eu.kanade.domain.source.model.icon
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
-import tachiyomi.domain.source.model.Source
-import tachiyomi.presentation.core.components.Badge
-import tachiyomi.source.localanime.isLocal
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.roundedfilled.Warning
+import tachiyomi.domain.source.model.Source
+import tachiyomi.presentation.core.components.Badge
+import tachiyomi.source.localanime.isLocal
 
 @Composable
 internal fun SourceIconBadge(

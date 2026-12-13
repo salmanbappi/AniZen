@@ -16,10 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import eu.kanade.presentation.more.settings.screen.player.editor.EditorListType
 import kotlinx.collections.immutable.ImmutableList
-import tachiyomi.presentation.core.i18n.stringResource
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ArrowDropDown
 import mihon.icons.materialsymbols.rounded.ArrowDropUp
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun EditorTypeDropDown(

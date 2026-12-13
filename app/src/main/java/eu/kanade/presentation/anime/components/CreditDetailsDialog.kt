@@ -62,6 +62,11 @@ import coil3.request.crossfade
 import eu.kanade.tachiyomi.animesource.model.Credit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Person
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Share
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.presentation.core.util.clickableNoIndication
 import uy.kohesive.injekt.Injekt
@@ -69,11 +74,6 @@ import uy.kohesive.injekt.api.get
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.absoluteValue
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Close
-import mihon.icons.materialsymbols.rounded.Person
-import mihon.icons.materialsymbols.rounded.Public
-import mihon.icons.materialsymbols.rounded.Share
 
 private val biographyCache = ConcurrentHashMap<String, String>()
 

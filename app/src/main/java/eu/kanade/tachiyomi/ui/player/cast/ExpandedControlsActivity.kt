@@ -18,10 +18,10 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.cast.components.ExpandedControllerScreen
-import tachiyomi.core.common.preference.PreferenceStore
-import uy.kohesive.injekt.injectLazy
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import tachiyomi.core.common.preference.PreferenceStore
+import uy.kohesive.injekt.injectLazy
 
 class ExpandedControlsActivity : ComponentActivity() {
     private val preferences: PreferenceStore by injectLazy()

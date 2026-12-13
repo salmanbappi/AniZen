@@ -37,10 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import java.util.Locale
-import kotlin.math.abs
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.FastForward
+import java.util.Locale
+import kotlin.math.abs
 
 // ANZ -->
 private const val SPEED_MIN = 0.5f

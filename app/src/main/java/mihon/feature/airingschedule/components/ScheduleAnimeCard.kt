@@ -37,14 +37,14 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import mihon.feature.airingschedule.AiringScheduleEntry
 import mihon.feature.airingschedule.SchedulePreferences
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.PlayCircle
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Star
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private val timeFormatter12h = DateTimeFormatter.ofPattern("h:mm a")
 

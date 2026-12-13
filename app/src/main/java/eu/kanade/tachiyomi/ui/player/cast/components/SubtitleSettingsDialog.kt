@@ -44,12 +44,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import tachiyomi.i18n.ank.AMR
-import tachiyomi.presentation.core.i18n.stringResource
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FormatColorFill
 import mihon.icons.materialsymbols.rounded.FormatSize
 import mihon.icons.materialsymbols.rounded.Palette
+import tachiyomi.i18n.ank.AMR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun SubtitleSettingsDialog(
