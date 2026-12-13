@@ -114,6 +114,7 @@ data object HistoryTab : Tab {
             onClickResume = { animeId, episodeId -> screenModel.getNextEpisodeForAnime(animeId, episodeId) },
             onDialogChange = screenModel::setDialog,
             // ANZ -->
+            onClickFavorite = screenModel::addFavorite,
             onFilterClicked = screenModel::showFilterDialog,
             hasActiveFilters = state.hasActiveFilters,
             usePanoramaCover = usePanoramaCover,

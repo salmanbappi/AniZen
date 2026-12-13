@@ -52,6 +52,7 @@ fun HistoryScreen(
     onClickResume: (animeId: Long, episodeId: Long) -> Unit,
     onDialogChange: (HistoryScreenModel.Dialog?) -> Unit,
     // ANZ -->
+    onClickFavorite: (animeId: Long) -> Unit = {},
     onFilterClicked: () -> Unit = {},
     hasActiveFilters: Boolean = false,
     usePanoramaCover: Boolean = false,
@@ -128,6 +129,9 @@ fun HistoryScreen(
                     onClickCover = { history -> onClickCover(history.animeId) },
                     onClickResume = { history -> onClickResume(history.animeId, history.episodeId) },
                     onClickDelete = { item -> onDialogChange(HistoryScreenModel.Dialog.Delete(item)) },
+                    // ANZ -->
+                    onClickFavorite = { history -> onClickFavorite(history.animeId) },
+                    // ANZ <--
                     usePanorama = effectivePanorama,
                 )
             }
@@ -142,6 +146,9 @@ private fun HistoryScreenContent(
     onClickCover: (HistoryWithRelations) -> Unit,
     onClickResume: (HistoryWithRelations) -> Unit,
     onClickDelete: (HistoryWithRelations) -> Unit,
+    // ANZ -->
+    onClickFavorite: (HistoryWithRelations) -> Unit,
+    // ANZ <--
     usePanorama: Boolean,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
@@ -195,6 +202,9 @@ private fun HistoryScreenContent(
                                     onClickCover = { onClickCover(model.item) },
                                     onClickResume = { onClickResume(model.item) },
                                     onClickDelete = { onClickDelete(model.item) },
+                                    // ANZ -->
+                                    onClickFavorite = { onClickFavorite(model.item) },
+                                    // ANZ <--
                                     usePanorama = usePanorama,
                                 )
                             }
@@ -235,6 +245,9 @@ private fun HistoryScreenContent(
                             onClickCover = { onClickCover(model.item) },
                             onClickResume = { onClickResume(model.item) },
                             onClickDelete = { onClickDelete(model.item) },
+                            // ANZ -->
+                            onClickFavorite = { onClickFavorite(model.item) },
+                            // ANZ <--
                             usePanorama = usePanorama,
                         )
                     }

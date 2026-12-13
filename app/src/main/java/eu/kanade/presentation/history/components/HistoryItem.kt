@@ -27,6 +27,7 @@ import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
@@ -43,6 +44,9 @@ fun HistoryItem(
     onClickResume: () -> Unit,
     onClickDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ -->
+    onClickFavorite: () -> Unit = {},
+    // ANZ <--
     usePanorama: Boolean = false,
 ) {
     val (entry, ratio) = AnimeCover.getEntry(history.animeId, usePanoramaOverride = usePanorama)
@@ -103,6 +107,18 @@ fun HistoryItem(
                 )
             }
         }
+
+        // ANZ -->
+        if (!history.coverData.isAnimeFavorite) {
+            IconButton(onClick = onClickFavorite) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Favorite,
+                    contentDescription = stringResource(MR.strings.add_to_library),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        // ANZ <--
 
         IconButton(onClick = onClickDelete) {
             Icon(
