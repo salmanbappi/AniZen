@@ -428,6 +428,16 @@ private fun ExtensionItemContent(
         }
 
         // ANZ -->
+        if (repoName != null) {
+            Text(
+                text = repoName,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall / 2),
@@ -492,11 +502,6 @@ private fun ExtensionItemContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
-            ExtensionPill(
-                text = repoName ?: "@?",
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
         // ANZ <--
     }
