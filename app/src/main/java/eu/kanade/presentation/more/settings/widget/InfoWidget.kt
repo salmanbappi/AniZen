@@ -3,8 +3,6 @@ package eu.kanade.presentation.more.settings.widget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,6 +15,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Info
 
 @Composable
 internal fun InfoWidget(text: String) {
@@ -30,7 +30,7 @@ internal fun InfoWidget(text: String) {
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
     ) {
         Icon(
-            imageVector = Icons.Outlined.Info,
+            imageVector = MaterialSymbols.Rounded.Info,
             contentDescription = null,
         )
         Text(

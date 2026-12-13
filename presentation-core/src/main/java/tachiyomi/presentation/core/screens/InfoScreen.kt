@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +38,8 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.tvGlowFocusHighlight
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Newspaper
 
 @Composable
 fun InfoScreen(
@@ -256,7 +256,7 @@ fun InfoScreen(
 @Composable
 private fun InfoScaffoldPreview() {
     InfoScreen(
-        icon = Icons.Outlined.Newspaper,
+        icon = MaterialSymbols.Rounded.Newspaper,
         headingText = "Heading",
         subtitleText = "Subtitle",
         acceptText = "Accept",

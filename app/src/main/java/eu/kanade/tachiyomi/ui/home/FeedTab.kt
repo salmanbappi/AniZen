@@ -1,8 +1,6 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -30,6 +28,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Settings
 
 fun feedTab(): Tab = FeedTab
 
@@ -72,7 +72,7 @@ data object FeedTab : Tab {
                         )
                         IconButton(onClick = { navigator.push(FeedManageScreen()) }) {
                             Icon(
-                                imageVector = Icons.Outlined.Settings,
+                                imageVector = MaterialSymbols.Rounded.Settings,
                                 contentDescription = "Edit Feed",
                             )
                         }

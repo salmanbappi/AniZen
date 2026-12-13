@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +30,9 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.roundedfilled.Circle
 
 private val HistoryItemHeight = 96.dp
 
@@ -80,7 +80,7 @@ fun HistoryItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!history.seen) {
                     Icon(
-                        imageVector = Icons.Filled.Circle,
+                        imageVector = MaterialSymbols.RoundedFilled.Circle,
                         contentDescription = stringResource(MR.strings.unseen),
                         modifier = Modifier
                             .height(8.dp)
@@ -106,7 +106,7 @@ fun HistoryItem(
 
         IconButton(onClick = onClickDelete) {
             Icon(
-                imageVector = Icons.Outlined.Delete,
+                imageVector = MaterialSymbols.Rounded.Delete,
                 contentDescription = stringResource(MR.strings.action_delete),
                 tint = MaterialTheme.colorScheme.onSurface,
             )

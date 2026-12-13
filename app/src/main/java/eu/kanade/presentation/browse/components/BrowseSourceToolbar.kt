@@ -1,10 +1,5 @@
 package eu.kanade.presentation.browse.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material.icons.outlined.FlipToBack
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -34,6 +29,11 @@ import tachiyomi.source.localanime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.FlipToBack
+import mihon.icons.materialsymbols.rounded.SelectAll
+import mihon.icons.materialsymbols.roundedfilled.ViewCompact
+import mihon.icons.materialsymbols.roundedfilled.ViewModule
 
 @Composable
 fun BrowseSourceToolbar(
@@ -85,12 +85,12 @@ fun BrowseSourceToolbar(
                     actions = persistentListOf(
                         AppBar.Action(
                             title = stringResource(MR.strings.action_select_all),
-                            icon = Icons.Outlined.SelectAll,
+                            icon = MaterialSymbols.Rounded.SelectAll,
                             onClick = onSelectAll,
                         ),
                         AppBar.Action(
                             title = stringResource(MR.strings.action_select_inverse),
-                            icon = Icons.Outlined.FlipToBack,
+                            icon = MaterialSymbols.Rounded.FlipToBack,
                             onClick = onInvertSelection,
                         ),
                     ),
@@ -102,11 +102,15 @@ fun BrowseSourceToolbar(
                             add(
                                 AppBar.Action(
                                     title = stringResource(MR.strings.action_display_mode),
-                                    icon = if (mode == LibraryDisplayMode.List) {
-                                        Icons.AutoMirrored.Filled.ViewList
-                                    } else {
-                                        Icons.Filled.ViewModule
+                                    // ANZ -->
+                                    icon = when (mode) {
+                                        LibraryDisplayMode.List -> MaterialSymbols.AutoMirroredRoundedFilled.ViewList
+                                        LibraryDisplayMode.ComfortableGrid -> MaterialSymbols.RoundedFilled.ViewModule
+                                        LibraryDisplayMode.CompactGrid,
+                                        LibraryDisplayMode.CoverOnlyGrid,
+                                        -> MaterialSymbols.RoundedFilled.ViewCompact
                                     },
+                                    // ANZ <--
                                     onClick = { selectingDisplayMode = true },
                                 ),
                             )

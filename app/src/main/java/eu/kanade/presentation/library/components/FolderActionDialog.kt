@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import tachiyomi.domain.library.model.LibraryFolder
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Edit
 
 @Composable
 fun FolderActionDialog(
@@ -129,7 +129,7 @@ fun FolderActionDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Outlined.Edit,
+                    imageVector = MaterialSymbols.Rounded.Edit,
                     contentDescription = "Rename",
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.primary,

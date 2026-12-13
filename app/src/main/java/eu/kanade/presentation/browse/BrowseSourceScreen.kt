@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -54,6 +50,10 @@ import tachiyomi.presentation.core.util.plus
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Refresh
 
 @Composable
 fun BrowseSourceContent(
@@ -119,17 +119,17 @@ fun BrowseSourceContent(
                     actions = persistentListOf(
                         EmptyScreenAction(
                             stringRes = MR.strings.action_retry,
-                            icon = Icons.Outlined.Refresh,
+                            icon = MaterialSymbols.Rounded.Refresh,
                             onClick = animeList::refresh,
                         ),
                         EmptyScreenAction(
                             stringRes = MR.strings.action_open_in_web_view,
-                            icon = Icons.Outlined.Public,
+                            icon = MaterialSymbols.Rounded.Public,
                             onClick = onWebViewClick,
                         ),
                         EmptyScreenAction(
                             stringRes = MR.strings.label_help,
-                            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                            icon = MaterialSymbols.AutoMirroredRounded.Help,
                             onClick = onHelpClick,
                         ),
                     ),

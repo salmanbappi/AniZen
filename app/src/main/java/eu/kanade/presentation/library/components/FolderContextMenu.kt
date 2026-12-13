@@ -14,8 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.RadioButtonChecked
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import tachiyomi.domain.library.model.LibraryFolder
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.RadioButtonChecked
+import mihon.icons.materialsymbols.rounded.RadioButtonUnchecked
 
 @Composable
 fun FolderContextMenu(
@@ -158,7 +159,7 @@ private fun FolderItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (selected) Icons.Outlined.RadioButtonChecked else Icons.Outlined.RadioButtonUnchecked,
+            imageVector = if (selected) MaterialSymbols.Rounded.RadioButtonChecked else MaterialSymbols.Rounded.RadioButtonUnchecked,
             contentDescription = null,
             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )

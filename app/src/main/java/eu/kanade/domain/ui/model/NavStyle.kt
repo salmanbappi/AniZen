@@ -1,9 +1,5 @@
 package eu.kanade.domain.ui.model
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -20,6 +16,10 @@ import mihon.feature.airingschedule.AiringScheduleTab
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.CalendarMonth
+import mihon.icons.materialsymbols.rounded.Explore
+import mihon.icons.materialsymbols.rounded.History
 
 enum class NavStyle(
     val titleRes: StringResource,
@@ -36,10 +36,10 @@ enum class NavStyle(
         @Composable
         get() = when (this) {
             MOVE_UPDATES_TO_MORE -> ImageVector.vectorResource(id = R.drawable.ic_updates_outline_24dp)
-            MOVE_HISTORY_TO_MORE -> Icons.Outlined.History
-            MOVE_SCHEDULE_TO_MORE -> Icons.Outlined.DateRange
-            MOVE_BROWSE_TO_MORE -> Icons.Outlined.Explore
-            SHOW_ALL -> Icons.Outlined.History
+            MOVE_HISTORY_TO_MORE -> MaterialSymbols.Rounded.History
+            MOVE_SCHEDULE_TO_MORE -> MaterialSymbols.Rounded.CalendarMonth
+            MOVE_BROWSE_TO_MORE -> MaterialSymbols.Rounded.Explore
+            SHOW_ALL -> MaterialSymbols.Rounded.History
         }
 
     fun tabs(): List<Tab> {

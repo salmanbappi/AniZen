@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.AlertDialog
@@ -59,6 +58,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.AddCircle
 
 class PlayerSettingsLayoutScreen(val initialRegion: LayoutRegion) : Screen() {
 
@@ -148,7 +149,7 @@ class PlayerSettingsLayoutScreen(val initialRegion: LayoutRegion) : Screen() {
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.AddCircle,
+                                        imageVector = MaterialSymbols.RoundedFilled.AddCircle,
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(32.dp)
@@ -248,7 +249,7 @@ class PlayerSettingsLayoutScreen(val initialRegion: LayoutRegion) : Screen() {
                                             onClick = {
                                                 screenModel.updateButtons(selectedButtons + button)
                                             },
-                                            badgeIcon = Icons.Default.AddCircle,
+                                            badgeIcon = MaterialSymbols.RoundedFilled.AddCircle,
                                             badgeColor = if (isEnabled) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {

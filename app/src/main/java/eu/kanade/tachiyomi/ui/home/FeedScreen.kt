@@ -18,8 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -52,6 +50,8 @@ import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
 
 @Composable
 fun FeedScreen(
@@ -177,7 +177,7 @@ fun FeedScreen(
                         onClick = onAddSourceClick,
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
-                        Icon(imageVector = Icons.Outlined.Add, contentDescription = null)
+                        Icon(imageVector = MaterialSymbols.Rounded.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(text = "Add Sources")
                     }

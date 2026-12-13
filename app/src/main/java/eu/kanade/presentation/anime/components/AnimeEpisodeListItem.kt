@@ -23,15 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileDownloadOff
-import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +60,15 @@ import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
 import tachiyomi.presentation.core.util.tvListItemFocusHighlight
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.BookmarkAdd
+import mihon.icons.materialsymbols.rounded.BookmarkRemove
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.FileDownloadOff
+import mihon.icons.materialsymbols.rounded.RemoveDone
+import mihon.icons.materialsymbols.roundedfilled.Bookmark
 
 @Composable
 fun AnimeEpisodeListItem(
@@ -562,7 +562,7 @@ private fun BookmarkDownloadIcons(
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (bookmark) {
             Icon(
-                imageVector = Icons.Filled.Bookmark,
+                imageVector = MaterialSymbols.RoundedFilled.Bookmark,
                 contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.primary,
@@ -601,13 +601,13 @@ private fun getSwipeAction(
 ): me.saket.swipe.SwipeAction? {
     return when (action) {
         LibraryPreferences.EpisodeSwipeAction.ToggleSeen -> swipeAction(
-            icon = if (!seen) Icons.Outlined.Done else Icons.Outlined.RemoveDone,
+            icon = if (!seen) MaterialSymbols.Rounded.Check else MaterialSymbols.Rounded.RemoveDone,
             background = background,
             isUndo = seen,
             onSwipe = onSwipe,
         )
         LibraryPreferences.EpisodeSwipeAction.ToggleBookmark -> swipeAction(
-            icon = if (!bookmark) Icons.Outlined.BookmarkAdd else Icons.Outlined.BookmarkRemove,
+            icon = if (!bookmark) MaterialSymbols.Rounded.BookmarkAdd else MaterialSymbols.Rounded.BookmarkRemove,
             background = background,
             isUndo = bookmark,
             onSwipe = onSwipe,
@@ -615,7 +615,7 @@ private fun getSwipeAction(
         // AM (FILLERMARK) -->
         LibraryPreferences.EpisodeSwipeAction.ToggleFillermark -> {
             // ANZ -->
-            val icon = (if (!fillermark) fillermarkIcon else fillermarkBorderIcon) ?: Icons.Filled.Bookmark // ANZ
+            val icon = (if (!fillermark) fillermarkIcon else fillermarkBorderIcon) ?: MaterialSymbols.RoundedFilled.Bookmark // ANZ
             swipeAction(
                 icon = icon,
                 background = background,
@@ -627,9 +627,9 @@ private fun getSwipeAction(
         // <-- AM (FILLERMARK)
         LibraryPreferences.EpisodeSwipeAction.Download -> swipeAction(
             icon = when (downloadState) {
-                Download.State.NOT_DOWNLOADED, Download.State.ERROR, Download.State.PAUSED -> Icons.Outlined.Download
-                Download.State.QUEUE, Download.State.DOWNLOADING, Download.State.MERGING, Download.State.DECRYPTING, Download.State.FINALIZING -> Icons.Outlined.FileDownloadOff
-                Download.State.DOWNLOADED -> Icons.Outlined.Delete
+                Download.State.NOT_DOWNLOADED, Download.State.ERROR, Download.State.PAUSED -> MaterialSymbols.Rounded.Download
+                Download.State.QUEUE, Download.State.DOWNLOADING, Download.State.MERGING, Download.State.DECRYPTING, Download.State.FINALIZING -> MaterialSymbols.Rounded.FileDownloadOff
+                Download.State.DOWNLOADED -> MaterialSymbols.Rounded.Delete
             },
             background = background,
             onSwipe = onSwipe,

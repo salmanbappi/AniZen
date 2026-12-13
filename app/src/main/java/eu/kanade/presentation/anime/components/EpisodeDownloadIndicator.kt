@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -41,6 +37,10 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import java.math.BigDecimal
 import java.math.RoundingMode
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ArrowDownward
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 
 enum class EpisodeDownloadAction {
     START,
@@ -150,7 +150,7 @@ private fun DownloadingIndicator(
                 strokeCap = StrokeCap.Butt,
             )
             Icon(
-                imageVector = Icons.Outlined.ArrowDownward,
+                imageVector = MaterialSymbols.Rounded.ArrowDownward,
                 contentDescription = null,
                 modifier = ArrowModifier,
                 tint = strokeColor,
@@ -172,7 +172,7 @@ private fun DownloadingIndicator(
                 gapSize = 0.dp,
             )
             Icon(
-                imageVector = Icons.Outlined.ArrowDownward,
+                imageVector = MaterialSymbols.Rounded.ArrowDownward,
                 contentDescription = null,
                 modifier = ArrowModifier,
                 tint = if (animatedProgress < 0.5f) strokeColor else backgroundColor,
@@ -236,7 +236,7 @@ private fun DownloadedIndicator(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Filled.CheckCircle,
+                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.size(IndicatorSize),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -286,7 +286,7 @@ private fun ErrorIndicator(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Outlined.ErrorOutline,
+            imageVector = MaterialSymbols.Rounded.Error,
             contentDescription = stringResource(MR.strings.download_error),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.error,

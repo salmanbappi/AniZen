@@ -1,13 +1,7 @@
 package eu.kanade.tachiyomi.ui.browse.migration.sources
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Numbers
-import androidx.compose.material.icons.outlined.SelectAll
-import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,6 +21,13 @@ import kotlinx.coroutines.flow.map
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.rounded.ArrowDownward
+import mihon.icons.materialsymbols.rounded.ArrowUpward
+import mihon.icons.materialsymbols.rounded.Numbers
+import mihon.icons.materialsymbols.rounded.SelectAll
+import mihon.icons.materialsymbols.rounded.SortByAlpha
 
 @Composable
 fun Screen.migrateSourceTab(): TabContent {
@@ -79,7 +80,7 @@ fun Screen.migrateSourceTab(): TabContent {
                         add(
                             AppBar.Action(
                                 title = actionSelectAll,
-                                icon = Icons.Outlined.SelectAll,
+                                icon = MaterialSymbols.Rounded.SelectAll,
                                 onClick = screenModel::selectAll,
                             ),
                         )
@@ -95,9 +96,9 @@ fun Screen.migrateSourceTab(): TabContent {
                             AppBar.Action(
                                 title = sortModeTitle,
                                 icon = if (sortingMode == SetMigrateSorting.Mode.ALPHABETICAL) {
-                                    Icons.Outlined.SortByAlpha
+                                    MaterialSymbols.Rounded.SortByAlpha
                                 } else {
-                                    Icons.Outlined.Numbers
+                                    MaterialSymbols.Rounded.Numbers
                                 },
                                 onClick = screenModel::toggleSortingMode,
                             ),
@@ -106,9 +107,9 @@ fun Screen.migrateSourceTab(): TabContent {
                             AppBar.Action(
                                 title = sortDirTitle,
                                 icon = if (sortingDirection == SetMigrateSorting.Direction.ASCENDING) {
-                                    Icons.Outlined.ArrowUpward
+                                    MaterialSymbols.Rounded.ArrowUpward
                                 } else {
-                                    Icons.Outlined.ArrowDownward
+                                    MaterialSymbols.Rounded.ArrowDownward
                                 },
                                 onClick = screenModel::toggleSortingDirection,
                             ),
@@ -116,7 +117,7 @@ fun Screen.migrateSourceTab(): TabContent {
                         add(
                             AppBar.Action(
                                 title = migrationHelpGuide,
-                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                icon = MaterialSymbols.AutoMirroredRounded.Help,
                                 onClick = {
                                     uriHandler.openUri("https://aniyomi.org/help/guides/source-migration/")
                                 },

@@ -60,15 +60,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -142,6 +134,15 @@ import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.automirroredrounded.Sort
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Image
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Tune
 
 private const val INITIAL_SHEET_FRACTION = 0.72f
 private const val EXPANDED_SHEET_FRACTION = 0.95f
@@ -1107,7 +1108,7 @@ private fun SheetHeaderBar(
                             modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
+                                imageVector = MaterialSymbols.Rounded.Close,
                                 contentDescription = "Close comments",
                             )
                         }
@@ -1139,7 +1140,7 @@ private fun SpinningRefreshIcon(
         0f
     }
     Icon(
-        imageVector = Icons.Outlined.Refresh,
+        imageVector = MaterialSymbols.Rounded.Refresh,
         contentDescription = "Refresh comments",
         tint = tint,
         modifier = Modifier.graphicsLayer { rotationZ = angle },
@@ -1181,7 +1182,7 @@ private fun InlineSearchHeaderRow(
             },
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                 contentDescription = "Close search",
             )
         }
@@ -1201,7 +1202,7 @@ private fun InlineSearchHeaderRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Search,
+                    imageVector = MaterialSymbols.Rounded.Search,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
@@ -1265,7 +1266,7 @@ private fun InlineSearchHeaderRow(
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = MaterialSymbols.Rounded.Close,
                     contentDescription = "Clear search",
                 )
             }
@@ -1310,7 +1311,7 @@ private fun QuickFilterBar(
                     },
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Tune,
+                            imageVector = MaterialSymbols.Rounded.Tune,
                             contentDescription = "Change matched AniList entry",
                             modifier = Modifier.size(14.dp),
                         )
@@ -1325,7 +1326,7 @@ private fun QuickFilterBar(
                 onClick = { onCycleSort(uiState.filter.sort.next()) },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.Sort,
+                        imageVector = MaterialSymbols.AutoMirroredRounded.Sort,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1359,7 +1360,7 @@ private fun QuickFilterBar(
                     label = { Text(epLabel) },
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = "Clear episode filter",
                             modifier = Modifier.size(14.dp),
                         )
@@ -1383,7 +1384,7 @@ private fun QuickFilterBar(
                     },
                     trailingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = "Clear search",
                             modifier = Modifier.size(14.dp),
                         )
@@ -1398,7 +1399,7 @@ private fun QuickFilterBar(
                 onClick = onOpenFilter,
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.FilterList,
+                        imageVector = MaterialSymbols.Rounded.FilterList,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1440,7 +1441,7 @@ private fun EmptyCommentsPlaceholder(
                 subtitle = "No comments matched \"${uiState.filter.searchQuery}\".",
                 actionLabel = if (hasOtherFilters) "Reset filters" else "Clear search",
                 onAction = if (hasOtherFilters) onResetFilters else onClearSearch,
-                actionIcon = Icons.Outlined.Close,
+                actionIcon = MaterialSymbols.Rounded.Close,
             )
         }
         hasEpisodeFilter && uiState.hasMorePages -> {
@@ -1509,7 +1510,7 @@ private fun StatusPlaceholder(
     subtitle: String,
     actionLabel: String?,
     onAction: (() -> Unit)?,
-    actionIcon: ImageVector? = Icons.Outlined.Refresh,
+    actionIcon: ImageVector? = MaterialSymbols.Rounded.Refresh,
     isActionLoading: Boolean = false,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
@@ -1700,7 +1701,7 @@ private fun CommentImageLightbox(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.BrokenImage,
+                            imageVector = MaterialSymbols.Rounded.Image,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(32.dp),
@@ -1717,7 +1718,7 @@ private fun CommentImageLightbox(
                             },
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
+                                imageVector = MaterialSymbols.Rounded.Refresh,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -1741,7 +1742,7 @@ private fun CommentImageLightbox(
                 .background(Color.Black.copy(alpha = 0.55f)),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Close,
+                imageVector = MaterialSymbols.Rounded.Close,
                 contentDescription = "Close image",
                 tint = Color.White,
             )

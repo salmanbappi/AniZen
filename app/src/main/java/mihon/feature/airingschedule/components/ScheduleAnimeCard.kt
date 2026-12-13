@@ -16,11 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +40,11 @@ import mihon.feature.airingschedule.SchedulePreferences
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.PlayCircle
+import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Star
+import mihon.icons.materialsymbols.roundedfilled.Bookmark
 
 private val timeFormatter12h = DateTimeFormatter.ofPattern("h:mm a")
 
@@ -309,7 +310,7 @@ private fun ScheduleAnimeMetaRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Star,
+                    imageVector = MaterialSymbols.Rounded.Star,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(12.dp),
@@ -347,7 +348,7 @@ private fun ScheduleAnimeActions(
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
-                imageVector = if (hasAired) Icons.Outlined.PlayCircle else Icons.Outlined.Search,
+                imageVector = if (hasAired) MaterialSymbols.Rounded.PlayCircle else MaterialSymbols.Rounded.Search,
                 contentDescription = if (hasAired) "Watch / Find episode" else "Find in sources",
                 modifier = Modifier.size(18.dp),
             )
@@ -358,7 +359,7 @@ private fun ScheduleAnimeActions(
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
-                imageVector = if (isInLibrary) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                imageVector = if (isInLibrary) MaterialSymbols.RoundedFilled.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (isInLibrary) "Already in library" else "Add to library",
                 modifier = Modifier.size(18.dp),
                 tint = if (isInLibrary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

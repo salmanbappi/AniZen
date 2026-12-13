@@ -8,8 +8,6 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +20,8 @@ import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.cast.components.ExpandedControllerScreen
 import tachiyomi.core.common.preference.PreferenceStore
 import uy.kohesive.injekt.injectLazy
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 
 class ExpandedControlsActivity : ComponentActivity() {
     private val preferences: PreferenceStore by injectLazy()
@@ -51,7 +51,7 @@ class ExpandedControlsActivity : ComponentActivity() {
                         navigationIcon = {
                             IconButton(onClick = { minimizePlayer() }) {
                                 Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
                                     contentDescription = "Minimize",
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )

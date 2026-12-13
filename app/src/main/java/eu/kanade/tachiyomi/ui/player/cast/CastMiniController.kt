@@ -13,12 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +43,12 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.player.CastManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Forward10
+import mihon.icons.materialsymbols.rounded.SkipNext
+import mihon.icons.materialsymbols.rounded.SkipPrevious
+import mihon.icons.materialsymbols.roundedfilled.Pause
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 
 @Composable
 fun CastMiniController(
@@ -166,7 +167,7 @@ fun CastMiniController(
                         modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.SkipPrevious,
+                            imageVector = MaterialSymbols.Rounded.SkipPrevious,
                             contentDescription = "Previous",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.alpha(0.7f),
@@ -194,7 +195,7 @@ fun CastMiniController(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            imageVector = if (isPlaying) MaterialSymbols.RoundedFilled.Pause else MaterialSymbols.RoundedFilled.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -205,7 +206,7 @@ fun CastMiniController(
                         modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Forward10,
+                            imageVector = MaterialSymbols.Rounded.Forward10,
                             contentDescription = "Forward 10s",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.alpha(0.7f),
@@ -217,7 +218,7 @@ fun CastMiniController(
                         modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.SkipNext,
+                            imageVector = MaterialSymbols.Rounded.SkipNext,
                             contentDescription = "Next",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.alpha(0.7f),

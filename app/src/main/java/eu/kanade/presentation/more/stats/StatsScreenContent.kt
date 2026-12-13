@@ -31,12 +31,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
@@ -89,6 +83,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.History
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.Star
+import mihon.icons.materialsymbols.roundedfilled.Extension
 
 @Composable
 fun StatsScreenContent(
@@ -361,7 +361,7 @@ private fun AiIntelligenceSection(
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.ContentCopy,
+                                imageVector = MaterialSymbols.Rounded.ContentCopy,
                                 contentDescription = "Copy",
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary,
@@ -373,7 +373,7 @@ private fun AiIntelligenceSection(
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
+                                imageVector = MaterialSymbols.Rounded.Refresh,
                                 contentDescription = "Regenerate",
                                 modifier = Modifier.size(18.dp),
                                 tint = if (isLoading) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary,
@@ -407,13 +407,13 @@ private fun OverviewGridSection(state: StatsScreenState.SuccessAnime) {
     StatsSectionCard(title = "Core Metrics") {
         Column(modifier = Modifier.padding(MaterialTheme.padding.medium)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MetricItem(Icons.Outlined.Schedule, "Watch Time", watchTime)
-                MetricItem(Icons.Outlined.Star, "Mean Score", "%.2f".format(state.trackers.meanScore))
+                MetricItem(MaterialSymbols.Rounded.Schedule, "Watch Time", watchTime)
+                MetricItem(MaterialSymbols.Rounded.Star, "Mean Score", "%.2f".format(state.trackers.meanScore))
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp).alpha(0.5f))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MetricItem(Icons.Outlined.History, "Episodes", state.episodes.readEpisodeCount.toString())
-                MetricItem(Icons.Outlined.Extension, "Sources", state.trackers.sourceCount.toString())
+                MetricItem(MaterialSymbols.Rounded.History, "Episodes", state.episodes.readEpisodeCount.toString())
+                MetricItem(MaterialSymbols.RoundedFilled.Extension, "Sources", state.trackers.sourceCount.toString())
             }
         }
     }

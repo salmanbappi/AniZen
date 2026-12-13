@@ -44,11 +44,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 // ANZ -->
 import androidx.compose.material.icons.automirrored.outlined.Comment
 // ANZ <--
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 // ANZ -->
@@ -155,6 +153,9 @@ import uy.kohesive.injekt.injectLazy
 import java.time.Instant
 import kotlin.math.roundToInt
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 
 @Composable
 fun AnimeScreen(
@@ -1773,7 +1774,7 @@ private fun DiscoveryHeader(
         )
         // ANZ <--
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+            imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward,
             contentDescription = stringResource(MR.strings.label_more),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
@@ -2042,7 +2043,7 @@ private fun DraggableAnimeFAB(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
+                                    imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
                                     contentDescription = null,
                                 )
                                 AnimatedVisibility(visible = shouldExpand) {
@@ -2086,7 +2087,7 @@ private fun DraggableAnimeFAB(
                         )
                     },
                     icon = {
-                        Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
+                        Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null)
                     },
                     onClick = { onContinueWatching() },
                     expanded = shouldExpand,

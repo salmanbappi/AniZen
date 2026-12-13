@@ -24,11 +24,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,6 +67,11 @@ import tachiyomi.presentation.core.util.isScrollingUp
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Deselect
+import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.SelectAll
+import mihon.icons.materialsymbols.rounded.Verified
 
 @Composable
 fun MigrateSourceScreen(
@@ -279,35 +279,41 @@ private fun MigrateBottomActionMenu(
             ) {
                 BottomMenuButton(
                     title = stringResource(MR.strings.migrate),
-                    icon = Icons.Outlined.Checklist,
+                    // ANZ -->
+                    icon = MaterialSymbols.Rounded.SelectAll,
+                    // ANZ <--
                     toConfirm = false,
                     onLongClick = {},
                     onClick = onMigrate,
                 )
                 BottomMenuButton(
                     title = stringResource(MR.strings.action_select_all),
-                    icon = Icons.Outlined.SelectAll,
+                    icon = MaterialSymbols.Rounded.SelectAll,
                     toConfirm = false,
                     onLongClick = {},
                     onClick = onSelectAll,
                 )
                 BottomMenuButton(
                     title = stringResource(SYMR.strings.select_none),
-                    icon = Icons.Outlined.Checklist,
+                    // ANZ -->
+                    icon = MaterialSymbols.Rounded.Deselect,
+                    // ANZ <--
                     toConfirm = false,
                     onLongClick = {},
                     onClick = onSelectNone,
                 )
                 BottomMenuButton(
                     title = stringResource(SYMR.strings.match_enabled_sources),
-                    icon = Icons.Outlined.NewReleases,
+                    // ANZ -->
+                    icon = MaterialSymbols.Rounded.Verified,
+                    // ANZ <--
                     toConfirm = false,
                     onLongClick = {},
                     onClick = onMatchEnabled,
                 )
                 BottomMenuButton(
                     title = stringResource(SYMR.strings.match_pinned_sources),
-                    icon = Icons.Outlined.PushPin,
+                    icon = MaterialSymbols.Rounded.Keep,
                     toConfirm = false,
                     onLongClick = {},
                     onClick = onMatchPinned,

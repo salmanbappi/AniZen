@@ -18,12 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -85,6 +80,11 @@ import tachiyomi.presentation.core.util.plus
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.DragHandle
+import mihon.icons.materialsymbols.rounded.RestartAlt
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 
 class NavigationSettingsScreen(
     private val initialLayoutData: String? = null,
@@ -310,7 +310,7 @@ class NavigationSettingsScreen(
                                 ),
                                 AppBar.Action(
                                     title = stringResource(MR.strings.pref_bottom_nav_reset_layout),
-                                    icon = Icons.Outlined.RestartAlt,
+                                    icon = MaterialSymbols.Rounded.RestartAlt,
                                     onClick = {
                                         Log.d("AniZenNav", "Layout Reset triggered")
                                         uiPreferences.updateNavConfig(NavPresets.DEFAULT)
@@ -616,7 +616,7 @@ class NavigationSettingsScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.DragHandle,
+                            imageVector = MaterialSymbols.Rounded.DragHandle,
                             contentDescription = "Reorder",
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -625,7 +625,7 @@ class NavigationSettingsScreen(
 
                 IconButton(onClick = onToggle, enabled = toggleEnabled) {
                     Icon(
-                        imageVector = if (isVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        imageVector = if (isVisible) MaterialSymbols.RoundedFilled.VisibilityOff else MaterialSymbols.RoundedFilled.Visibility,
                         contentDescription = if (isVisible) "Hide" else "Show",
                         tint = if (toggleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                     )

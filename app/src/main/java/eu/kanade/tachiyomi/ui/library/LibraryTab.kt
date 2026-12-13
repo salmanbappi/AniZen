@@ -7,8 +7,6 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -79,6 +77,8 @@ import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import tachiyomi.core.common.i18n.stringResource as stringResourceCommon
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
 
 data object LibraryTab : Tab {
 
@@ -270,7 +270,7 @@ data object LibraryTab : Tab {
                             actions = persistentListOf(
                                 EmptyScreenAction(
                                     stringRes = MR.strings.getting_started_guide,
-                                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                    icon = MaterialSymbols.AutoMirroredRounded.Help,
                                     onClick = { handler.openUri(GETTING_STARTED_URL) },
                                 ),
                             ),

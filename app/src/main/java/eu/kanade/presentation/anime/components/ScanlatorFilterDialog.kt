@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.DisabledByDefault
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,6 +28,9 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.CheckBoxOutlineBlank
+import mihon.icons.materialsymbols.roundedfilled.DisabledByDefault
 
 @Composable
 fun ScanlatorFilterDialog(
@@ -74,9 +74,9 @@ fun ScanlatorFilterDialog(
                             ) {
                                 Icon(
                                     imageVector = if (isExcluded) {
-                                        Icons.Rounded.DisabledByDefault
+                                        MaterialSymbols.RoundedFilled.DisabledByDefault
                                     } else {
-                                        Icons.Rounded.CheckBoxOutlineBlank
+                                        MaterialSymbols.Rounded.CheckBoxOutlineBlank
                                     },
                                     tint = if (isExcluded) {
                                         MaterialTheme.colorScheme.primary

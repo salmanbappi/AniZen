@@ -293,4 +293,13 @@
 
     <!-- Themes -->
     <string name="theme_taison" translatable="false">Taison</string>
+
+    <!-- Mihon Imports (Extensions & Updates) -->
+    <string name="ext_orphaned">Orphaned</string>
+    <string name="ext_content_warning_safe">Safe</string>
+    <string name="ext_content_warning_mixed">Mixed</string>
+    <string name="ext_content_warning_nsfw">18+</string>
+    <string name="ext_content_warning_mixed_description">Sources from this extension might contain both safe and 18+ content.</string>
+    <string name="ext_content_warning_nsfw_description">Sources from this extension are primarily focused on 18+ content.</string>
+    <string name="pref_filter_update_categories_details">Updates in excluded categories will not be shown even if they are also in any included categories.</string>
 </resources>

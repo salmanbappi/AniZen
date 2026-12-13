@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -58,6 +55,9 @@ import tachiyomi.presentation.core.util.tvFocusHighlight
 import tachiyomi.presentation.core.util.tvListItemFocusHighlight
 import uy.kohesive.injekt.api.get
 import tachiyomi.domain.anime.model.AnimeCover as EntryCoverModel
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 
 object CommonAnimeItemDefaults {
     val GridHorizontalSpacer = 4.dp
@@ -434,7 +434,7 @@ internal fun GridItemSelectable(
 
         if (isSelected) {
             Icon(
-                imageVector = Icons.Filled.CheckCircle,
+                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -553,7 +553,7 @@ private fun ContinueWatchingButton(
             modifier = Modifier.size(size),
         ) {
             Icon(
-                imageVector = Icons.Filled.PlayArrow,
+                imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
                 contentDescription = stringResource(MR.strings.action_resume),
                 modifier = Modifier.size(iconSize),
             )

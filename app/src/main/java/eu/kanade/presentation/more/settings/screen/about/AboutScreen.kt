@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +60,8 @@ import uy.kohesive.injekt.api.get
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Favorite
 
 object AboutScreen : Screen() {
     private fun readResolve(): Any = AboutScreen
@@ -242,7 +242,7 @@ object AboutScreen : Screen() {
                         // ANZ -->
                         MoreItem(
                             title = stringResource(MR.strings.label_sponsor_me),
-                            icon = if (useContainer) Icons.Outlined.Favorite else null,
+                            icon = if (useContainer) MaterialSymbols.Rounded.Favorite else null,
                             onClick = { uriHandler.openUri("https://www.patreon.com/10625779/join") },
                         )
                         // ANZ <--

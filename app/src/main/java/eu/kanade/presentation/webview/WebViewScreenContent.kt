@@ -14,10 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +53,10 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
+import mihon.icons.materialsymbols.rounded.Close
 
 // ANZ -->
 class WebViewWindow(webContent: WebContent, val navigator: WebViewNavigator) { // ANZ
@@ -250,7 +250,7 @@ fun WebViewScreenContent(
                         title = currentWindow.state.pageTitle ?: initialTitle,
                         subtitle = currentUrl,
                         navigateUp = onNavigateUp,
-                        navigationIcon = Icons.Outlined.Close,
+                        navigationIcon = MaterialSymbols.Rounded.Close,
                         actions = {
                             AppBarActions(
                                 buildList<AppBar.AppBarAction> {
@@ -259,7 +259,7 @@ fun WebViewScreenContent(
                                         add(
                                             AppBar.Action(
                                                 title = stringResource(AMR.strings.action_webview_close_tab),
-                                                icon = Icons.Outlined.Close,
+                                                icon = MaterialSymbols.Rounded.Close,
                                                 onClick = popState,
                                             ),
                                         )
@@ -268,7 +268,7 @@ fun WebViewScreenContent(
                                     add(
                                         AppBar.Action(
                                             title = stringResource(MR.strings.action_webview_back),
-                                            icon = Icons.Outlined.ArrowBack,
+                                            icon = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                                             onClick = {
                                                 if (navigator.canGoBack) {
                                                     navigator.navigateBack()
@@ -280,7 +280,7 @@ fun WebViewScreenContent(
                                     add(
                                         AppBar.Action(
                                             title = stringResource(MR.strings.action_webview_forward),
-                                            icon = Icons.Outlined.ArrowForward,
+                                            icon = MaterialSymbols.AutoMirroredRounded.ArrowForward,
                                             onClick = {
                                                 if (navigator.canGoForward) {
                                                     navigator.navigateForward()

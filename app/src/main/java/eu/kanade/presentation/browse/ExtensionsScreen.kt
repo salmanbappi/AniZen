@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -16,13 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.GetApp
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +47,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.anime.components.DotSeparatorNoSpaceText
 import eu.kanade.presentation.browse.components.BaseBrowseItem
 import eu.kanade.presentation.browse.components.ExtensionIcon
+import eu.kanade.presentation.browse.components.ExtensionPill
+import eu.kanade.presentation.browse.components.label
 import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionReposScreen
 import eu.kanade.presentation.util.animateItemFastScroll
@@ -81,6 +77,13 @@ import tachiyomi.presentation.core.util.plus
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.VerifiedUser
 
 // ANZ -->
 private val topContainerShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
@@ -133,7 +136,7 @@ fun ExtensionScreen(
                             // ANZ -->
                             stringRes = AMR.strings.label_extension_stores,
                             // ANZ <--
-                            icon = Icons.Outlined.Settings,
+                            icon = MaterialSymbols.Rounded.Settings,
                             onClick = { navigator.push(ExtensionReposScreen()) },
                         ),
                     ),
@@ -430,84 +433,77 @@ private fun ExtensionItemContent(
         }
 
         // ANZ -->
-        Row(
-            modifier = Modifier.secondaryItemAlpha(),
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall / 2),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            // ANZ
-            ProvideTextStyle(value = MaterialTheme.typography.bodySmall) {
-                val langText = if (extension is Extension.Installed && extension.lang.isNotEmpty()) {
-                    LocaleHelper.getSourceDisplayName(
-                        extension.lang,
-                        LocalContext.current,
-                    )
-                } else {
-                    null
-                }
-                val versionText = extension.versionName.takeIf { it.isNotEmpty() }
-                val facts = listOfNotNull(langText, versionText).joinToString(" • ") // ANZ
-                if (facts.isNotEmpty()) {
-                    Text(
-                        text = facts,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
+            val langText = if (extension is Extension.Installed && extension.lang.isNotEmpty()) {
+                LocaleHelper.getSourceDisplayName(
+                    extension.lang,
+                    LocalContext.current,
+                )
+            } else {
+                null
+            }
+            val versionText = extension.versionName.takeIf { it.isNotEmpty() }
+            val facts = listOfNotNull(langText, versionText).joinToString(" • ")
+            if (facts.isNotEmpty()) {
                 Text(
-                    text = repoName ?: "@?",
-                    color = MaterialTheme.colorScheme.primary,
+                    text = facts,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                // ANZ <--
-
-                val warning = when {
-                    extension is Extension.Untrusted -> MR.strings.ext_untrusted
-                    extension is Extension.Installed && extension.isObsolete -> MR.strings.ext_obsolete
-                    else -> null
-                }
-                if (warning != null) {
-                    Text(
-                        text = stringResource(warning).uppercase(),
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (extension.contentWarning == eu.kanade.tachiyomi.extension.model.ContentWarning.MIXED) {
-                    Text(
-                        text = "MIXED",
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontSize = 12.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                } else if (extension !is Extension.Installed && extension.isNsfw) {
-                    Text(
-                        text = "18+",
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.Black,
-                    )
-                }
-
-                if (!installStep.isCompleted()) {
-                    DotSeparatorNoSpaceText()
-                    Text(
-                        text = when (installStep) {
-                            InstallStep.Pending -> stringResource(MR.strings.ext_pending)
-                            InstallStep.Downloading -> stringResource(MR.strings.ext_downloading)
-                            InstallStep.Installing -> stringResource(MR.strings.ext_installing)
-                            else -> error("Must not show non-install process text")
-                        },
-                    )
-                }
             }
+
+            val installLabel = when (installStep) {
+                InstallStep.Pending -> MR.strings.ext_pending
+                InstallStep.Downloading -> MR.strings.ext_downloading
+                InstallStep.Installing -> MR.strings.ext_installing
+                else -> null
+            }
+            if (installLabel != null) {
+                ExtensionPill(
+                    text = stringResource(installLabel),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            val warning = when {
+                extension is Extension.Untrusted -> MR.strings.ext_untrusted
+                extension is Extension.Installed && extension.isObsolete -> AMR.strings.ext_orphaned
+                else -> null
+            }
+            if (warning != null) {
+                ExtensionPill(
+                    text = stringResource(warning),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            val contentWarningLabel = extension.contentWarning.label
+            if (contentWarningLabel != null) {
+                ExtensionPill(
+                    text = stringResource(contentWarningLabel.title),
+                    color = contentWarningLabel.color,
+                )
+            }
+
+            if (extension is Extension.Installed && !extension.isShared) {
+                ExtensionPill(
+                    text = stringResource(MR.strings.ext_installer_private),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            ExtensionPill(
+                text = repoName ?: "@?",
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
+        // ANZ <--
     }
 }
 
@@ -530,7 +526,7 @@ private fun ExtensionItemActions(
             !isIdle -> {
                 IconButton(onClick = { onClickItemCancel(extension) }) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = MaterialSymbols.Rounded.Close,
                         contentDescription = stringResource(MR.strings.action_cancel),
                     )
                 }
@@ -538,7 +534,7 @@ private fun ExtensionItemActions(
             installStep == InstallStep.Error -> {
                 IconButton(onClick = { onClickItemAction(extension) }) {
                     Icon(
-                        imageVector = Icons.Outlined.Refresh,
+                        imageVector = MaterialSymbols.Rounded.Refresh,
                         contentDescription = stringResource(MR.strings.action_retry),
                     )
                 }
@@ -548,7 +544,7 @@ private fun ExtensionItemActions(
                     is Extension.Installed -> {
                         IconButton(onClick = { onClickItemSecondaryAction(extension) }) {
                             Icon(
-                                imageVector = Icons.Outlined.Settings,
+                                imageVector = MaterialSymbols.Rounded.Settings,
                                 contentDescription = stringResource(MR.strings.action_settings),
                             )
                         }
@@ -556,7 +552,7 @@ private fun ExtensionItemActions(
                         if (extension.hasUpdate) {
                             IconButton(onClick = { onClickItemAction(extension) }) {
                                 Icon(
-                                    imageVector = Icons.Outlined.GetApp,
+                                    imageVector = MaterialSymbols.Rounded.Download,
                                     contentDescription = stringResource(MR.strings.ext_update),
                                 )
                             }
@@ -565,7 +561,7 @@ private fun ExtensionItemActions(
                     is Extension.Untrusted -> {
                         IconButton(onClick = { onClickItemAction(extension) }) {
                             Icon(
-                                imageVector = Icons.Outlined.VerifiedUser,
+                                imageVector = MaterialSymbols.Rounded.VerifiedUser,
                                 contentDescription = stringResource(MR.strings.ext_trust),
                             )
                         }
@@ -576,7 +572,7 @@ private fun ExtensionItemActions(
                                 onClick = { onClickItemSecondaryAction(extension) },
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Public,
+                                    imageVector = MaterialSymbols.Rounded.Public,
                                     contentDescription = stringResource(MR.strings.action_open_in_web_view),
                                 )
                             }
@@ -584,7 +580,7 @@ private fun ExtensionItemActions(
 
                         IconButton(onClick = { onClickItemAction(extension) }) {
                             Icon(
-                                imageVector = Icons.Outlined.GetApp,
+                                imageVector = MaterialSymbols.Rounded.Download,
                                 contentDescription = stringResource(MR.strings.ext_install),
                             )
                         }

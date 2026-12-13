@@ -13,14 +13,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.ArrowDropUp
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -65,12 +57,18 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.collections.immutable.toImmutableList
 import sh.calvin.reorderable.*
 import tachiyomi.domain.source.model.FeedSavedSearchUpdate
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.DragHandle
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Folder
 
 class FeedManageScreen : Screen() {
 
@@ -105,7 +103,7 @@ class FeedManageScreen : Screen() {
                     navigateUp = { navigator.pop() },
                     actions = {
                         IconButton(onClick = { showAddCategoryDialog = true }) {
-                            Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Category")
+                            Icon(imageVector = MaterialSymbols.Rounded.Add, contentDescription = "Add Category")
                         }
 
                         val currentCategoryId = state.categories.getOrNull(pagerState.currentPage)?.id
@@ -113,10 +111,10 @@ class FeedManageScreen : Screen() {
                         if (currentCategoryId != null) {
                             if (currentCategoryId != 1L && currentCategoryName != "Global") {
                                 IconButton(onClick = { showRenameCategoryDialog = currentCategoryId }) {
-                                    Icon(imageVector = Icons.Outlined.Edit, contentDescription = "Rename Category")
+                                    Icon(imageVector = MaterialSymbols.Rounded.Edit, contentDescription = "Rename Category")
                                 }
                                 IconButton(onClick = { categoryToDelete = currentCategoryId }) {
-                                    Icon(imageVector = Icons.Outlined.Delete, contentDescription = "Delete Category")
+                                    Icon(imageVector = MaterialSymbols.Rounded.Delete, contentDescription = "Delete Category")
                                 }
                             }
                         }
@@ -189,7 +187,7 @@ class FeedManageScreen : Screen() {
                                             onClick = { editFeedItem = item },
                                             dragHandle = {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.DragHandle,
+                                                    imageVector = MaterialSymbols.Rounded.DragHandle,
                                                     contentDescription = null,
                                                     modifier = Modifier.draggableHandle()
                                                 )
@@ -385,7 +383,7 @@ class FeedManageScreen : Screen() {
                             // Move Option
                             ListItem(
                                 headlineContent = { Text("Move to Category...") },
-                                leadingContent = { Icon(Icons.Outlined.Folder, null) },
+                                leadingContent = { Icon(MaterialSymbols.Rounded.Folder, null) },
                                 modifier = Modifier.clickable {
                                     editFeedItem = null
                                     moveFeedItem = feedItem
@@ -476,13 +474,13 @@ private fun FeedManageItem(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDuplicate) {
                 Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
+                    imageVector = MaterialSymbols.Rounded.ContentCopy,
                     contentDescription = stringResource(MR.strings.copy),
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(
-                    imageVector = Icons.Outlined.Delete,
+                    imageVector = MaterialSymbols.Rounded.Delete,
                     contentDescription = stringResource(MR.strings.action_delete),
                 )
             }

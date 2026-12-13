@@ -1,7 +1,5 @@
 package eu.kanade.presentation.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Panorama
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -11,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import eu.kanade.domain.ui.model.PanoramaMode
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Photo
 
 @Composable
 fun PanoramaModeToggle(
@@ -34,13 +34,13 @@ fun PanoramaModeToggle(
     ) {
         val (icon, tint, alpha) = if (isEffectivePanorama) {
             Triple(
-                Icons.Outlined.Panorama,
+                MaterialSymbols.Rounded.Photo,
                 MaterialTheme.colorScheme.primary,
                 1f,
             )
         } else {
             Triple(
-                Icons.Outlined.Panorama,
+                MaterialSymbols.Rounded.Photo,
                 LocalContentColor.current,
                 DISABLED_ALPHA,
             )

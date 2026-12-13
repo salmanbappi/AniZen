@@ -1,9 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse
 
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Panorama
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -43,6 +40,9 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import androidx.compose.runtime.collectAsState as collectAsStateFlow
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Photo
+import mihon.icons.materialsymbols.rounded.Settings
 
 data object BrowseTab : Tab {
 
@@ -96,7 +96,7 @@ data object BrowseTab : Tab {
                             actions = persistentListOf(
                                 AppBar.Action(
                                     title = "Toggle Panorama",
-                                    icon = Icons.Outlined.Panorama,
+                                    icon = MaterialSymbols.Rounded.Photo,
                                     onClick = {
                                         val next = when (feedMode) {
                                             PanoramaMode.FOLLOW_GLOBAL -> PanoramaMode.FORCE_ON
@@ -108,7 +108,7 @@ data object BrowseTab : Tab {
                                 ),
                                 AppBar.Action(
                                     title = "Edit Feed",
-                                    icon = Icons.Outlined.Settings,
+                                    icon = MaterialSymbols.Rounded.Settings,
                                     onClick = {
                                         navigator.push(FeedManageScreen())
                                     },

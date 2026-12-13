@@ -4,10 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteSweep
 // ANZ -->
-import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material3.LocalContentColor
 // ANZ <--
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +39,9 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.DeleteSweep
+import mihon.icons.materialsymbols.rounded.FilterList
 
 @Composable
 fun HistoryScreen(
@@ -82,7 +82,7 @@ fun HistoryScreen(
                                 add(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.action_filter),
-                                        icon = Icons.Outlined.FilterList,
+                                        icon = MaterialSymbols.Rounded.FilterList,
                                         iconTint = if (hasActiveFilters) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                                         onClick = onFilterClicked,
                                     ),
@@ -91,7 +91,7 @@ fun HistoryScreen(
                                 add(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.pref_clear_history),
-                                        icon = Icons.Outlined.DeleteSweep,
+                                        icon = MaterialSymbols.Rounded.DeleteSweep,
                                         onClick = {
                                             onDialogChange(HistoryScreenModel.Dialog.DeleteAll)
                                         },

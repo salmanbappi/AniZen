@@ -11,10 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +45,10 @@ import tachiyomi.presentation.core.util.isScrollingUp
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.tvFocusHighlight
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Search
 
 @Composable
 fun AnimatedFloatingSearchBox(
@@ -186,14 +186,14 @@ fun SearchBoxLeadingIcon(
             onClick = onClickCloseSearch,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                 contentDescription = "Close",
             )
         }
     } else {
         Icon(
             modifier = modifier,
-            imageVector = Icons.Filled.Search,
+            imageVector = MaterialSymbols.Rounded.Search,
             contentDescription = "Search",
         )
     }
@@ -211,7 +211,7 @@ fun SearchBoxTrailingIcon(
             onClick = onClickClearSearch,
         ) {
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = MaterialSymbols.Rounded.Close,
                 contentDescription = "Clear",
             )
         }

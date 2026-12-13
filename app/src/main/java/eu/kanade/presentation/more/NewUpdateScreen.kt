@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material.icons.outlined.UpdateDisabled
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +30,9 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.InfoScreen
 import tachiyomi.presentation.core.util.tvGlowFocusHighlight
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
+import mihon.icons.materialsymbols.rounded.UpdateDisabled
 
 // ANZ -->
 @Composable
@@ -71,7 +72,9 @@ fun NewUpdateScreen(
     }
 
     InfoScreen(
-        icon = Icons.Outlined.NewReleases,
+        // ANZ -->
+        icon = MaterialSymbols.Rounded.Verified,
+        // ANZ <--
         headingText = stringResource(MR.strings.update_check_notification_update_available),
         subtitleText = versionName,
         acceptText = when (stage) {
@@ -97,7 +100,7 @@ fun NewUpdateScreen(
                 onClick = { showSkipDialog = true },
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.UpdateDisabled,
+                    imageVector = MaterialSymbols.Rounded.UpdateDisabled,
                     contentDescription = stringResource(AMR.strings.update_check_skip),
                 )
             }
@@ -119,7 +122,7 @@ fun NewUpdateScreen(
             ) {
                 Text(text = stringResource(MR.strings.update_check_open))
                 Spacer(modifier = Modifier.width(MaterialTheme.padding.extraSmall))
-                Icon(imageVector = Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                Icon(imageVector = MaterialSymbols.AutoMirroredRounded.OpenInNew, contentDescription = null)
             }
         }
     }

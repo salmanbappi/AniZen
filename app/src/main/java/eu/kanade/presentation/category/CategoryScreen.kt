@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +35,9 @@ import tachiyomi.presentation.core.components.material.topSmallPaddingValues
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.util.plus
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.DragHandle
+import mihon.icons.materialsymbols.rounded.SortByAlpha
 
 @Composable
 fun CategoryScreen(
@@ -61,7 +61,7 @@ fun CategoryScreen(
                         persistentListOf(
                             AppBar.Action(
                                 title = stringResource(MR.strings.action_sort),
-                                icon = Icons.Outlined.SortByAlpha,
+                                icon = MaterialSymbols.Rounded.SortByAlpha,
                                 onClick = onClickSortAlphabetically,
                             ),
                         ),
@@ -119,7 +119,7 @@ fun CategoryScreen(
                         onHide = { onClickHide(category) },
                         dragHandle = {
                             Icon(
-                                imageVector = Icons.Outlined.DragHandle,
+                                imageVector = MaterialSymbols.Rounded.DragHandle,
                                 contentDescription = null,
                                 modifier = Modifier.draggableHandle()
                             )

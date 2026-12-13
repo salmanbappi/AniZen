@@ -1,9 +1,6 @@
 package eu.kanade.domain.ui.model
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CallToAction
-import androidx.compose.material.icons.outlined.DateRange
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -16,6 +13,8 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.collections.immutable.*
 import mihon.feature.airingschedule.AiringScheduleTab
 import tachiyomi.i18n.MR
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 
 sealed interface NavAction {
     val requiresConfirmation: Boolean get() = false
@@ -269,7 +268,7 @@ enum class NavItem(
         AiringScheduleTab,
         R.drawable.ic_progress_clock_24dp,
         R.drawable.ic_progress_clock_24dp,
-        Icons.Outlined.DateRange,
+        MaterialSymbols.Rounded.CalendarMonth,
     ),
     BROWSE("browse", MR.strings.browse, BrowseTab, R.drawable.anim_browse_enter, R.drawable.ic_browse_filled_24dp),
     MORE("more", MR.strings.label_more, MoreTab, R.drawable.anim_more_enter, R.drawable.ic_overflow_24dp);
