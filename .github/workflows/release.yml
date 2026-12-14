@@ -67,7 +67,34 @@ jobs:
             mv "$f" "AniZen-v$VERSION-$f"
           done
 
+      - name: Set Release Changelog (one-time for v1.1.1)
+        if: env.NEW_VN == '1.1.1'
+        run: |
+          cat << 'EOF' >> $GITHUB_ENV
+          CHANGELOG<<CHANGELOG_EOF
+          ### ✨ What's New
+          - Enabled the private extension installer in release builds and optimized extension loading.
+          - Added next-episode preloading with MPV prefetch-playlist, native DASH demuxer hint, sequential hoster resolution, local proxy preload support, and a single on/off preload toggle.
+          - Updated UI with Mihon MaterialSymbols icons, animated navigation icons, 3-line extension items with repo names, extension pills, and updates category filter.
+          - Replaced the Golden theme with the Taison theme and indexed Navigation settings in search.
+          - Completed remaining `extensions-lib` v17 support.
+
+          ### 🛠️ Fixed
+          - Revealed source name by default in the anime detail header (tap to hide).
+          - Preserved the current episode across activity recreation and kept the preloaded next-episode cache intact.
+          - Enqueued episode downloads in ascending order and serialized per-source download video resolution.
+          - Populated MAL genres in tracker autofill.
+          - Prioritized `OpenDocument` over `GetContent` on Android TV for backups and guarded missing all-files storage settings with SAF `<queries>`.
+          - Fixed `BackupEpisode` memo column mapping, `HistoryScreenModel` `UpdateAnime` import, and `PlayerUtils` logging tag.
+
+          ### 🚀 Polished
+          - Aligned browse, migrate, More/About, player controls, timer text, and overflow menu rounding with Mihon/Animiru.
+          - Updated Stats profile header, History favorite icon, episode download/mark-previous icons, and Extensions/BrowseSource overflow icons.
+          CHANGELOG_EOF
+          EOF
+
       - name: Generate Detailed Context for AI
+        if: env.NEW_VN != '1.1.1'
         run: |
           # Get the previous tag
           PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
@@ -88,6 +115,7 @@ jobs:
           git diff -U1 $RANGE | head -n 200 > .github/ai/diff.txt
 
       - name: Format Changelog with Gemini AI
+        if: env.NEW_VN != '1.1.1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
