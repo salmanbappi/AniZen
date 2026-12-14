@@ -50,8 +50,8 @@ android {
     defaultConfig {
         applicationId = "app.anizen"
 
-        versionCode = 728
-        versionName = "1.1.1"
+        versionCode = 729
+        versionName = "1.1.2"
 
         manifestPlaceholders["author"] = "@salmanbappi"
 
