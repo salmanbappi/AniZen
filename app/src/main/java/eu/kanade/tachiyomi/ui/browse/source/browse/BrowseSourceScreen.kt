@@ -93,7 +93,6 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Verified
-import mihon.icons.materialsymbols.roundedfilled.Favorite as RoundedFilledFavorite
 import tachiyomi.core.common.Constants
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.source.model.StubSource
@@ -107,6 +106,7 @@ import tachiyomi.source.localanime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import mihon.icons.materialsymbols.roundedfilled.Favorite as RoundedFilledFavorite
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 
 data class BrowseSourceScreen(

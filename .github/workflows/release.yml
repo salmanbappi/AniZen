@@ -194,7 +194,7 @@ jobs:
       - name: Send Announcement to Discord
         if: success()
         env:
-          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         run: |
           # Define clean links for Markdown
           RELEASE_URL="https://github.com/salmanbappi/AniZen/releases/tag/v${{ env.NEW_VN }}"
@@ -222,7 +222,7 @@ jobs:
               }]
             }')
           
-          curl -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" \
+          curl -f -X POST \
                -H "Content-Type: application/json" \
                -d "$PAYLOAD" \
-               https://discord.com/api/v10/channels/1482254131417845821/messages
+               "$DISCORD_RELEASE_WEBHOOK"

@@ -11,7 +11,6 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.presentation.browse.MigrateSourceScreen
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
@@ -20,11 +19,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.map
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
-import mihon.icons.materialsymbols.rounded.ArrowDownward
-import mihon.icons.materialsymbols.rounded.ArrowUpward
-import mihon.icons.materialsymbols.rounded.Numbers
 import mihon.icons.materialsymbols.rounded.SelectAll
-import mihon.icons.materialsymbols.rounded.SortByAlpha
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -36,39 +31,17 @@ fun Screen.migrateSourceTab(): TabContent {
     val screenModel = rememberScreenModel { MigrateSourceScreenModel() }
     val selectionMode by screenModel.state.map { it.selectionMode }.collectAsStateWithLifecycle(false)
     val selectedSourcesCount by screenModel.state.map { it.selectedSources.size }.collectAsStateWithLifecycle(0)
-    val sortingMode by screenModel.state.map { it.sortingMode }.collectAsStateWithLifecycle(SetMigrateSorting.Mode.ALPHABETICAL)
-    val sortingDirection by screenModel.state.map { it.sortingDirection }.collectAsStateWithLifecycle(SetMigrateSorting.Direction.ASCENDING)
 
     val migrationHelpGuide = stringResource(MR.strings.migration_help_guide)
     val actionSelectAll = stringResource(MR.strings.action_select_all)
     val actionSelectNone = stringResource(SYMR.strings.select_none)
 
-    val actionSortAlpha = stringResource(MR.strings.action_sort_alpha)
-    val actionSortCount = stringResource(MR.strings.action_sort_count)
-    val sortModeTitle = if (sortingMode == SetMigrateSorting.Mode.ALPHABETICAL) {
-        actionSortAlpha
-    } else {
-        actionSortCount
-    }
-
-    val actionAsc = stringResource(MR.strings.action_asc)
-    val actionDesc = stringResource(MR.strings.action_desc)
-    val sortDirTitle = if (sortingDirection == SetMigrateSorting.Direction.ASCENDING) {
-        actionAsc
-    } else {
-        actionDesc
-    }
-
     return remember(
         selectionMode,
         selectedSourcesCount,
-        sortingMode,
-        sortingDirection,
         migrationHelpGuide,
         actionSelectAll,
         actionSelectNone,
-        sortModeTitle,
-        sortDirTitle,
     ) {
         TabContent(
             titleRes = if (selectionMode) MR.strings.label_migration else MR.strings.migrate,
@@ -92,28 +65,7 @@ fun Screen.migrateSourceTab(): TabContent {
                             ),
                         )
                     } else {
-                        add(
-                            AppBar.Action(
-                                title = sortModeTitle,
-                                icon = if (sortingMode == SetMigrateSorting.Mode.ALPHABETICAL) {
-                                    MaterialSymbols.Rounded.SortByAlpha
-                                } else {
-                                    MaterialSymbols.Rounded.Numbers
-                                },
-                                onClick = screenModel::toggleSortingMode,
-                            ),
-                        )
-                        add(
-                            AppBar.Action(
-                                title = sortDirTitle,
-                                icon = if (sortingDirection == SetMigrateSorting.Direction.ASCENDING) {
-                                    MaterialSymbols.Rounded.ArrowUpward
-                                } else {
-                                    MaterialSymbols.Rounded.ArrowDownward
-                                },
-                                onClick = screenModel::toggleSortingDirection,
-                            ),
-                        )
+                        // ANZ -->
                         add(
                             AppBar.Action(
                                 title = migrationHelpGuide,
@@ -123,6 +75,7 @@ fun Screen.migrateSourceTab(): TabContent {
                                 },
                             ),
                         )
+                        // ANZ <--
                     }
                 }
                 .build(),
