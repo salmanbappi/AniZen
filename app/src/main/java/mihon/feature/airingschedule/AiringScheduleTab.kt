@@ -16,11 +16,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +59,11 @@ import mihon.feature.airingschedule.components.BellNotifyState
 import mihon.feature.airingschedule.components.ScheduleAnimeCard
 import mihon.feature.airingschedule.components.ScheduleFilterSheet
 import mihon.feature.airingschedule.components.calendar.ScheduleMonthView
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.CalendarMonth
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -101,7 +101,7 @@ data object AiringScheduleTab : Tab {
             return TabOptions(
                 index = 5u,
                 title = stringResource(MR.strings.label_schedule_short),
-                icon = rememberVectorPainter(Icons.Outlined.DateRange),
+                icon = rememberVectorPainter(MaterialSymbols.Rounded.CalendarMonth),
             )
         }
 
@@ -131,7 +131,7 @@ data object AiringScheduleTab : Tab {
                     navigationIcon = {
                         IconButton(onClick = { tabNavigator.current = UpdatesTab }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                                 contentDescription = stringResource(MR.strings.action_bar_up_description),
                             )
                         }
@@ -157,7 +157,7 @@ data object AiringScheduleTab : Tab {
                         IconButton(onClick = { screenModel.toggleViewMode() }) {
                             Icon(
                                 imageVector = if (state.viewMode == mihon.feature.airingschedule.SchedulePreferences.ViewMode.WEEKLY) {
-                                    Icons.Outlined.CalendarMonth
+                                    MaterialSymbols.Rounded.CalendarMonth
                                 } else {
                                     Icons.Outlined.ViewWeek
                                 },
@@ -171,13 +171,13 @@ data object AiringScheduleTab : Tab {
                         }
                         IconButton(onClick = { showFilterSheet = true }) {
                             Icon(
-                                imageVector = Icons.Outlined.FilterList,
+                                imageVector = MaterialSymbols.Rounded.FilterList,
                                 contentDescription = stringResource(MR.strings.action_filter_schedule),
                                 tint = if (state.hasActiveFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         }
                         IconButton(onClick = { screenModel.loadSchedule(forceRefresh = true) }) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(MR.strings.cd_refresh_schedule))
+                            Icon(MaterialSymbols.Rounded.Refresh, contentDescription = stringResource(MR.strings.cd_refresh_schedule))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -501,7 +501,7 @@ private fun ScheduleErrorContent(
             )
             FilledTonalButton(onClick = onRetry) {
                 Icon(
-                    imageVector = Icons.Outlined.Refresh,
+                    imageVector = MaterialSymbols.Rounded.Refresh,
                     contentDescription = null,
                     modifier = Modifier.padding(end = 6.dp),
                 )

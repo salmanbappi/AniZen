@@ -3,8 +3,9 @@ package eu.kanade.presentation.more.settings.screen.about
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,18 +41,21 @@ import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.simpleicons.Discord
+import mihon.icons.simpleicons.Github
+import mihon.icons.simpleicons.SimpleIcons
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
+import tachiyomi.presentation.core.components.LinkIcon
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.icons.CustomIcons
-import tachiyomi.presentation.core.icons.Discord
-import tachiyomi.presentation.core.icons.Github
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -98,13 +102,19 @@ object AboutScreen : Screen() {
         ) { contentPadding ->
             ScrollbarLazyColumn(
                 // ANZ -->
-                contentPadding = if (useContainer) PaddingValues(16.dp) else PaddingValues(vertical = 8.dp),
-                modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
+                contentPadding = if (useContainer) PaddingValues(16.dp) else contentPadding,
+                modifier = if (useContainer) {
+                    Modifier.padding(top = contentPadding.calculateTopPadding())
+                } else {
+                    Modifier
+                },
                 verticalArrangement = Arrangement.spacedBy(if (useContainer) 16.dp else 0.dp),
                 // ANZ <--
             ) {
                 item {
-                    LogoHeader()
+                    // ANZ -->
+                    LogoHeader(showDivider = !useContainer)
+                    // ANZ <--
                 }
 
                 item {
@@ -230,31 +240,59 @@ object AboutScreen : Screen() {
                             title = stringResource(MR.strings.privacy_policy),
                             onClick = { uriHandler.openUri("https://mihon.app/privacy/") },
                         )
+
+                        // ANZ -->
+                        MoreItem(
+                            title = stringResource(MR.strings.label_sponsor_me),
+                            icon = if (useContainer) MaterialSymbols.Rounded.Favorite else null,
+                            onClick = { uriHandler.openUri("https://www.patreon.com/10625779/join") },
+                        )
+                        // ANZ <--
                     }
                 }
 
-                if (!useContainer) {
-                    item { HorizontalDivider() }
-                }
-
-                item {
-                    MoreSection(title = "Links", useContainer = useContainer) {
-                        MoreItem(
-                            title = "Discord",
-                            subtitle = "Join our community",
-                            icon = CustomIcons.Discord,
-                            iconTint = Color(0xFF5865F2),
-                            onClick = { uriHandler.openUri("https://discord.gg/J2wmZqEJnS") },
-                        )
-                        MoreItem(
-                            title = "GitHub",
-                            subtitle = "Source code",
-                            icon = CustomIcons.Github,
-                            iconTint = MaterialTheme.colorScheme.onSurface,
-                            onClick = { uriHandler.openUri("https://github.com/salmanbappi/AniZen") },
-                        )
+                // ANZ -->
+                if (useContainer) {
+                    item {
+                        MoreSection(title = "Links", useContainer = true) {
+                            MoreItem(
+                                title = "Discord",
+                                subtitle = "Join our community",
+                                icon = SimpleIcons.Discord,
+                                iconTint = Color(0xFF5865F2),
+                                onClick = { uriHandler.openUri("https://discord.gg/J2wmZqEJnS") },
+                            )
+                            MoreItem(
+                                title = "GitHub",
+                                subtitle = "Source code",
+                                icon = SimpleIcons.Github,
+                                iconTint = MaterialTheme.colorScheme.onSurface,
+                                onClick = { uriHandler.openUri("https://github.com/salmanbappi/AniZen") },
+                            )
+                        }
+                    }
+                } else {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            LinkIcon(
+                                label = "Discord",
+                                icon = SimpleIcons.Discord,
+                                url = "https://discord.gg/J2wmZqEJnS",
+                            )
+                            LinkIcon(
+                                label = "GitHub",
+                                icon = SimpleIcons.Github,
+                                url = "https://github.com/salmanbappi/AniZen",
+                            )
+                        }
                     }
                 }
+                // ANZ <--
             }
         }
 

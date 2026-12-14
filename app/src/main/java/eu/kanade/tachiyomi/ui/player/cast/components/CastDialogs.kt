@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +26,11 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -100,7 +100,7 @@ private fun QualityListItem(
         )
         if (isSelected) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = MaterialSymbols.Rounded.Check,
                 contentDescription = null,
             )
         }
@@ -139,19 +139,19 @@ fun QueueItemRow(
                 onClick = { castManager.moveQueueItem(item.itemId, 0) },
                 modifier = Modifier.size(32.dp),
             ) {
-                Icon(Icons.Default.KeyboardArrowUp, stringResource(AMR.strings.move_to_top), Modifier.size(20.dp))
+                Icon(MaterialSymbols.Rounded.KeyboardArrowUp, stringResource(AMR.strings.move_to_top), Modifier.size(20.dp))
             }
             IconButton(
                 onClick = { castManager.moveQueueItem(item.itemId, Int.MAX_VALUE) },
                 modifier = Modifier.size(32.dp),
             ) {
-                Icon(Icons.Default.KeyboardArrowDown, stringResource(AMR.strings.move_to_bottom), Modifier.size(20.dp))
+                Icon(MaterialSymbols.Rounded.KeyboardArrowDown, stringResource(AMR.strings.move_to_bottom), Modifier.size(20.dp))
             }
             IconButton(
                 onClick = { castManager.removeQueueItem(item.itemId) },
                 modifier = Modifier.size(32.dp),
             ) {
-                Icon(Icons.Default.Close, stringResource(AMR.strings.cast_remove_from_queue), Modifier.size(20.dp))
+                Icon(MaterialSymbols.Rounded.Close, stringResource(AMR.strings.cast_remove_from_queue), Modifier.size(20.dp))
             }
         }
     }

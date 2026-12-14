@@ -24,10 +24,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -55,6 +51,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.KlipyGifItem
 import kotlinx.coroutines.delay
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Search
 
 private const val GIF_SEARCH_DEBOUNCE_MS = 380L
 private const val GIF_TILE_ASPECT_RATIO = 1.2f
@@ -140,7 +140,7 @@ fun CommentGifPickerModal(
                     // ANZ -->
                     IconButton(onClick = onDismiss) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = "Close GIF picker",
                         )
                     }
@@ -154,12 +154,12 @@ fun CommentGifPickerModal(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search GIFs") },
                     leadingIcon = {
-                        Icon(Icons.Outlined.Search, contentDescription = null)
+                        Icon(MaterialSymbols.Rounded.Search, contentDescription = null)
                     },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                Icon(MaterialSymbols.Rounded.Close, contentDescription = "Clear search")
                             }
                         }
                     },
@@ -191,7 +191,7 @@ fun CommentGifPickerModal(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Button(onClick = { retryNonce++ }) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(MaterialSymbols.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Text("Retry", modifier = Modifier.padding(start = 6.dp))
                                 }
                             }

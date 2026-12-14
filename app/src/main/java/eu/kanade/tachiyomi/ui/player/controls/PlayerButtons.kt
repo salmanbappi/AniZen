@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.ui.player.CastManager
@@ -76,6 +77,9 @@ fun RenderPlayerButton(
     onBackPress: () -> Unit,
     onCastClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ -->
+    verticalSpacing: Dp = MaterialTheme.padding.medium,
+    // ANZ <--
 ) {
     val autoPlayEnabled by viewModel.playerPreferences.autoplayEnabled().collectAsState()
     val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
@@ -89,6 +93,9 @@ fun RenderPlayerButton(
             ControlsButton(
                 icon = button.getIcon(),
                 onClick = onBackPress,
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.VideoTitle -> {
@@ -142,6 +149,9 @@ fun RenderPlayerButton(
                 onClick = { viewModel.showSheet(Sheets.SubtitleTracks) },
                 onLongClick = { viewModel.showPanel(Panels.SubtitleSettings) },
                 horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.AudioTracks -> {
@@ -150,6 +160,9 @@ fun RenderPlayerButton(
                 onClick = { viewModel.showSheet(Sheets.AudioTracks) },
                 onLongClick = { viewModel.showPanel(Panels.AudioDelay) },
                 horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.QualityTracks -> {
@@ -159,6 +172,9 @@ fun RenderPlayerButton(
                     onClick = { viewModel.showSheet(Sheets.QualityTracks) },
                     onLongClick = { viewModel.showSheet(Sheets.QualityTracks) },
                     horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                    // ANZ -->
+                    verticalSpacing = verticalSpacing,
+                    // ANZ <--
                 )
             }
         }
@@ -168,6 +184,9 @@ fun RenderPlayerButton(
                 onClick = { viewModel.showSheet(Sheets.More) },
                 onLongClick = { viewModel.showPanel(Panels.VideoFilters) },
                 horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.PlaybackSpeed -> {
@@ -183,6 +202,7 @@ fun RenderPlayerButton(
                     viewModel.playerPreferences.playerSpeed().set(newSpeed)
                 },
                 onLongClick = { viewModel.showSheet(Sheets.PlaybackSpeed) },
+                verticalSpacing = verticalSpacing,
             )
             // ANZ <--
         }
@@ -204,12 +224,18 @@ fun RenderPlayerButton(
             ControlsButton(
                 icon = button.getIcon(),
                 onClick = { viewModel.lockControls() },
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.ScreenRotation -> {
             ControlsButton(
                 icon = button.getIcon(),
                 onClick = { viewModel.cycleScreenRotations() },
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.PictureInPicture -> {
@@ -222,7 +248,9 @@ fun RenderPlayerButton(
                             activity.enterPictureInPictureMode(activity.createPipParams())
                         }
                     },
-                    horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                    // ANZ -->
+                    verticalSpacing = verticalSpacing,
+                    // ANZ <--
                 )
             }
         }
@@ -243,7 +271,9 @@ fun RenderPlayerButton(
                     )
                 },
                 onLongClick = { viewModel.showSheet(Sheets.AspectRatios) },
-                horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                // ANZ -->
+                verticalSpacing = verticalSpacing,
+                // ANZ <--
             )
         }
         PlayerButton.VideoZoom -> {
@@ -284,6 +314,9 @@ fun RenderPlayerButton(
                     onClick = { viewModel.showSheet(Sheets.VideoZoom) },
                     onLongClick = { viewModel.resetVideoZoomAndPan() },
                     horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                    // ANZ -->
+                    verticalSpacing = verticalSpacing,
+                    // ANZ <--
                 )
             }
         }

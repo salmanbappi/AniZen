@@ -30,15 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BorderColor
-import androidx.compose.material.icons.filled.BorderStyle
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FormatBold
-import androidx.compose.material.icons.filled.FormatClear
-import androidx.compose.material.icons.filled.FormatColorText
-import androidx.compose.material.icons.filled.FormatItalic
-import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -73,6 +64,15 @@ import `is`.xyz.mpv.MPV
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.BorderColor
+import mihon.icons.materialsymbols.rounded.BorderStyle
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.FormatBold
+import mihon.icons.materialsymbols.rounded.FormatClear
+import mihon.icons.materialsymbols.rounded.FormatColorText
+import mihon.icons.materialsymbols.rounded.FormatItalic
+import mihon.icons.materialsymbols.rounded.FormatSize
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
@@ -126,7 +126,7 @@ fun SubtitleSettingsTypographyCard(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
             ) {
-                Icon(Icons.Default.FormatColorText, null)
+                Icon(MaterialSymbols.Rounded.FormatColorText, null)
                 Text(stringResource(MR.strings.player_sheets_sub_typography_title))
             }
         },
@@ -178,7 +178,7 @@ fun SubtitleSettingsTypographyCard(
                     },
                 ) {
                     Icon(
-                        Icons.Default.FormatBold,
+                        MaterialSymbols.Rounded.FormatBold,
                         null,
                         modifier = Modifier.size(32.dp),
                     )
@@ -192,7 +192,7 @@ fun SubtitleSettingsTypographyCard(
                     },
                 ) {
                     Icon(
-                        Icons.Default.FormatItalic,
+                        MaterialSymbols.Rounded.FormatItalic,
                         null,
                         modifier = Modifier.size(32.dp),
                     )
@@ -233,7 +233,7 @@ fun SubtitleSettingsTypographyCard(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.FormatClear, null)
+                        Icon(MaterialSymbols.Rounded.FormatClear, null)
                         Text(stringResource(MR.strings.action_reset))
                     }
                 }
@@ -277,7 +277,7 @@ fun SubtitleSettingsTypographyCard(
                     // ANZ <--
                 },
             ) {
-                Icon(Icons.Default.FormatSize, null)
+                Icon(MaterialSymbols.Rounded.FormatSize, null)
             }
 
             var selectingBorderStyle by remember { mutableStateOf(false) }
@@ -297,7 +297,7 @@ fun SubtitleSettingsTypographyCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large),
                 ) {
-                    Icon(Icons.Default.BorderStyle, null)
+                    Icon(MaterialSymbols.Rounded.BorderStyle, null)
                     Column {
                         Text(
                             text = stringResource(MR.strings.player_sheets_sub_typography_border_style),
@@ -324,7 +324,7 @@ fun SubtitleSettingsTypographyCard(
                             trailingIcon = {
                                 if (borderStyle == it) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = MaterialSymbols.Rounded.Check,
                                         contentDescription = null,
                                     )
                                 }
@@ -345,7 +345,7 @@ fun SubtitleSettingsTypographyCard(
                     // ANZ <--
                 },
                 max = 100,
-                icon = { Icon(Icons.Default.BorderColor, null) },
+                icon = { Icon(MaterialSymbols.Rounded.BorderColor, null) },
             )
             SliderItem(
                 stringResource(MR.strings.player_sheets_subtitles_shadow_offset),

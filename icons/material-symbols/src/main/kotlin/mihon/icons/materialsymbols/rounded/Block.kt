@@ -1,0 +1,33 @@
+package mihon.icons.materialsymbols.rounded
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+
+val MaterialSymbols.Rounded.Block: ImageVector
+    get() {
+        if (_block != null) {
+            return _block!!
+        }
+        _block = ImageVector.Builder(
+            name = "MaterialSymbols.Rounded.Block",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 960f,
+            viewportHeight = 960f,
+        ).apply {
+            group(translationX = -0f, translationY = 960f) {
+                addPath(
+                    fill = SolidColor(Color.Black),
+                    pathData = PathParser().parsePathString("M324-111.5Q251-143 197-197t-85.5-127Q80-397 80-480t31.5-156Q143-709 197-763t127-85.5Q397-880 480-880t156 31.5Q709-817 763-763t85.5 127Q880-563 880-480t-31.5 156Q817-251 763-197t-127 85.5Q563-80 480-80t-156-31.5ZM480-160q54 0 104-17.5t92-50.5L228-676q-33 42-50.5 92T160-480q0 134 93 227t227 93Zm252-124q33-42 50.5-92T800-480q0-134-93-227t-227-93q-54 0-104 17.5T284-732l448 448ZM480-480Z").toNodes(),
+                )
+            }
+        }.build()
+        return _block!!
+    }
+
+private var _block: ImageVector? = null

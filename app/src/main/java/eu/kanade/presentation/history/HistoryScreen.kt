@@ -4,10 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteSweep
 // ANZ -->
-import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material3.LocalContentColor
 // ANZ <--
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +39,9 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.DeleteSweep
+import mihon.icons.materialsymbols.rounded.FilterList
 
 @Composable
 fun HistoryScreen(
@@ -52,6 +52,7 @@ fun HistoryScreen(
     onClickResume: (animeId: Long, episodeId: Long) -> Unit,
     onDialogChange: (HistoryScreenModel.Dialog?) -> Unit,
     // ANZ -->
+    onClickFavorite: (animeId: Long) -> Unit = {},
     onFilterClicked: () -> Unit = {},
     hasActiveFilters: Boolean = false,
     usePanoramaCover: Boolean = false,
@@ -82,7 +83,7 @@ fun HistoryScreen(
                                 add(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.action_filter),
-                                        icon = Icons.Outlined.FilterList,
+                                        icon = MaterialSymbols.Rounded.FilterList,
                                         iconTint = if (hasActiveFilters) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                                         onClick = onFilterClicked,
                                     ),
@@ -91,7 +92,7 @@ fun HistoryScreen(
                                 add(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.pref_clear_history),
-                                        icon = Icons.Outlined.DeleteSweep,
+                                        icon = MaterialSymbols.Rounded.DeleteSweep,
                                         onClick = {
                                             onDialogChange(HistoryScreenModel.Dialog.DeleteAll)
                                         },
@@ -128,6 +129,9 @@ fun HistoryScreen(
                     onClickCover = { history -> onClickCover(history.animeId) },
                     onClickResume = { history -> onClickResume(history.animeId, history.episodeId) },
                     onClickDelete = { item -> onDialogChange(HistoryScreenModel.Dialog.Delete(item)) },
+                    // ANZ -->
+                    onClickFavorite = { history -> onClickFavorite(history.animeId) },
+                    // ANZ <--
                     usePanorama = effectivePanorama,
                 )
             }
@@ -142,6 +146,9 @@ private fun HistoryScreenContent(
     onClickCover: (HistoryWithRelations) -> Unit,
     onClickResume: (HistoryWithRelations) -> Unit,
     onClickDelete: (HistoryWithRelations) -> Unit,
+    // ANZ -->
+    onClickFavorite: (HistoryWithRelations) -> Unit,
+    // ANZ <--
     usePanorama: Boolean,
 ) {
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
@@ -195,6 +202,9 @@ private fun HistoryScreenContent(
                                     onClickCover = { onClickCover(model.item) },
                                     onClickResume = { onClickResume(model.item) },
                                     onClickDelete = { onClickDelete(model.item) },
+                                    // ANZ -->
+                                    onClickFavorite = { onClickFavorite(model.item) },
+                                    // ANZ <--
                                     usePanorama = usePanorama,
                                 )
                             }
@@ -235,6 +245,9 @@ private fun HistoryScreenContent(
                             onClickCover = { onClickCover(model.item) },
                             onClickResume = { onClickResume(model.item) },
                             onClickDelete = { onClickDelete(model.item) },
+                            // ANZ -->
+                            onClickFavorite = { onClickFavorite(model.item) },
+                            // ANZ <--
                             usePanorama = usePanorama,
                         )
                     }

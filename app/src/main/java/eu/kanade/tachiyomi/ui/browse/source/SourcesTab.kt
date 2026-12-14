@@ -4,9 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
@@ -30,6 +27,9 @@ import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.TravelExplore
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -48,12 +48,12 @@ fun Screen.sourcesTab(): TabContent {
             actions = persistentListOf(
                 AppBar.Action(
                     title = globalSearch,
-                    icon = Icons.Outlined.TravelExplore,
+                    icon = MaterialSymbols.Rounded.TravelExplore,
                     onClick = { navigator.push(GlobalSearchScreen()) },
                 ),
                 AppBar.Action(
                     title = actionFilter,
-                    icon = Icons.Outlined.FilterList,
+                    icon = MaterialSymbols.Rounded.FilterList,
                     onClick = { navigator.push(SourcesFilterScreen()) },
                 ),
             ),

@@ -15,12 +15,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -94,6 +88,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Verified
+import mihon.icons.materialsymbols.roundedfilled.Favorite as RoundedFilledFavorite
 import tachiyomi.core.common.Constants
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.source.model.StubSource
@@ -170,7 +170,9 @@ data class BrowseSourceScreen(
             val source = screenModel.source as? HttpSource ?: return@f
             navigator.push(
                 WebViewScreen(
-                    url = source.baseUrl,
+                    // ANZ -->
+                    url = source.getHomeUrl(),
+                    // ANZ <--
                     initialTitle = source.name,
                     sourceId = source.id,
                 ),
@@ -278,7 +280,9 @@ data class BrowseSourceScreen(
                             modifier = if (isPopularSelected) chipFocusModifier.focusRequester(selectedChipFocusRequester) else chipFocusModifier,
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Favorite,
+                                    // ANZ -->
+                                    imageVector = MaterialSymbols.RoundedFilled.RoundedFilledFavorite,
+                                    // ANZ <--
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(FilterChipDefaults.IconSize),
@@ -301,7 +305,9 @@ data class BrowseSourceScreen(
                                 modifier = if (isLatestSelected) chipFocusModifier.focusRequester(selectedChipFocusRequester) else chipFocusModifier,
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.NewReleases,
+                                        // ANZ -->
+                                        imageVector = MaterialSymbols.Rounded.Verified,
+                                        // ANZ <--
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(FilterChipDefaults.IconSize),
@@ -320,7 +326,7 @@ data class BrowseSourceScreen(
                                 modifier = if (isFilterSelected) chipFocusModifier.focusRequester(selectedChipFocusRequester) else chipFocusModifier,
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.FilterList,
+                                        imageVector = MaterialSymbols.Rounded.FilterList,
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(FilterChipDefaults.IconSize),
@@ -386,7 +392,7 @@ data class BrowseSourceScreen(
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
-                                        imageVector = if (allFavorite) Icons.Outlined.Delete else Icons.Outlined.Favorite,
+                                        imageVector = if (allFavorite) MaterialSymbols.Rounded.Delete else MaterialSymbols.Rounded.Favorite,
                                         contentDescription = null,
                                         tint = if (allFavorite) MaterialTheme.colorScheme.error else LocalContentColor.current,
                                     )

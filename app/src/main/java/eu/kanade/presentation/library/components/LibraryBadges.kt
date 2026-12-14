@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,6 +18,10 @@ import androidx.compose.ui.unit.dp
 import com.murgupluoglu.flagkit.FlagKit
 import eu.kanade.domain.source.model.icon
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Folder
+import mihon.icons.materialsymbols.rounded.LocalLibrary
+import mihon.icons.materialsymbols.roundedfilled.Warning
 import tachiyomi.domain.source.model.Source
 import tachiyomi.presentation.core.components.Badge
 import tachiyomi.source.localanime.isLocal
@@ -36,7 +36,7 @@ internal fun SourceIconBadge(
     when {
         source.isStub && icon == null -> {
             Badge(
-                imageVector = Icons.Filled.Warning,
+                imageVector = MaterialSymbols.RoundedFilled.Warning,
                 iconColor = MaterialTheme.colorScheme.error,
                 color = MaterialTheme.colorScheme.errorContainer,
             )
@@ -51,7 +51,7 @@ internal fun SourceIconBadge(
         }
         source.isLocal() -> {
             Badge(
-                imageVector = Icons.Outlined.Folder,
+                imageVector = MaterialSymbols.Rounded.Folder,
                 color = MaterialTheme.colorScheme.tertiary,
                 iconColor = MaterialTheme.colorScheme.onTertiary,
             )
@@ -59,7 +59,7 @@ internal fun SourceIconBadge(
         else -> {
             // Default source icon (if source doesn't have an icon)
             Badge(
-                imageVector = Icons.Outlined.LocalLibrary,
+                imageVector = MaterialSymbols.Rounded.LocalLibrary,
                 color = MaterialTheme.colorScheme.tertiary,
                 iconColor = MaterialTheme.colorScheme.onTertiary,
             )
@@ -93,7 +93,7 @@ internal fun LanguageBadge(
 ) {
     if (isLocal) {
         Badge(
-            imageVector = Icons.Outlined.Folder,
+            imageVector = MaterialSymbols.Rounded.Folder,
             color = MaterialTheme.colorScheme.tertiary,
             iconColor = MaterialTheme.colorScheme.onTertiary,
         )

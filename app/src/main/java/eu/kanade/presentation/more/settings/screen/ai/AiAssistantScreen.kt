@@ -32,12 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -85,6 +81,11 @@ import eu.kanade.tachiyomi.data.ai.AiManager
 import eu.kanade.tachiyomi.ui.more.settings.screen.ai.AiAssistantScreenModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.History
 import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -138,7 +139,7 @@ class AiAssistantScreen : Screen() {
                     )
 
                     NavigationDrawerItem(
-                        icon = { Icon(Icons.Default.Add, null) },
+                        icon = { Icon(MaterialSymbols.Rounded.Add, null) },
                         label = { Text("New Chat") },
                         selected = false,
                         onClick = {
@@ -156,7 +157,7 @@ class AiAssistantScreen : Screen() {
                     LazyColumn(modifier = Modifier.fillMaxHeight()) {
                         items(sessions, key = { it.id }) { session ->
                             NavigationDrawerItem(
-                                icon = { Icon(Icons.Default.History, null) },
+                                icon = { Icon(MaterialSymbols.Rounded.History, null) },
                                 label = {
                                     Text(
                                         session.title,
@@ -176,7 +177,7 @@ class AiAssistantScreen : Screen() {
                                         modifier = Modifier.size(24.dp),
                                     ) {
                                         Icon(
-                                            Icons.Default.Delete,
+                                            MaterialSymbols.Rounded.Delete,
                                             null,
                                             modifier = Modifier.size(16.dp),
                                             tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
@@ -457,7 +458,7 @@ class AiAssistantScreen : Screen() {
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
+                        imageVector = MaterialSymbols.Rounded.ContentCopy,
                         contentDescription = "Copy",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),

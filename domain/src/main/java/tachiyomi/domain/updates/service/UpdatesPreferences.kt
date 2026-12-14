@@ -34,6 +34,16 @@ class UpdatesPreferences(
         false,
     )
 
+    fun filterIncludedCategories() = preferenceStore.getStringSet(
+        "pref_filter_updates_included_categories",
+        emptySet(),
+    )
+
+    fun filterExcludedCategories() = preferenceStore.getStringSet(
+        "pref_filter_updates_excluded_categories",
+        emptySet(),
+    )
+
     fun usePanoramaCover() = preferenceStore.getBoolean(
         USE_PANORAMA_COVER_PREF,
         false,

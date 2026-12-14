@@ -2,6 +2,7 @@ package eu.kanade.domain.ui.model
 
 import dev.icerock.moko.resources.StringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.i18n.kmk.KMR
 
 enum class AppTheme(val titleRes: StringResource?) {
@@ -24,11 +25,19 @@ enum class AppTheme(val titleRes: StringResource?) {
     TIDAL_WAVE(MR.strings.theme_tidalwave),
     YINYANG(MR.strings.theme_yinyang),
     YOTSUBA(MR.strings.theme_yotsuba),
-    GOLDEN(KMR.strings.theme_golden),
+
+    // ANZ -->
+    TAISON(AMR.strings.theme_taison),
+
+    // ANZ <--
     MONOCHROME(KMR.strings.theme_monochrome),
 
     // Deprecated
     DARK_BLUE(null),
     HOT_PINK(null),
     BLUE(null),
+
+    // ANZ -->
+    GOLDEN(null),
+    // ANZ <--
 }

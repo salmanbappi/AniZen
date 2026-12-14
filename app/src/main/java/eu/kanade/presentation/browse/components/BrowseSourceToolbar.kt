@@ -1,10 +1,5 @@
 package eu.kanade.presentation.browse.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material.icons.outlined.FlipToBack
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -23,6 +18,15 @@ import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.collections.immutable.persistentListOf
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.FlipToBack
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.SelectAll
+import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.roundedfilled.ViewCompact
+import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -81,12 +85,12 @@ fun BrowseSourceToolbar(
                     actions = persistentListOf(
                         AppBar.Action(
                             title = stringResource(MR.strings.action_select_all),
-                            icon = Icons.Outlined.SelectAll,
+                            icon = MaterialSymbols.Rounded.SelectAll,
                             onClick = onSelectAll,
                         ),
                         AppBar.Action(
                             title = stringResource(MR.strings.action_select_inverse),
-                            icon = Icons.Outlined.FlipToBack,
+                            icon = MaterialSymbols.Rounded.FlipToBack,
                             onClick = onInvertSelection,
                         ),
                     ),
@@ -98,11 +102,15 @@ fun BrowseSourceToolbar(
                             add(
                                 AppBar.Action(
                                     title = stringResource(MR.strings.action_display_mode),
-                                    icon = if (mode == LibraryDisplayMode.List) {
-                                        Icons.AutoMirrored.Filled.ViewList
-                                    } else {
-                                        Icons.Filled.ViewModule
+                                    // ANZ -->
+                                    icon = when (mode) {
+                                        LibraryDisplayMode.List -> MaterialSymbols.AutoMirroredRoundedFilled.ViewList
+                                        LibraryDisplayMode.ComfortableGrid -> MaterialSymbols.RoundedFilled.ViewModule
+                                        LibraryDisplayMode.CompactGrid,
+                                        LibraryDisplayMode.CoverOnlyGrid,
+                                        -> MaterialSymbols.RoundedFilled.ViewCompact
                                     },
+                                    // ANZ <--
                                     onClick = { selectingDisplayMode = true },
                                 ),
                             )
@@ -112,6 +120,9 @@ fun BrowseSourceToolbar(
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.label_help),
                                             onClick = onHelpClick,
+                                            // ANZ -->
+                                            icon = MaterialSymbols.AutoMirroredRounded.Help,
+                                            // ANZ <--
                                         ),
                                     )
                                 } else {
@@ -119,6 +130,9 @@ fun BrowseSourceToolbar(
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.action_open_in_web_view),
                                             onClick = onWebViewClick,
+                                            // ANZ -->
+                                            icon = MaterialSymbols.Rounded.Public,
+                                            // ANZ <--
                                         ),
                                     )
                                 }
@@ -127,6 +141,9 @@ fun BrowseSourceToolbar(
                                         AppBar.OverflowAction(
                                             title = stringResource(MR.strings.action_settings),
                                             onClick = onSettingsClick,
+                                            // ANZ -->
+                                            icon = MaterialSymbols.Rounded.Settings,
+                                            // ANZ <--
                                         ),
                                     )
                                 }

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +28,8 @@ import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.source.model.FilterList
 import kotlinx.collections.immutable.ImmutableList
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Save
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.source.model.SavedSearch
 import tachiyomi.i18n.MR
@@ -120,7 +120,7 @@ private fun Header(
             modifier = Modifier.padding(end = 4.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.Save,
+                imageVector = MaterialSymbols.Rounded.Save,
                 contentDescription = null,
             )
         }

@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,6 +52,8 @@ import coil3.request.crossfade
 import coil3.size.Precision
 import eu.kanade.presentation.anime.components.MarkdownRender
 import eu.kanade.tachiyomi.data.comments.CommentProfanityFilter
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Image
 
 private const val COLLAPSED_LINE_LIMIT = 5
 private const val COLLAPSED_CHAR_THRESHOLD = 260
@@ -335,7 +335,7 @@ private fun CommentInlineImageThumbnail(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.BrokenImage,
+                        imageVector = MaterialSymbols.Rounded.Image,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),

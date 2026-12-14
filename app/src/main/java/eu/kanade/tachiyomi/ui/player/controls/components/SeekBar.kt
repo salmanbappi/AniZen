@@ -83,7 +83,9 @@ fun SeekbarWithTimers(
 ) {
     val clickEvent = LocalPlayerButtonsClickEvent.current
     Row(
-        modifier = modifier.height(48.dp),
+        // ANZ -->
+        modifier = modifier.height(40.dp),
+        // ANZ <--
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
     ) {
@@ -157,10 +159,6 @@ fun VideoTimer(
         color = Color.White,
         textAlign = TextAlign.Center,
         onTextLayout = onTextLayout,
-        style = MaterialTheme.typography.labelLarge.copy(
-            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-            fontFeatureSettings = "tnum",
-        ),
     )
 }
 

@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -35,6 +32,9 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import kotlinx.coroutines.delay
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Cast
+import mihon.icons.materialsymbols.rounded.CastConnected
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -100,9 +100,9 @@ fun CastSheet(
                             leadingContent = {
                                 Icon(
                                     if (device.isConnected) {
-                                        Icons.Default.CastConnected
+                                        MaterialSymbols.Rounded.CastConnected
                                     } else {
-                                        Icons.Default.Cast
+                                        MaterialSymbols.Rounded.Cast
                                     },
                                     contentDescription = null,
                                     tint = if (device.isConnected) {

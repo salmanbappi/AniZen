@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +27,8 @@ import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.cast.components.CastPlayerDialog
 import eu.kanade.tachiyomi.ui.player.cast.components.CastQualityDialog
 import eu.kanade.tachiyomi.ui.player.cast.components.QueueItemRow
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -51,7 +51,7 @@ fun CastControlSheet(
     ) {
         ListItem(
             headlineContent = { Text(viewModel.mediaTitle.value) },
-            leadingContent = { Icon(Icons.Default.PlayArrow, null) },
+            leadingContent = { Icon(MaterialSymbols.RoundedFilled.PlayArrow, null) },
             modifier = Modifier.clickable { showPlayerDialog = true },
         )
 

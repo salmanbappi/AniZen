@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +36,13 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.ui.player.CastManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.SkipNext
+import mihon.icons.materialsymbols.rounded.SkipPrevious
+import mihon.icons.materialsymbols.roundedfilled.FastForward
+import mihon.icons.materialsymbols.roundedfilled.FastRewind
+import mihon.icons.materialsymbols.roundedfilled.Pause
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
@@ -102,10 +103,10 @@ fun CastPlayerDialog(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         IconButton(onClick = { castManager.previousVideo() }) {
-                            Icon(Icons.Default.SkipPrevious, stringResource(AMR.strings.cast_previous_video))
+                            Icon(MaterialSymbols.Rounded.SkipPrevious, stringResource(AMR.strings.cast_previous_video))
                         }
                         IconButton(onClick = { castManager.seekRelative(-30) }) {
-                            Icon(Icons.Default.FastRewind, stringResource(AMR.strings.cast_rewind_30s))
+                            Icon(MaterialSymbols.RoundedFilled.FastRewind, stringResource(AMR.strings.cast_rewind_30s))
                         }
                         IconButton(
                             onClick = {
@@ -115,15 +116,15 @@ fun CastPlayerDialog(
                             },
                         ) {
                             Icon(
-                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                if (isPlaying) MaterialSymbols.RoundedFilled.Pause else MaterialSymbols.RoundedFilled.PlayArrow,
                                 stringResource(if (isPlaying) AMR.strings.cast_pause else AMR.strings.cast_play),
                             )
                         }
                         IconButton(onClick = { castManager.seekRelative(30) }) {
-                            Icon(Icons.Default.FastForward, stringResource(AMR.strings.cast_forward_30s))
+                            Icon(MaterialSymbols.RoundedFilled.FastForward, stringResource(AMR.strings.cast_forward_30s))
                         }
                         IconButton(onClick = { castManager.nextVideo() }) {
-                            Icon(Icons.Default.SkipNext, stringResource(AMR.strings.cast_next_video))
+                            Icon(MaterialSymbols.Rounded.SkipNext, stringResource(AMR.strings.cast_next_video))
                         }
                     }
 

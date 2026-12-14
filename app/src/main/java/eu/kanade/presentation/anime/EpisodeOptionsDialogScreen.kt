@@ -23,18 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Input
-import androidx.compose.material.icons.outlined.NavigateNext
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Subtitles
-import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +76,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
+import mihon.icons.materialsymbols.rounded.Cast
+import mihon.icons.materialsymbols.rounded.ChevronRight
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.Input
+import mihon.icons.materialsymbols.rounded.Subtitles
+import mihon.icons.materialsymbols.rounded.SystemUpdateAlt
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withIOContext
@@ -676,7 +676,7 @@ private fun VideoList(
                 if (currentVideo.subtitleTracks.isNotEmpty()) {
                     ClickableRow(
                         text = stringResource(MR.strings.action_subtitles_only),
-                        icon = Icons.Outlined.Subtitles,
+                        icon = MaterialSymbols.Rounded.Subtitles,
                         onClick = { onShowSubtitles(true) },
                         showDropdownArrow = true,
                     )
@@ -813,14 +813,14 @@ private fun SubtitleListContent(
     Column(modifier = modifier.fillMaxWidth()) {
         ClickableRow(
             text = stringResource(MR.strings.action_subtitles_only),
-            icon = Icons.Outlined.ArrowBack,
+            icon = MaterialSymbols.AutoMirroredRounded.ArrowBack,
             onClick = onBack,
         )
 
         if (subtitleTracks.size > 1) {
             ClickableRow(
                 text = stringResource(MR.strings.action_download_all_subtitles),
-                icon = Icons.Outlined.Download,
+                icon = MaterialSymbols.Rounded.Download,
                 onClick = onDownloadAll,
             )
         }
@@ -850,7 +850,7 @@ private fun SubtitleListContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Subtitles,
+                        imageVector = MaterialSymbols.Rounded.Subtitles,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurface,
@@ -877,7 +877,7 @@ private fun SubtitleListContent(
                         }
                         SubtitleDownloadStatus.SUCCESS -> {
                             Icon(
-                                imageVector = Icons.Filled.CheckCircle,
+                                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.primary,
@@ -885,7 +885,7 @@ private fun SubtitleListContent(
                         }
                         SubtitleDownloadStatus.ERROR -> {
                             Icon(
-                                imageVector = Icons.Outlined.ErrorOutline,
+                                imageVector = MaterialSymbols.Rounded.Error,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.error,
@@ -893,7 +893,7 @@ private fun SubtitleListContent(
                         }
                         SubtitleDownloadStatus.IDLE -> {
                             Icon(
-                                imageVector = Icons.Outlined.Download,
+                                imageVector = MaterialSymbols.Rounded.Download,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -920,13 +920,13 @@ private fun QualityOptions(
     Column {
         ClickableRow(
             text = stringResource(MR.strings.copy),
-            icon = Icons.Outlined.ContentCopy,
+            icon = MaterialSymbols.Rounded.ContentCopy,
             onClick = { onCopyClicked() },
         )
 
         ClickableRow(
             text = stringResource(MR.strings.action_start_download_internally),
-            icon = Icons.Outlined.Download,
+            icon = MaterialSymbols.Rounded.Download,
             onClick = {
                 onDownloadClicked()
                 closeMenu()
@@ -935,7 +935,7 @@ private fun QualityOptions(
 
         ClickableRow(
             text = stringResource(MR.strings.action_start_download_externally),
-            icon = Icons.Outlined.SystemUpdateAlt,
+            icon = MaterialSymbols.Rounded.SystemUpdateAlt,
             onClick = {
                 onExtDownloadClicked()
                 closeMenu()
@@ -944,7 +944,7 @@ private fun QualityOptions(
 
         ClickableRow(
             text = stringResource(MR.strings.action_play_externally),
-            icon = Icons.Outlined.OpenInNew,
+            icon = MaterialSymbols.AutoMirroredRounded.OpenInNew,
             onClick = {
                 onExtPlayerClicked()
                 closeMenu()
@@ -953,7 +953,7 @@ private fun QualityOptions(
 
         ClickableRow(
             text = stringResource(MR.strings.action_play_internally),
-            icon = Icons.Outlined.Input,
+            icon = MaterialSymbols.Rounded.Input,
             onClick = {
                 onIntPlayerClicked()
                 closeMenu()
@@ -962,7 +962,7 @@ private fun QualityOptions(
         )
         ClickableRow(
             text = stringResource(AMR.strings.action_cast), // Texto para la nueva opción
-            icon = Icons.Outlined.Cast, // Icono para la nueva opción
+            icon = MaterialSymbols.Rounded.Cast, // Icono para la nueva opción
             onClick = {
                 onCastClicked()
                 closeMenu()
@@ -1007,7 +1007,7 @@ private fun ClickableRow(
 
         if (showDropdownArrow) {
             Icon(
-                imageVector = Icons.Outlined.NavigateNext,
+                imageVector = MaterialSymbols.Rounded.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier,
                 tint = MaterialTheme.colorScheme.onSurface,

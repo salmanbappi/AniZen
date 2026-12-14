@@ -1,0 +1,33 @@
+package mihon.icons.materialsymbols.roundedfilled
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+
+val MaterialSymbols.RoundedFilled.Label: ImageVector
+    get() {
+        if (_label != null) {
+            return _label!!
+        }
+        _label = ImageVector.Builder(
+            name = "MaterialSymbols.RoundedFilled.Label",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 960f,
+            viewportHeight = 960f,
+        ).apply {
+            group(translationX = -0f, translationY = 960f) {
+                addPath(
+                    fill = SolidColor(Color.Black),
+                    pathData = PathParser().parsePathString("M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h440q19 0 36 8.5t28 23.5l180 240q16 21 16 48t-16 48L664-192q-11 15-28 23.5t-36 8.5H160Z").toNodes(),
+                )
+            }
+        }.build()
+        return _label!!
+    }
+
+private var _label: ImageVector? = null

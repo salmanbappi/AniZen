@@ -40,12 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Gradient
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NotInterested
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +84,12 @@ import eu.kanade.tachiyomi.ui.player.settings.InterpolationMode
 import eu.kanade.tachiyomi.ui.player.utils.Anime4KManager
 import eu.kanade.tachiyomi.util.system.findActivity
 import eu.kanade.tachiyomi.util.system.getSupportedRefreshRates
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Gradient
+import mihon.icons.materialsymbols.rounded.Memory
+import mihon.icons.materialsymbols.rounded.Speed
+import mihon.icons.materialsymbols.rounded.Tune
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.padding
@@ -147,7 +148,7 @@ fun VideoFiltersPanel(
                     )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismissRequest) {
-                        Icon(Icons.Default.Close, null, modifier = Modifier.size(32.dp))
+                        Icon(MaterialSymbols.Rounded.Close, null, modifier = Modifier.size(32.dp))
                     }
                 }
 
@@ -254,7 +255,7 @@ fun FiltersCard() {
         onExpand = { isExpanded = it },
         title = {
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)) {
-                Icon(Icons.Default.Tune, null)
+                Icon(MaterialSymbols.Rounded.Tune, null)
                 Text(stringResource(MR.strings.player_sheets_filters_title))
             }
         },
@@ -322,7 +323,7 @@ fun DebandCard() {
         onExpand = { isExpanded = it },
         title = {
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)) {
-                Icon(Icons.Default.Gradient, null)
+                Icon(MaterialSymbols.Rounded.Gradient, null)
                 Text(stringResource(MR.strings.player_sheets_deband_title))
             }
         },
@@ -348,7 +349,7 @@ fun DebandCard() {
                     ) {
                         when (mode) {
                             Debanding.None -> Icon(Icons.Default.NotInterested, null)
-                            Debanding.CPU -> Icon(Icons.Default.Memory, null)
+                            Debanding.CPU -> Icon(MaterialSymbols.Rounded.Memory, null)
                             Debanding.GPU -> Icon(painterResource(R.drawable.expansion_card), null)
                         }
                     }
@@ -421,7 +422,7 @@ fun Anime4KCard() {
         onExpand = { isExpanded = it },
         title = {
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)) {
-                Icon(Icons.Default.Memory, null)
+                Icon(MaterialSymbols.Rounded.Memory, null)
                 Text(stringResource(MR.strings.pref_anime4k_title))
             }
         },
@@ -533,7 +534,7 @@ fun InterpolationCard() {
         onExpand = { isExpanded = it },
         title = {
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)) {
-                Icon(Icons.Outlined.Speed, null)
+                Icon(MaterialSymbols.Rounded.Speed, null)
                 Text(stringResource(AMR.strings.player_sheets_interpolation_title))
             }
         },

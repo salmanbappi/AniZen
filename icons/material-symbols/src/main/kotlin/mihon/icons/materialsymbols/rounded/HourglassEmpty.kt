@@ -1,0 +1,33 @@
+package mihon.icons.materialsymbols.rounded
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+
+val MaterialSymbols.Rounded.HourglassEmpty: ImageVector
+    get() {
+        if (_hourglassEmpty != null) {
+            return _hourglassEmpty!!
+        }
+        _hourglassEmpty = ImageVector.Builder(
+            name = "MaterialSymbols.Rounded.HourglassEmpty",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 960f,
+            viewportHeight = 960f,
+        ).apply {
+            group(translationX = -0f, translationY = 960f) {
+                addPath(
+                    fill = SolidColor(Color.Black),
+                    pathData = PathParser().parsePathString("M320-160h320v-120q0-66-47-113t-113-47q-66 0-113 47t-47 113v120Zm273-407q47-47 47-113v-120H320v120q0 66 47 113t113 47q66 0 113-47ZM200-80q-17 0-28.5-11.5T160-120q0-17 11.5-28.5T200-160h40v-120q0-61 28.5-114.5T348-480q-51-32-79.5-85.5T240-680v-120h-40q-17 0-28.5-11.5T160-840q0-17 11.5-28.5T200-880h560q17 0 28.5 11.5T800-840q0 17-11.5 28.5T760-800h-40v120q0 61-28.5 114.5T612-480q51 32 79.5 85.5T720-280v120h40q17 0 28.5 11.5T800-120q0 17-11.5 28.5T760-80H200Z").toNodes(),
+                )
+            }
+        }.build()
+        return _hourglassEmpty!!
+    }
+
+private var _hourglassEmpty: ImageVector? = null

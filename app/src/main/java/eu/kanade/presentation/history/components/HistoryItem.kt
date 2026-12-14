@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +25,10 @@ import eu.kanade.presentation.anime.components.AnimeCover
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.util.lang.toTimestampString
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
@@ -43,6 +44,9 @@ fun HistoryItem(
     onClickResume: () -> Unit,
     onClickDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ -->
+    onClickFavorite: () -> Unit = {},
+    // ANZ <--
     usePanorama: Boolean = false,
 ) {
     val (entry, ratio) = AnimeCover.getEntry(history.animeId, usePanoramaOverride = usePanorama)
@@ -80,7 +84,7 @@ fun HistoryItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!history.seen) {
                     Icon(
-                        imageVector = Icons.Filled.Circle,
+                        imageVector = MaterialSymbols.RoundedFilled.Circle,
                         contentDescription = stringResource(MR.strings.unseen),
                         modifier = Modifier
                             .height(8.dp)
@@ -104,9 +108,21 @@ fun HistoryItem(
             }
         }
 
+        // ANZ -->
+        if (!history.coverData.isAnimeFavorite) {
+            IconButton(onClick = onClickFavorite) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Favorite,
+                    contentDescription = stringResource(MR.strings.add_to_library),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        // ANZ <--
+
         IconButton(onClick = onClickDelete) {
             Icon(
-                imageVector = Icons.Outlined.Delete,
+                imageVector = MaterialSymbols.Rounded.Delete,
                 contentDescription = stringResource(MR.strings.action_delete),
                 tint = MaterialTheme.colorScheme.onSurface,
             )

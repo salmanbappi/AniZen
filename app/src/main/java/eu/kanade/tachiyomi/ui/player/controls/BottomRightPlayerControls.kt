@@ -17,7 +17,6 @@
 
 package eu.kanade.tachiyomi.ui.player.controls
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -40,7 +39,6 @@ fun BottomRightPlayerControls(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
     ) {
         buttons.forEach { button ->
             RenderPlayerButton(
@@ -49,6 +47,9 @@ fun BottomRightPlayerControls(
                 castManager = castManager,
                 onBackPress = onBackPress,
                 onCastClick = onCastClick,
+                // ANZ -->
+                verticalSpacing = MaterialTheme.padding.small,
+                // ANZ <--
             )
         }
     }

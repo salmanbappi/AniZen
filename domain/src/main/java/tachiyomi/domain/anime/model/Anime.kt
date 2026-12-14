@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import eu.kanade.tachiyomi.animesource.model.Credit
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import kotlinx.serialization.json.JsonObject
+import mihon.core.common.extensions.EMPTY
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.anime.interactor.GetCustomAnimeInfo
 import tachiyomi.domain.anime.model.SeasonDisplayMode
@@ -50,6 +52,9 @@ data class Anime(
     val backgroundUrl: String? = null,
     val backgroundLastModified: Long = 0,
     val cast: List<Credit>? = null,
+    // ANZ -->
+    val memo: JsonObject = JsonObject.EMPTY,
+    // ANZ <--
     val customAnimeInfo: CustomAnimeInfo? = null,
 ) : Serializable {
 

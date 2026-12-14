@@ -2,10 +2,6 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.FlipToBack
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +16,15 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import kotlinx.collections.immutable.persistentListOf
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.LabelRefresh
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.FlipToBack
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.SelectAll
+import mihon.icons.materialsymbols.rounded.Shuffle
+import mihon.icons.materialsymbols.rounded.Sync
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.Pill
@@ -106,25 +111,39 @@ private fun LibraryRegularToolbar(
                 persistentListOf(
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
-                        icon = Icons.Outlined.FilterList,
+                        // ANZ -->
+                        icon = MaterialSymbols.Rounded.FilterList,
+                        // ANZ <--
                         iconTint = filterTint,
                         onClick = onClickFilter,
                     ),
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_library),
                         onClick = onClickGlobalUpdate,
+                        // ANZ -->
+                        icon = MaterialSymbols.Rounded.Refresh,
+                        // ANZ <--
                     ),
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_category),
                         onClick = onClickRefresh,
+                        // ANZ -->
+                        icon = CustomMaterialSymbols.Rounded.LabelRefresh,
+                        // ANZ <--
                     ),
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_open_random_manga),
                         onClick = onClickOpenRandomEntry,
+                        // ANZ -->
+                        icon = MaterialSymbols.Rounded.Shuffle,
+                        // ANZ <--
                     ),
                     AppBar.OverflowAction(
                         title = stringResource(SYMR.strings.sync_library),
                         onClick = onClickSyncNow,
+                        // ANZ -->
+                        icon = MaterialSymbols.Rounded.Sync,
+                        // ANZ <--
                     ),
                 ),
             )
@@ -148,12 +167,16 @@ private fun LibrarySelectionToolbar(
                 persistentListOf(
                     AppBar.Action(
                         title = stringResource(MR.strings.action_select_all),
-                        icon = Icons.Outlined.SelectAll,
+                        // ANZ -->
+                        icon = MaterialSymbols.Rounded.SelectAll,
+                        // ANZ <--
                         onClick = onClickSelectAll,
                     ),
                     AppBar.Action(
                         title = stringResource(MR.strings.action_select_inverse),
-                        icon = Icons.Outlined.FlipToBack,
+                        // ANZ -->
+                        icon = MaterialSymbols.Rounded.FlipToBack,
+                        // ANZ <--
                         onClick = onClickInvertSelection,
                     ),
                 ),

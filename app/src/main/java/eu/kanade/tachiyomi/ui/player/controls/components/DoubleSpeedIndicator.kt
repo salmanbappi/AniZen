@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.FastForward
 import java.util.Locale
 import kotlin.math.abs
 
@@ -199,7 +199,7 @@ fun DoubleSpeedIndicator(
                 Spacer(modifier = Modifier.height(STATUS_TOP_SPACER_DP.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Filled.FastForward,
+                        imageVector = MaterialSymbols.RoundedFilled.FastForward,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(STATUS_ICON_SIZE_DP.dp),

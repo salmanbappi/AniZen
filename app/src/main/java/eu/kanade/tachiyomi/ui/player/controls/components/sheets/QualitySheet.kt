@@ -24,10 +24,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +52,10 @@ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 
 sealed class HosterState(open val name: String) {
     data class Idle(override val name: String) : HosterState(name)
@@ -536,7 +536,7 @@ fun HosterTrack(
                     modifier = Modifier.alpha(DISABLED_ALPHA),
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                Icon(MaterialSymbols.Rounded.Error, null, tint = MaterialTheme.colorScheme.error)
             }
             is HosterState.Loading -> {
                 Spacer(modifier = Modifier.weight(1f))
@@ -556,9 +556,9 @@ fun HosterTrack(
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (isExpanded) {
-                    Icon(Icons.Default.KeyboardArrowUp, null)
+                    Icon(MaterialSymbols.Rounded.KeyboardArrowUp, null)
                 } else {
-                    Icon(Icons.Default.KeyboardArrowDown, null)
+                    Icon(MaterialSymbols.Rounded.KeyboardArrowDown, null)
                 }
             }
         }
@@ -656,7 +656,7 @@ private fun VideoIcon(
             }
             Video.State.ERROR -> {
                 Icon(
-                    Icons.Default.ErrorOutline,
+                    MaterialSymbols.Rounded.Error,
                     null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),

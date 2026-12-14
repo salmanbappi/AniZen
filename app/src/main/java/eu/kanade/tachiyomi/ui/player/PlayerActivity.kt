@@ -283,14 +283,26 @@ class PlayerActivity : BaseActivity() {
         private const val MPV_COPY_AWAIT_TIMEOUT_MS = 5_000L
         // ANK <--
 
-        // ANK -->
-        /** mpv option names start alphanumeric and hold nothing but these; anything else is not one. */
-        private val MPV_OPTION_NAME_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
-
-        /** A value made up of only these needs none of mpv's escaping mechanisms. */
-        private val MPV_PLAIN_OPTION_VALUE_REGEX = Regex("^[a-zA-Z0-9_.:/+-]*$")
-        // ANK <--
+        // ANZ -->
+        private const val STATE_ANIME_ID = "state_anime_id"
+        private const val STATE_EPISODE_ID = "state_episode_id"
+        // ANZ <--
     }
+
+    // ANZ -->
+    private fun syncIntentWithCurrentEpisode(episodeId: Long, animeId: Long? = null) {
+        val currentIntent = intent ?: return
+        if (animeId != null) {
+            currentIntent.putExtra("animeId", animeId)
+        }
+        if (currentIntent.getLongExtra("episodeId", -1L) != episodeId) {
+            currentIntent.putExtra("episodeId", episodeId)
+            currentIntent.removeExtra("hostList")
+            currentIntent.removeExtra("hostIndex")
+            currentIntent.removeExtra("vidIndex")
+        }
+    }
+    // ANZ <--
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -441,8 +453,11 @@ class PlayerActivity : BaseActivity() {
         combine(
             viewModel.currentAnime.filterNotNull(),
             viewModel.currentEpisode.filterNotNull(),
-        ) { _, _ -> }
-            .onEach { updateDiscordRPC(exitingPlayer = false) }
+        ) { anime, episode -> anime to episode }
+            .onEach { (anime, episode) ->
+                episode.id?.let { syncIntentWithCurrentEpisode(it, anime.id) }
+                updateDiscordRPC(exitingPlayer = false)
+            }
             .launchIn(lifecycleScope)
         // ANZ <--
         // <-- AM (DISCORD)
@@ -504,6 +519,19 @@ class PlayerActivity : BaseActivity() {
         )
         // ANK <--
 
+        // ANZ -->
+        savedInstanceState?.let { state ->
+            val savedAnimeId = state.getLong(STATE_ANIME_ID, -1L)
+            val savedEpisodeId = state.getLong(STATE_EPISODE_ID, -1L)
+            if (savedEpisodeId != -1L) {
+                syncIntentWithCurrentEpisode(
+                    episodeId = savedEpisodeId,
+                    animeId = savedAnimeId.takeIf { it != -1L },
+                )
+            }
+        }
+        // ANZ <--
+
         onNewIntent(this.intent)
     }
 
@@ -511,6 +539,7 @@ class PlayerActivity : BaseActivity() {
         player.isExiting = true
 
         // ANZ -->
+        viewModel.stopActivePreloadHttpServer()
         val serverToStop = httpServer
         httpServer = null
         if (serverToStop != null) {
@@ -592,6 +621,7 @@ class PlayerActivity : BaseActivity() {
         player.isExiting = true
 
         // ANZ -->
+        viewModel.stopActivePreloadHttpServer()
         val serverToStop = httpServer
         httpServer = null
         if (serverToStop != null) {
@@ -643,6 +673,7 @@ class PlayerActivity : BaseActivity() {
             }
             viewModel.pause()
         } else if (!isInPictureInPictureMode || !powerManager.isInteractive) {
+            viewModel.clearPreload(clearMpvPlaylist = true)
             viewModel.saveCurrentEpisodeWatchingProgress()
             viewModel.pause()
         }
@@ -972,6 +1003,11 @@ class PlayerActivity : BaseActivity() {
             }
             MPV.mpvEvent.MPV_EVENT_END_FILE -> {
                 val errorNode = node.asMap()?.get("file_error") ?: return
+                // ANZ -->
+                if (viewModel.tryRecoverPlaylistNextError()) {
+                    return
+                }
+                // ANZ <--
                 var errorMessage = errorNode.asString() ?: "Error: File ended"
 
                 val httpError = playerObserver.httpError
@@ -1277,6 +1313,10 @@ class PlayerActivity : BaseActivity() {
         if (!isChangingConfigurations) {
             viewModel.onSaveInstanceStateNonConfigurationChange()
         }
+        // ANZ -->
+        viewModel.currentAnime.value?.id?.let { outState.putLong(STATE_ANIME_ID, it) }
+        viewModel.currentEpisode.value?.id?.let { outState.putLong(STATE_EPISODE_ID, it) }
+        // ANZ <--
         super.onSaveInstanceState(outState)
     }
 
@@ -1288,6 +1328,19 @@ class PlayerActivity : BaseActivity() {
     internal fun changeEpisode(episodeId: Long?, autoPlay: Boolean = false) {
         viewModel.sheetShown.update { _ -> Sheets.None }
         viewModel.panelShown.update { _ -> Panels.None }
+        // ANZ -->
+        if (viewModel.tryPlaylistNextHandoff(episodeId)) {
+            if (isInPictureInPictureMode && playerPreferences.pipEpisodeToasts().get()) {
+                val title = viewModel.currentAnime.value?.title.orEmpty()
+                val epName = viewModel.currentEpisode.value?.name.orEmpty()
+                if (title.isNotEmpty() || epName.isNotEmpty()) {
+                    toast("$title - $epName".trim(' ', '-'))
+                }
+            }
+            updateDiscordRPC(exitingPlayer = false)
+            return
+        }
+        // ANZ <--
         viewModel.pause()
         viewModel.clearTracks()
         viewModel.isLoading.update { _ -> true }
@@ -1370,6 +1423,7 @@ class PlayerActivity : BaseActivity() {
         }
 
         // ANZ -->
+        viewModel.stopActivePreloadHttpServer()
         val serverToStop = httpServer
         httpServer = null
         if (serverToStop != null) {
@@ -1429,44 +1483,15 @@ class PlayerActivity : BaseActivity() {
             Pair("aid", "no"),
         )
 
+        val effectiveArgs = withDashDemuxerIfNeeded(url, mpvArgs)
+
         mpv.command(
             "loadfile",
             url,
             "replace",
             "0",
-            formatMpvOptions(mpvArgs + forcedOptions),
+            formatMpvOptions(effectiveArgs + forcedOptions),
         )
-    }
-
-    /**
-     * Formats [options] for the `options` argument of `loadfile`.
-     *
-     * mpv parses that argument as its own `key=value` list and never hands it to a shell, so the
-     * FFmpeg sanitizers must not be reused here: they reject values mpv accepts (`$`, `(`, `\`, or
-     * anything starting with `-`) and they *throw*, which would tear down the event collector that
-     * calls [setVideo] -- or crash the app outright from [torrentLinkHandler]'s coroutine.
-     *
-     * Any value the list syntax itself would otherwise eat -- one holding a `,`, a quote, or
-     * whitespace -- is emitted with mpv's `%<bytes>%<value>` escaping. Quoting cannot do the job:
-     * mpv's quoted form ends at the first `"` and has no escape for a literal one, so a value
-     * containing a quote used to produce an unparsable list and lose every option in it. Option
-     * names are validated rather than escaped, since a name mpv could not accept is a mistake in
-     * the extension either way.
-     */
-    private fun formatMpvOptions(options: List<Pair<String, String>>): String {
-        val (valid, invalid) = options.partition { (option, _) -> MPV_OPTION_NAME_REGEX.matches(option) }
-
-        invalid.forEach { (option, _) ->
-            logcat(LogPriority.WARN) { "Ignoring mpv option with unusable name: $option" }
-        }
-
-        return valid.joinToString(",") { (option, value) ->
-            if (MPV_PLAIN_OPTION_VALUE_REGEX.matches(value)) {
-                "$option=$value"
-            } else {
-                "$option=%${value.toByteArray().size}%$value"
-            }
-        }
     }
     // ANK <--
 
@@ -1667,6 +1692,9 @@ class PlayerActivity : BaseActivity() {
     private fun fileLoaded() {
         if (player.isExiting) return
 
+        // ANZ -->
+        viewModel.onFileLoadedHandoffCleanup()
+        // ANZ <--
         setMpvOptions()
         setMpvMediaTitle()
         // ANZ -->

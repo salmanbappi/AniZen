@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,6 +36,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.Lock
+import mihon.icons.materialsymbols.roundedfilled.LockOpen
 import kotlin.math.roundToInt
 
 @Composable
@@ -118,7 +118,7 @@ fun SlideToUnlock(
                     label = "lockIcon",
                 ) { isUnlocking ->
                     Icon(
-                        imageVector = if (isUnlocking) Icons.Default.LockOpen else Icons.Default.Lock,
+                        imageVector = if (isUnlocking) MaterialSymbols.RoundedFilled.LockOpen else MaterialSymbols.RoundedFilled.Lock,
                         contentDescription = "Unlock",
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(24.dp),

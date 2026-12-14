@@ -47,6 +47,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.interactor.GetAnime
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.episode.interactor.GetEpisode
 // ANZ -->
 import tachiyomi.domain.episode.interactor.GetExcludedScanlators
@@ -77,6 +78,7 @@ class UpdatesScreenModel(
     // ANZ -->
     private val updatesPreferences: UpdatesPreferences = Injekt.get(),
     private val getExcludedScanlators: GetExcludedScanlators = Injekt.get(),
+    private val getCategories: GetCategories = Injekt.get(),
     // ANZ <--
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
     downloadPreferences: DownloadPreferences = Injekt.get(),
@@ -134,7 +136,10 @@ class UpdatesScreenModel(
                     prefs.filterDownloaded,
                     prefs.filterStarted,
                     prefs.filterBookmarked,
-                ).any { it != TriState.DISABLED } || prefs.filterExcludedScanlators
+                ).any { it != TriState.DISABLED } ||
+                    prefs.filterExcludedScanlators ||
+                    prefs.filterIncludedCategories.isNotEmpty() ||
+                    prefs.filterExcludedCategories.isNotEmpty()
             }
             .distinctUntilChanged()
             .onEach { hasActive ->
@@ -153,6 +158,16 @@ class UpdatesScreenModel(
         val excludedByAnime = if (preferences.filterExcludedScanlators) {
             this.map { it.update.animeId }.distinct().associateWith { animeId ->
                 getExcludedScanlators.await(animeId)
+            }
+        } else {
+            emptyMap()
+        }
+        val categoriesByAnime = if (
+            preferences.filterIncludedCategories.isNotEmpty() ||
+            preferences.filterExcludedCategories.isNotEmpty()
+        ) {
+            this.map { it.update.animeId }.distinct().associateWith { animeId ->
+                getCategories.await(animeId).map { it.id }.ifEmpty { listOf(0L) }
             }
         } else {
             emptyMap()
@@ -185,7 +200,19 @@ class UpdatesScreenModel(
             } else {
                 true
             }
-            downloadedOk && unreadOk && startedOk && bookmarkedOk && scanlatorOk
+            val categoryOk = if (
+                preferences.filterIncludedCategories.isNotEmpty() ||
+                preferences.filterExcludedCategories.isNotEmpty()
+            ) {
+                val animeCategories = categoriesByAnime[item.update.animeId].orEmpty()
+                val excludedMatch = animeCategories.any { it in preferences.filterExcludedCategories }
+                val includedMatch = preferences.filterIncludedCategories.isEmpty() ||
+                    animeCategories.any { it in preferences.filterIncludedCategories }
+                !excludedMatch && includedMatch
+            } else {
+                true
+            }
+            downloadedOk && unreadOk && startedOk && bookmarkedOk && scanlatorOk && categoryOk
         }.toPersistentList()
     }
 
@@ -196,13 +223,17 @@ class UpdatesScreenModel(
             updatesPreferences.filterStarted().changes(),
             updatesPreferences.filterBookmarked().changes(),
             updatesPreferences.filterExcludedScanlators().changes(),
-        ) { downloaded, unread, started, bookmarked, excludedScanlators ->
+            updatesPreferences.filterIncludedCategories().changes(),
+            updatesPreferences.filterExcludedCategories().changes(),
+        ) { array ->
             ItemPreferences(
-                filterDownloaded = downloaded,
-                filterUnread = unread,
-                filterStarted = started,
-                filterBookmarked = bookmarked,
-                filterExcludedScanlators = excludedScanlators,
+                filterDownloaded = array[0] as TriState,
+                filterUnread = array[1] as TriState,
+                filterStarted = array[2] as TriState,
+                filterBookmarked = array[3] as TriState,
+                filterExcludedScanlators = array[4] as Boolean,
+                filterIncludedCategories = (array[5] as Set<*>).mapNotNull { it.toString().toLongOrNull() }.toSet(),
+                filterExcludedCategories = (array[6] as Set<*>).mapNotNull { it.toString().toLongOrNull() }.toSet(),
             )
         }
     }
@@ -213,6 +244,8 @@ class UpdatesScreenModel(
         val filterStarted: TriState,
         val filterBookmarked: TriState,
         val filterExcludedScanlators: Boolean,
+        val filterIncludedCategories: Set<Long>,
+        val filterExcludedCategories: Set<Long>,
     )
     // ANZ <--
 

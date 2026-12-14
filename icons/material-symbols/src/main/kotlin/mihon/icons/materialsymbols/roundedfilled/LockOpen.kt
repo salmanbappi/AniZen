@@ -1,0 +1,33 @@
+package mihon.icons.materialsymbols.roundedfilled
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+
+val MaterialSymbols.RoundedFilled.LockOpen: ImageVector
+    get() {
+        if (_lockOpen != null) {
+            return _lockOpen!!
+        }
+        _lockOpen = ImageVector.Builder(
+            name = "MaterialSymbols.RoundedFilled.LockOpen",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 960f,
+            viewportHeight = 960f,
+        ).apply {
+            group(translationX = -0f, translationY = 960f) {
+                addPath(
+                    fill = SolidColor(Color.Black),
+                    pathData = PathParser().parsePathString("M240-80q-33 0-56.5-23.5T160-160v-400q0-33 23.5-56.5T240-640h360v-80q0-50-35-85t-85-35q-42 0-73.5 25.5T364-751q-4 14-16.5 22.5T320-720q-17 0-28.5-11t-8.5-26q11-68 66.5-115.5T480-920q83 0 141.5 58.5T680-720v80h40q33 0 56.5 23.5T800-560v400q0 33-23.5 56.5T720-80H240Zm296.5-223.5Q560-327 560-360t-23.5-56.5Q513-440 480-440t-56.5 23.5Q400-393 400-360t23.5 56.5Q447-280 480-280t56.5-23.5Z").toNodes(),
+                )
+            }
+        }.build()
+        return _lockOpen!!
+    }
+
+private var _lockOpen: ImageVector? = null

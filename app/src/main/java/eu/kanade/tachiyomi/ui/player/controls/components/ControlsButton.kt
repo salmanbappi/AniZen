@@ -54,6 +54,9 @@ fun ControlsButton(
     title: String? = null,
     color: Color = Color.White,
     horizontalSpacing: Dp = MaterialTheme.padding.medium,
+    // ANZ -->
+    verticalSpacing: Dp = MaterialTheme.padding.medium,
+    // ANZ <--
     iconSize: Dp = 20.dp,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
@@ -84,7 +87,9 @@ fun ControlsButton(
                 ripple(),
             )
             .padding(
-                vertical = MaterialTheme.padding.medium,
+                // ANZ -->
+                vertical = verticalSpacing,
+                // ANZ <--
                 horizontal = horizontalSpacing,
             ),
     ) {
@@ -102,6 +107,10 @@ fun ControlsButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ -->
+    horizontalSpacing: Dp = MaterialTheme.padding.medium,
+    verticalSpacing: Dp = MaterialTheme.padding.medium,
+    // ANZ <--
     onLongClick: () -> Unit = {},
     color: Color = Color.White,
 ) {
@@ -129,7 +138,12 @@ fun ControlsButton(
                 interactionSource,
                 ripple(),
             )
-            .padding(MaterialTheme.padding.medium),
+            // ANZ -->
+            .padding(
+                vertical = verticalSpacing,
+                horizontal = horizontalSpacing,
+            ),
+        // ANZ <--
     ) {
         Text(
             text,

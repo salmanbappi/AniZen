@@ -22,17 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.DropdownMenu
@@ -68,6 +58,17 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Block
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Person
+import mihon.icons.materialsymbols.rounded.Refresh
 import java.time.Instant
 
 @Immutable
@@ -266,7 +267,7 @@ private fun ReplyErrorRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.ErrorOutline,
+                    imageVector = MaterialSymbols.Rounded.Error,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(16.dp),
@@ -297,7 +298,7 @@ private fun ReplyErrorRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
+                                imageVector = MaterialSymbols.Rounded.Refresh,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(14.dp),
@@ -426,7 +427,7 @@ private fun ThreadExpandCollapseFooter(
                 val label = if (count == 1) "View 1 reply" else "View $count replies"
                 ThreadFooterActionButton(
                     label = label,
-                    icon = Icons.Outlined.KeyboardArrowDown,
+                    icon = MaterialSymbols.Rounded.KeyboardArrowDown,
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = onToggle,
                 )
@@ -438,14 +439,14 @@ private fun ThreadExpandCollapseFooter(
                 ) {
                     ThreadFooterActionButton(
                         label = "More replies",
-                        icon = Icons.Outlined.KeyboardArrowDown,
+                        icon = MaterialSymbols.Rounded.KeyboardArrowDown,
                         tint = MaterialTheme.colorScheme.primary,
                         onClick = onLoadMore,
                     )
                 }
                 ThreadFooterActionButton(
                     label = "Hide replies",
-                    icon = Icons.Outlined.KeyboardArrowUp,
+                    icon = MaterialSymbols.Rounded.KeyboardArrowUp,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = onToggle,
                 )
@@ -606,7 +607,7 @@ private fun CommentOverflowMenu(
             modifier = Modifier.defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET),
         ) {
             Icon(
-                imageVector = Icons.Outlined.MoreVert,
+                imageVector = MaterialSymbols.Rounded.MoreVert,
                 contentDescription = "Comment actions",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
@@ -620,7 +621,7 @@ private fun CommentOverflowMenu(
                 text = { Text("Copy text") },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
+                        imageVector = MaterialSymbols.Rounded.ContentCopy,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -635,7 +636,7 @@ private fun CommentOverflowMenu(
                     text = { Text("Edit") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Edit,
+                            imageVector = MaterialSymbols.Rounded.Edit,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -654,7 +655,7 @@ private fun CommentOverflowMenu(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Delete,
+                            imageVector = MaterialSymbols.Rounded.Delete,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp),
@@ -690,7 +691,7 @@ private fun CommentOverflowMenu(
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Outlined.Delete,
+                                imageVector = MaterialSymbols.Rounded.Delete,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp),
@@ -711,7 +712,7 @@ private fun CommentOverflowMenu(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Block,
+                                    imageVector = MaterialSymbols.Rounded.Block,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp),
@@ -873,7 +874,7 @@ fun CommentAvatar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Outlined.Person,
+                imageVector = MaterialSymbols.Rounded.Person,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 // ANZ -->

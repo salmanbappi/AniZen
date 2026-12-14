@@ -27,10 +27,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -50,6 +46,10 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.presentation.player.components.SliderItem
 import eu.kanade.presentation.player.components.SwitchPreference
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.RestartAlt
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.padding
@@ -130,7 +130,7 @@ fun PlaybackSpeedSheet(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
             ) {
                 FilledTonalIconButton(onClick = onResetPresets) {
-                    Icon(Icons.Default.RestartAlt, null)
+                    Icon(MaterialSymbols.Rounded.RestartAlt, null)
                 }
                 LazyRow(
                     modifier = Modifier
@@ -151,7 +151,7 @@ fun PlaybackSpeedSheet(
                                 .animateItem(),
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.Close,
+                                    MaterialSymbols.Rounded.Close,
                                     null,
                                     modifier = Modifier.clickable { onRemoveSpeedPreset(it.toFixed(SPEED_PRECISION)) },
                                 )
@@ -160,7 +160,7 @@ fun PlaybackSpeedSheet(
                     }
                 }
                 FilledTonalIconButton(onClick = { onAddSpeedPreset(dragSpeed.toFixed(SPEED_PRECISION)) }) {
-                    Icon(Icons.Default.Add, null)
+                    Icon(MaterialSymbols.Rounded.Add, null)
                 }
             }
 
@@ -190,7 +190,7 @@ fun PlaybackSpeedSheet(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
             ) {
                 FilledTonalIconButton(onClick = onResetLongPressPresets) {
-                    Icon(Icons.Default.RestartAlt, null)
+                    Icon(MaterialSymbols.Rounded.RestartAlt, null)
                 }
                 LazyRow(
                     modifier = Modifier
@@ -210,7 +210,7 @@ fun PlaybackSpeedSheet(
                                 .animateItem(),
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.Close,
+                                    MaterialSymbols.Rounded.Close,
                                     null,
                                     modifier = Modifier.clickable {
                                         onRemoveLongPressSpeedPreset(it.toFixed(SPEED_PRECISION))
@@ -223,7 +223,7 @@ fun PlaybackSpeedSheet(
                 FilledTonalIconButton(
                     onClick = { onAddLongPressSpeedPreset(dragLongPressSpeed.toFixed(SPEED_PRECISION)) },
                 ) {
-                    Icon(Icons.Default.Add, null)
+                    Icon(MaterialSymbols.Rounded.Add, null)
                 }
             }
 
@@ -256,7 +256,7 @@ fun PlaybackSpeedSheet(
                     Text(text = stringResource(MR.strings.player_sheets_speed_make_default))
                 }
                 FilledIconButton(onClick = onResetDefault) {
-                    Icon(imageVector = Icons.Default.RestartAlt, contentDescription = null)
+                    Icon(imageVector = MaterialSymbols.Rounded.RestartAlt, contentDescription = null)
                 }
             }
         }

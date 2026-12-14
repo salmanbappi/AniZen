@@ -51,15 +51,9 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlternateEmail
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GifBox
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -106,6 +100,13 @@ import eu.kanade.tachiyomi.data.comments.model.CommentAttachment
 import eu.kanade.tachiyomi.data.comments.model.CommentMentionSuggestion
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Image
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 
 @Immutable
 data class CommentComposerCallbacks(
@@ -647,7 +648,7 @@ private fun ComposerEpisodeTagStrip(
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = "Clear episode tag",
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(14.dp),
@@ -673,7 +674,7 @@ private fun ComposerEpisodeTagStrip(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Add,
+                            imageVector = MaterialSymbols.Rounded.Add,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(14.dp),
@@ -724,7 +725,7 @@ private fun AttachmentPreviewStrip(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
+                                imageVector = MaterialSymbols.Rounded.Refresh,
                                 contentDescription = "Retry upload",
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(18.dp),
@@ -747,7 +748,7 @@ private fun AttachmentPreviewStrip(
                         }
                         IconButton(onClick = { onRemove(attachment.id) }) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
+                                imageVector = MaterialSymbols.Rounded.Close,
                                 contentDescription = "Remove failed attachment",
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                             )
@@ -806,7 +807,7 @@ private fun AttachmentPreviewStrip(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
+                                imageVector = MaterialSymbols.Rounded.Close,
                                 contentDescription = "Remove attachment",
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp),
@@ -835,7 +836,7 @@ private fun ContextBannerRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (isEditing) Icons.Outlined.Edit else Icons.AutoMirrored.Outlined.Reply,
+            imageVector = if (isEditing) MaterialSymbols.Rounded.Edit else Icons.AutoMirrored.Outlined.Reply,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),
@@ -863,7 +864,7 @@ private fun ContextBannerRow(
         }
         IconButton(onClick = onCancel) {
             Icon(
-                imageVector = Icons.Outlined.Close,
+                imageVector = MaterialSymbols.Rounded.Close,
                 contentDescription = "Cancel",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -882,7 +883,7 @@ private fun CompactComposerIcons(
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onImageClick) {
             Icon(
-                imageVector = Icons.Outlined.Image,
+                imageVector = MaterialSymbols.Rounded.Image,
                 contentDescription = "Attach image",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -919,7 +920,7 @@ private fun ExpandedComposerToolbar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onImageClick) {
                 Icon(
-                    imageVector = Icons.Outlined.Image,
+                    imageVector = MaterialSymbols.Rounded.Image,
                     contentDescription = "Attach image",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
@@ -935,7 +936,7 @@ private fun ExpandedComposerToolbar(
             }
             IconButton(onClick = onSpoilerClick) {
                 Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
+                    imageVector = MaterialSymbols.RoundedFilled.VisibilityOff,
                     contentDescription = "Insert spoiler tag",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),

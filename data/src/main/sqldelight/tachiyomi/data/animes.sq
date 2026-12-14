@@ -3,6 +3,7 @@ import eu.kanade.tachiyomi.source.model.UpdateStrategy;
 import kotlin.collections.List;
 import kotlin.Boolean;
 import kotlin.String;
+import kotlinx.serialization.json.JsonObject;
 
 CREATE TABLE animes(
     _id INTEGER NOT NULL PRIMARY KEY,
@@ -37,7 +38,10 @@ CREATE TABLE animes(
     season_order INTEGER,
     background_url TEXT,
     background_last_modified INTEGER NOT NULL DEFAULT 0,
-    cast_members TEXT
+    cast_members TEXT,
+    -- ANZ -->
+    memo TEXT AS JsonObject NOT NULL DEFAULT '{}'
+    -- ANZ <--
 );
 
 CREATE INDEX library_favorite_index ON animes(favorite) WHERE favorite = 1;
@@ -172,8 +176,8 @@ WHERE favorite = 0 AND source IN :sourceIds AND _id NOT IN (
 );
 
 insert:
-INSERT INTO animes(source, url, artist, author, description, genre, title, status, thumbnail_url, favorite, last_update, next_update, initialized, viewer, episode_flags, cover_last_modified, date_added, update_strategy, calculate_interval, last_modified_at, version, fetch_type, parent_id, season_flags, season_number, season_order, background_url, background_last_modified, cast_members)
-VALUES (:source, :url, :artist, :author, :description, :genre, :title, :status, :thumbnailUrl, :favorite, :lastUpdate, :nextUpdate, :initialized, :viewerFlags, :episodeFlags, :coverLastModified, :dateAdded, :updateStrategy, :calculateInterval, 0, :version, :fetchType, :parentId, :seasonFlags, :seasonNumber, :seasonOrder, :backgroundUrl, :backgroundLastModified, :castMembers);
+INSERT INTO animes(source, url, artist, author, description, genre, title, status, thumbnail_url, favorite, last_update, next_update, initialized, viewer, episode_flags, cover_last_modified, date_added, update_strategy, calculate_interval, last_modified_at, version, fetch_type, parent_id, season_flags, season_number, season_order, background_url, background_last_modified, cast_members, memo)
+VALUES (:source, :url, :artist, :author, :description, :genre, :title, :status, :thumbnailUrl, :favorite, :lastUpdate, :nextUpdate, :initialized, :viewerFlags, :episodeFlags, :coverLastModified, :dateAdded, :updateStrategy, :calculateInterval, 0, :version, :fetchType, :parentId, :seasonFlags, :seasonNumber, :seasonOrder, :backgroundUrl, :backgroundLastModified, :castMembers, :memo);
 
 update:
 UPDATE animes SET
@@ -205,7 +209,10 @@ UPDATE animes SET
     season_order = coalesce(:seasonOrder, season_order),
     background_url = coalesce(:backgroundUrl, background_url),
     background_last_modified = coalesce(:backgroundLastModified, background_last_modified),
-    cast_members = coalesce(:castMembers, cast_members)
+    cast_members = coalesce(:castMembers, cast_members),
+    -- ANZ -->
+    memo = coalesce(:memo, memo)
+    -- ANZ <--
 WHERE _id = :animeId;
 
 selectLastInsertedRowId:

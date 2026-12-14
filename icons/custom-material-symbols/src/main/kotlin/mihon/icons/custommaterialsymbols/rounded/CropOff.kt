@@ -1,0 +1,33 @@
+package mihon.icons.custommaterialsymbols.rounded
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.unit.dp
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+
+val CustomMaterialSymbols.Rounded.CropOff: ImageVector
+    get() {
+        if (_cropOff != null) {
+            return _cropOff!!
+        }
+        _cropOff = ImageVector.Builder(
+            name = "CustomMaterialSymbols.Rounded.CropOff",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 960f,
+            viewportHeight = 960f,
+        ).apply {
+            group(translationX = -0f, translationY = 960f) {
+                addPath(
+                    fill = SolidColor(Color.Black),
+                    pathData = PathParser().parsePathString("M240 -920Q223 -920 211.5 -908.5Q200 -897 200 -880L200 -873.1L280 -793.1L280 -880Q280 -897 268.5 -908.5Q257 -920 240 -920ZM280 -793.1L280 -793.1L280 -793.1L280 -793.1ZM360 -760L360 -713.1L360 -713.1L393.1 -680L680 -680L680 -393.1L713.1 -360L760 -360L760 -680Q760 -713 736.5 -736.5Q713 -760 680 -760ZM280 -623.4L623.4 -280L280 -280L280 -623.4ZM793.1 -280L873.1 -200L880 -200Q897 -200 908.5 -211.5Q920 -223 920 -240Q920 -257 908.5 -268.5Q897 -280 880 -280ZM120 -880C109.8 -880 99.5 -876.1 91.7 -868.3C76.1 -852.7 76.1 -827.3 91.7 -811.7L143.4 -760L80 -760Q63 -760 51.5 -748.5Q40 -737 40 -720Q40 -703 51.5 -691.5Q63 -680 80 -680L200 -680L200 -280Q200 -247 223.5 -223.5Q247 -200 280 -200L680 -200L680 -80Q680 -63 691.5 -51.5Q703 -40 720 -40Q737 -40 748.5 -51.5Q760 -63 760 -80L760 -143.4L811.7 -91.7C819.5 -83.9 829.8 -80 840 -80C850.2 -80 860.5 -83.9 868.3 -91.7C883.9 -107.3 883.9 -132.7 868.3 -148.3L148.3 -868.3C140.5 -876.1 130.2 -880 120 -880Z").toNodes(),
+                )
+            }
+        }.build()
+        return _cropOff!!
+    }
+
+private var _cropOff: ImageVector? = null

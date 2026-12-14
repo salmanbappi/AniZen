@@ -1,5 +1,6 @@
 package tachiyomi.data.episode
 
+import kotlinx.serialization.json.JsonObject
 import tachiyomi.domain.episode.model.Episode
 
 object EpisodeMapper {
@@ -26,6 +27,9 @@ object EpisodeMapper {
         version: Long,
         @Suppress("UNUSED_PARAMETER")
         isSyncing: Long,
+        // ANZ -->
+        memo: JsonObject,
+        // ANZ <--
     ): Episode = Episode(
         id = id,
         animeId = animeId,
@@ -47,5 +51,8 @@ object EpisodeMapper {
         previewUrl = previewUrl,
         lastModifiedAt = lastModifiedAt,
         version = version,
+        // ANZ -->
+        memo = memo,
+        // ANZ <--
     )
 }

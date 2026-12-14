@@ -593,18 +593,33 @@ object HomeScreen : Screen() {
                 }
             },
         ) {
-            val animResId = remember(tab::class) {
-                when {
-                    LibraryTab::class.isInstance(tab) -> R.drawable.anim_library_enter
-                    UpdatesTab::class.isInstance(tab) -> R.drawable.anim_updates_enter
-                    HistoryTab::class.isInstance(tab) -> R.drawable.anim_history_enter
-                    BrowseTab::class.isInstance(tab) -> R.drawable.anim_browse_enter
-                    MoreTab::class.isInstance(tab) -> R.drawable.anim_more_enter
-                    else -> null
-                }
+            // ANZ -->
+            val animatedPainter = when {
+                LibraryTab::class.isInstance(tab) -> rememberAnimatedVectorPainter(
+                    AnimatedImageVector.animatedVectorResource(R.drawable.animated_library),
+                    selected,
+                )
+                UpdatesTab::class.isInstance(tab) -> rememberAnimatedVectorPainter(
+                    AnimatedImageVector.animatedVectorResource(R.drawable.animated_updates),
+                    selected,
+                )
+                HistoryTab::class.isInstance(tab) -> rememberAnimatedVectorPainter(
+                    AnimatedImageVector.animatedVectorResource(R.drawable.animated_history),
+                    selected,
+                )
+                BrowseTab::class.isInstance(tab) -> eu.kanade.presentation.util.rememberAnimatedVectorPainter(
+                    enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_enter),
+                    exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_exit),
+                    atEnd = selected,
+                )
+                MoreTab::class.isInstance(tab) -> eu.kanade.presentation.util.rememberAnimatedVectorPainter(
+                    enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_more_enter),
+                    exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_more_exit),
+                    atEnd = selected,
+                )
+                else -> null
             }
-            val animVector = animResId?.let { AnimatedImageVector.animatedVectorResource(it) }
-            val animatedPainter = animVector?.let { rememberAnimatedVectorPainter(it, selected) }
+            // ANZ <--
             val iconPainter = when {
                 navItem.iconVector != null -> null
                 animatedPainter != null -> animatedPainter

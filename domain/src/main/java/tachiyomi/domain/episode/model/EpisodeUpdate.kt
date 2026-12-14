@@ -1,5 +1,7 @@
 package tachiyomi.domain.episode.model
 
+import kotlinx.serialization.json.JsonObject
+
 data class EpisodeUpdate(
     val id: Long,
     val animeId: Long? = null,
@@ -20,6 +22,9 @@ data class EpisodeUpdate(
     val summary: String? = null,
     val previewUrl: String? = null,
     val version: Long? = null,
+    // ANZ -->
+    val memo: JsonObject? = null,
+    // ANZ <--
 )
 
 fun Episode.toEpisodeUpdate(): EpisodeUpdate {
@@ -43,5 +48,8 @@ fun Episode.toEpisodeUpdate(): EpisodeUpdate {
         summary = summary,
         previewUrl = previewUrl,
         version = version,
+        // ANZ -->
+        memo = memo,
+        // ANZ <--
     )
 }

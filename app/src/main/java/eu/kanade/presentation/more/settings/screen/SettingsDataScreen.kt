@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more.settings.screen
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,9 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +68,7 @@ import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveSyncService
 import eu.kanade.tachiyomi.ui.storage.StorageScreen
 import eu.kanade.tachiyomi.util.system.DeviceUtil
+import eu.kanade.tachiyomi.util.system.isTv
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -79,6 +76,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.rounded.Storage
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.core.common.util.lang.launchNonCancellable
@@ -113,7 +113,7 @@ object SettingsDataScreen : SearchableSettings {
         val uriHandler = LocalUriHandler.current
         IconButton(onClick = { uriHandler.openUri(HELP_URL) }) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                imageVector = MaterialSymbols.AutoMirroredRounded.Help,
                 contentDescription = stringResource(MR.strings.tracking_guide),
             )
         }
@@ -262,6 +262,15 @@ object SettingsDataScreen : SearchableSettings {
                 return@rememberLauncherForActivityResult
             }
 
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {
+                // Non-persistable URIs from third-party file managers still allow immediate restore reads.
+            }
+
             navigator.push(RestoreBackupScreen(it.toString()))
         }
 
@@ -334,7 +343,9 @@ object SettingsDataScreen : SearchableSettings {
                     if (!hasStoragePermission) {
                         TextButton(
                             onClick = {
-                                StorageManager.requestManageExternalStoragePermission(context)
+                                if (!StorageManager.requestManageExternalStoragePermission(context)) {
+                                    context.toast(MR.strings.file_picker_error)
+                                }
                             },
                         ) {
                             Text(stringResource(AMR.strings.backup_picker_grant_storage))
@@ -383,25 +394,24 @@ object SettingsDataScreen : SearchableSettings {
                                             }
 
                                             // ANZ -->
-                                            val getContentIntent = Intent(Intent.ACTION_GET_CONTENT)
-                                                .addCategory(Intent.CATEGORY_OPENABLE)
-                                                .setType("*/*")
                                             val openDocIntent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                                .setType("*/*")
+                                            val getContentIntent = Intent(Intent.ACTION_GET_CONTENT)
                                                 .addCategory(Intent.CATEGORY_OPENABLE)
                                                 .setType("*/*")
                                             try {
                                                 when {
-                                                    StorageManager.isFilePickerAvailable(context, getContentIntent) -> {
-                                                        chooseBackup.launch("*/*")
-                                                    }
                                                     StorageManager.isFilePickerAvailable(context, openDocIntent) -> {
                                                         openDocumentBackup.launch(arrayOf("*/*"))
+                                                    }
+                                                    !context.isTv() && StorageManager.isFilePickerAvailable(context, getContentIntent) -> {
+                                                        chooseBackup.launch("*/*")
                                                     }
                                                     else -> {
                                                         showBackupPickerDialog = true
                                                     }
                                                 }
-                                            } catch (_: ActivityNotFoundException) {
+                                            } catch (_: Exception) {
                                                 showBackupPickerDialog = true
                                             }
                                             // ANZ <--
@@ -509,7 +519,7 @@ object SettingsDataScreen : SearchableSettings {
 
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.label_storage),
-                    icon = Icons.Outlined.Storage,
+                    icon = MaterialSymbols.Rounded.Storage,
                     onClick = {
                         if (navigator.lastItem.key != StorageScreen.key) {
                             navigator.push(StorageScreen)

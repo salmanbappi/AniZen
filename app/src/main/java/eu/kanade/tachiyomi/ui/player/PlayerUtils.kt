@@ -91,6 +91,42 @@ internal fun videoDisplaySize(screenSize: IntSize, mpv: MPV? = null): Pair<Float
     val sa = sw / sh
     return if (va >= sa) Pair(sw, sw / va) else Pair(sh * va, sh)
 }
+
+private val MPV_OPTION_NAME_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
+private val MPV_PLAIN_OPTION_VALUE_REGEX = Regex("^[a-zA-Z0-9_.:/+-]*$")
+
+/**
+ * Appends `demuxer-lavf-format=dash` for `.mpd` manifests when not already specified so FFmpeg's
+ * libxml2-backed DASH demuxer handles signed or extension-masked URLs cleanly.
+ */
+internal fun withDashDemuxerIfNeeded(
+    url: String,
+    mpvArgs: List<Pair<String, String>>,
+): List<Pair<String, String>> {
+    if (mpvArgs.any { it.first == "demuxer-lavf-format" }) return mpvArgs
+    val path = runCatching { Uri.parse(url).path }.getOrNull() ?: ""
+    val isDash = path.endsWith(".mpd", ignoreCase = true) || url.contains(".mpd", ignoreCase = true)
+    return if (isDash) mpvArgs + ("demuxer-lavf-format" to "dash") else mpvArgs
+}
+
+/**
+ * Formats [options] for the `options` argument of `loadfile`.
+ */
+internal fun formatMpvOptions(options: List<Pair<String, String>>): String {
+    val (valid, invalid) = options.partition { (option, _) -> MPV_OPTION_NAME_REGEX.matches(option) }
+
+    invalid.forEach { (option, _) ->
+        logcat("PlayerUtils", LogPriority.WARN) { "Ignoring mpv option with unusable name: $option" }
+    }
+
+    return valid.joinToString(",") { (option, value) ->
+        if (MPV_PLAIN_OPTION_VALUE_REGEX.matches(value)) {
+            "$option=$value"
+        } else {
+            "$option=%${value.toByteArray().size}%$value"
+        }
+    }
+}
 // ANZ <--
 
 fun parseButtons(

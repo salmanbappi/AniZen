@@ -18,8 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -44,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.anime.components.AnimeCover
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.SkeletonAnimeCard
@@ -177,7 +177,7 @@ fun FeedScreen(
                         onClick = onAddSourceClick,
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
-                        Icon(imageVector = Icons.Outlined.Add, contentDescription = null)
+                        Icon(imageVector = MaterialSymbols.Rounded.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(text = "Add Sources")
                     }

@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +34,8 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Newspaper
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -142,7 +142,10 @@ fun InfoScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        // ANZ -->
+                        .verticalScroll(rememberScrollState()),
+                    // ANZ <--
                 ) {
                     content()
                 }
@@ -218,7 +221,9 @@ fun InfoScreen(
                     .verticalScroll(rememberScrollState())
                     .fillMaxWidth()
                     .padding(paddingValues)
-                    .padding(top = 48.dp)
+                    // ANZ -->
+                    .padding(top = 24.dp)
+                    // ANZ <--
                     .padding(horizontal = MaterialTheme.padding.medium),
             ) {
                 Icon(
@@ -251,7 +256,7 @@ fun InfoScreen(
 @Composable
 private fun InfoScaffoldPreview() {
     InfoScreen(
-        icon = Icons.Outlined.Newspaper,
+        icon = MaterialSymbols.Rounded.Newspaper,
         headingText = "Heading",
         subtitleText = "Subtitle",
         acceptText = "Accept",

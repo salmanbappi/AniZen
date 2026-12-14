@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,13 +24,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.DropdownMenu
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.DownloadArrow
+import mihon.icons.custommaterialsymbols.rounded.DownloadCircle
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.IconButtonTokens
 import tachiyomi.presentation.core.i18n.stringResource
@@ -108,12 +108,14 @@ private fun NotDownloadedIndicator(
             .secondaryItemAlpha(),
         contentAlignment = Alignment.Center,
     ) {
+        // ANZ -->
         Icon(
-            painter = painterResource(R.drawable.ic_download_item_24dp),
+            imageVector = CustomMaterialSymbols.Rounded.DownloadCircle,
             contentDescription = stringResource(MR.strings.manga_download),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // ANZ <--
     }
 }
 
@@ -149,12 +151,14 @@ private fun DownloadingIndicator(
                 trackColor = Color.Transparent,
                 strokeCap = StrokeCap.Butt,
             )
+            // ANZ -->
             Icon(
-                imageVector = Icons.Outlined.ArrowDownward,
+                imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
                 contentDescription = null,
                 modifier = ArrowModifier,
                 tint = strokeColor,
             )
+            // ANZ <--
         } else {
             val animatedProgress by animateFloatAsState(
                 targetValue = downloadProgress / 100f,
@@ -171,12 +175,14 @@ private fun DownloadingIndicator(
                 strokeCap = StrokeCap.Butt,
                 gapSize = 0.dp,
             )
+            // ANZ -->
             Icon(
-                imageVector = Icons.Outlined.ArrowDownward,
+                imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
                 contentDescription = null,
                 modifier = ArrowModifier,
                 tint = if (animatedProgress < 0.5f) strokeColor else backgroundColor,
             )
+            // ANZ <--
         }
         DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
             DropdownMenuItem(
@@ -236,7 +242,7 @@ private fun DownloadedIndicator(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Filled.CheckCircle,
+                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.size(IndicatorSize),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -286,7 +292,7 @@ private fun ErrorIndicator(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Outlined.ErrorOutline,
+            imageVector = MaterialSymbols.Rounded.Error,
             contentDescription = stringResource(MR.strings.download_error),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.error,

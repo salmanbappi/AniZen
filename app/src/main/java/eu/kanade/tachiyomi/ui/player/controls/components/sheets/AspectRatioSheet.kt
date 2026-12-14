@@ -12,9 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -34,6 +31,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.player.components.PlayerSheet
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Close
 import tachiyomi.presentation.core.components.material.padding
 
 data class AspectRatioItem(
@@ -129,7 +129,7 @@ fun AspectRatioSheet(
                             leadingIcon = null,
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.Close,
+                                    MaterialSymbols.Rounded.Close,
                                     null,
                                     modifier = Modifier.clickable { onDeleteCustomRatio(ratio) },
                                 )
@@ -248,7 +248,7 @@ private fun AddCustomRatioRow(
                     }
                 },
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add")
+                Icon(MaterialSymbols.Rounded.Add, contentDescription = "Add")
             }
         }
 

@@ -5,6 +5,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.FetchTypeColumnAdapter
+import tachiyomi.data.JsonObjectColumnAdapter
 import tachiyomi.data.StringListColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
 import tachiyomi.domain.anime.model.Anime
@@ -135,6 +136,9 @@ class AnimeRepositoryImpl(
                 backgroundUrl = anime.backgroundUrl,
                 backgroundLastModified = anime.backgroundLastModified,
                 castMembers = anime.cast?.let(tachiyomi.data.CreditListColumnAdapter::encode),
+                // ANZ -->
+                memo = anime.memo,
+                // ANZ <--
             )
             animesQueries.selectLastInsertedRowId()
         }
@@ -194,6 +198,9 @@ class AnimeRepositoryImpl(
                     backgroundUrl = value.backgroundUrl,
                     backgroundLastModified = value.backgroundLastModified,
                     castMembers = value.cast?.let(tachiyomi.data.CreditListColumnAdapter::encode),
+                    // ANZ -->
+                    memo = value.memo?.let(JsonObjectColumnAdapter::encode),
+                    // ANZ <--
                 )
             }
         }

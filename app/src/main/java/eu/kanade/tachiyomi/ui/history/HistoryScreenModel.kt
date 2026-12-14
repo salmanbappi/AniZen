@@ -37,6 +37,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 // ANZ -->
+import eu.kanade.domain.anime.interactor.UpdateAnime
 import tachiyomi.domain.episode.interactor.GetEpisodesByAnimeId
 // ANZ <--
 import tachiyomi.domain.episode.model.Episode
@@ -57,6 +58,7 @@ class HistoryScreenModel(
     // ANZ -->
     private val historyPreferences: HistoryPreferences = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
+    private val updateAnime: UpdateAnime = Injekt.get(),
     // ANZ <--
 ) : StateScreenModel<HistoryScreenModel.State>(State()) {
 
@@ -218,6 +220,12 @@ class HistoryScreenModel(
     // ANZ -->
     fun showFilterDialog() {
         setDialog(Dialog.FilterSheet)
+    }
+
+    fun addFavorite(animeId: Long) {
+        screenModelScope.launchIO {
+            updateAnime.awaitUpdateFavorite(animeId, true)
+        }
     }
     // ANZ <--
 

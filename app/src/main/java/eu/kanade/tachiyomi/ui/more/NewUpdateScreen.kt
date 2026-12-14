@@ -25,7 +25,14 @@ class NewUpdateScreen(
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val changelogInfoNoChecksum = remember {
-            changelogInfo.replace("""---(\R|.)*Checksums(\R|.)*""".toRegex(), "")
+            val strippedVersion = versionName.removePrefix("v")
+            changelogInfo
+                .replace("""---(\R|.)*Checksums(\R|.)*""".toRegex(), "")
+                .trimStart()
+                .replace(
+                    Regex("""^#{1,3}\s*v?${Regex.escape(strippedVersion)}[^\r\n]*\R*"""),
+                    "",
+                )
         }
         val screenModel = rememberScreenModel {
             NewUpdateScreenModel(

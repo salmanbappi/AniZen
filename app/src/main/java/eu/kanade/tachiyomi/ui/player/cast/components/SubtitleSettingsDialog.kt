@@ -16,11 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FormatColorFill
-import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.LineStyle
 import androidx.compose.material.icons.filled.Opacity
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -47,6 +44,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.FormatColorFill
+import mihon.icons.materialsymbols.rounded.FormatSize
+import mihon.icons.materialsymbols.rounded.Palette
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -82,7 +83,7 @@ fun SubtitleSettingsDialog(
             ) {
                 SettingSection(
                     title = stringResource(AMR.strings.cast_subtitle_font_size),
-                    icon = Icons.Default.FormatSize,
+                    icon = MaterialSymbols.Rounded.FormatSize,
                 ) {
                     Column {
                         Text(
@@ -105,7 +106,7 @@ fun SubtitleSettingsDialog(
                 }
                 SettingSection(
                     title = stringResource(AMR.strings.cast_subtitle_text_color),
-                    icon = Icons.Default.Palette,
+                    icon = MaterialSymbols.Rounded.Palette,
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -125,7 +126,7 @@ fun SubtitleSettingsDialog(
                 // Background Color Section
                 SettingSection(
                     title = stringResource(AMR.strings.cast_subtitle_background),
-                    icon = Icons.Default.FormatColorFill,
+                    icon = MaterialSymbols.Rounded.FormatColorFill,
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

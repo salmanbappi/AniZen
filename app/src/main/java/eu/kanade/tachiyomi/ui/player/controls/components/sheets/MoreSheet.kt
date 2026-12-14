@@ -36,11 +36,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardAlt
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -77,6 +72,11 @@ import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.AudioChannels
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.Timer
+import mihon.icons.materialsymbols.rounded.Tune
+import mihon.icons.materialsymbols.roundedfilled.KeyboardAlt
 import tachiyomi.domain.custombuttons.model.CustomButton
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
@@ -138,7 +138,7 @@ fun MoreSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
                         ) {
-                            Icon(imageVector = Icons.Outlined.Timer, contentDescription = null)
+                            Icon(imageVector = MaterialSymbols.Rounded.Timer, contentDescription = null)
                             Text(
                                 text =
                                 if (remainingTime == 0) {
@@ -164,7 +164,7 @@ fun MoreSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
                         ) {
-                            Icon(imageVector = Icons.Default.Tune, contentDescription = null)
+                            Icon(imageVector = MaterialSymbols.Rounded.Tune, contentDescription = null)
                             Text(text = stringResource(MR.strings.player_sheets_filters_title))
                         }
                     }
@@ -413,9 +413,9 @@ fun TimePickerDialog(
                             imageVector = if (currentLayoutType ==
                                 0
                             ) {
-                                Icons.Outlined.Schedule
+                                MaterialSymbols.Rounded.Schedule
                             } else {
-                                Icons.Default.KeyboardAlt
+                                MaterialSymbols.RoundedFilled.KeyboardAlt
                             },
                             contentDescription = null,
                         )

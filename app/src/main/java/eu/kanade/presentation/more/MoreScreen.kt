@@ -11,18 +11,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.GetApp
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.QueryStats
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -31,10 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -46,10 +32,21 @@ import eu.kanade.presentation.more.components.MoreItem
 import eu.kanade.presentation.more.components.MoreSection
 import eu.kanade.presentation.more.settings.screen.ai.AiAssistantScreen
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.automirroredrounded.Label
+import mihon.icons.materialsymbols.rounded.CloudOff
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Eyeglasses2
+import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.QueryStats
+import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.Storage
+import mihon.icons.materialsymbols.rounded.Terminal
+import mihon.icons.materialsymbols.rounded.VideoSettings
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
@@ -114,28 +111,28 @@ fun MoreScreen(
                 // ANZ <--
             ) {
                 item {
-                    LogoHeader()
+                    // ANZ -->
+                    LogoHeader(showDivider = !useContainer)
+                    // ANZ <--
                 }
-
-                // ANZ -->
-                if (!useContainer) {
-                    item { HorizontalDivider() }
-                }
-                // ANZ <--
 
                 item {
                     MoreSection(title = "Preferences", useContainer = useContainer) {
                         SwitchPreferenceWidget(
                             title = stringResource(MR.strings.label_downloaded_only),
                             subtitle = stringResource(MR.strings.downloaded_only_summary),
-                            icon = Icons.Outlined.CloudOff,
+                            // ANZ -->
+                            icon = MaterialSymbols.Rounded.CloudOff,
+                            // ANZ <--
                             checked = downloadedOnly,
                             onCheckedChanged = onDownloadedOnlyChange,
                         )
                         SwitchPreferenceWidget(
                             title = stringResource(MR.strings.pref_incognito_mode),
                             subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
-                            icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
+                            // ANZ -->
+                            icon = MaterialSymbols.Rounded.Eyeglasses2,
+                            // ANZ <--
                             checked = incognitoMode,
                             onCheckedChanged = onIncognitoModeChange,
                         )
@@ -176,29 +173,37 @@ fun MoreScreen(
                                     )
                                 }
                             },
-                            icon = Icons.Outlined.GetApp,
+                            // ANZ -->
+                            icon = MaterialSymbols.Rounded.Download,
+                            // ANZ <--
                             onClick = onClickDownloadQueue,
                         )
                         MoreItem(
                             title = stringResource(MR.strings.general_categories),
-                            icon = Icons.AutoMirrored.Outlined.Label,
+                            // ANZ -->
+                            icon = MaterialSymbols.AutoMirroredRounded.Label,
+                            // ANZ <--
                             onClick = onClickCategories,
                         )
                         MoreItem(
                             title = stringResource(MR.strings.label_stats),
-                            icon = Icons.Outlined.QueryStats,
+                            // ANZ -->
+                            icon = MaterialSymbols.Rounded.QueryStats,
+                            // ANZ <--
                             onClick = onClickStats,
                         )
                         MoreItem(
                             title = stringResource(SYMR.strings.option_label_library_update_errors),
-                            icon = Icons.Outlined.Info,
+                            // ANZ -->
+                            icon = MaterialSymbols.Rounded.Info,
+                            // ANZ <--
                             onClick = onClickLibraryUpdateErrors,
                         )
                         // ANZ -->
                         if (!useContainer) {
                             MoreItem(
                                 title = stringResource(MR.strings.label_data_storage),
-                                icon = Icons.Outlined.Storage,
+                                icon = MaterialSymbols.Rounded.Storage,
                                 onClick = onClickDataAndStorage,
                             )
                         }
@@ -216,7 +221,7 @@ fun MoreScreen(
                             MoreItem(
                                 title = "App Diagnostics",
                                 subtitle = "Automated troubleshooting and AI insights",
-                                icon = Icons.Default.Terminal,
+                                icon = MaterialSymbols.Rounded.Terminal,
                                 onClick = { navigator.push(AiAssistantScreen()) },
                             )
                         }
@@ -255,19 +260,18 @@ fun MoreScreen(
                         if (useContainer) {
                             MoreItem(
                                 title = stringResource(MR.strings.label_data_storage),
-                                icon = Icons.Outlined.Storage,
+                                icon = MaterialSymbols.Rounded.Storage,
                                 onClick = onClickDataAndStorage,
                             )
                         }
-                        // ANZ <--
                         MoreItem(
                             title = stringResource(MR.strings.label_settings),
-                            icon = Icons.Outlined.Settings,
+                            icon = MaterialSymbols.Rounded.Settings,
                             onClick = onClickSettings,
                         )
                         MoreItem(
                             title = stringResource(MR.strings.label_player_settings),
-                            icon = Icons.Outlined.VideoSettings,
+                            icon = MaterialSymbols.Rounded.VideoSettings,
                             onClick = onClickPlayerSettings,
                         )
                     }
@@ -281,19 +285,15 @@ fun MoreScreen(
                     MoreSection(title = "Support", useContainer = useContainer) {
                         MoreItem(
                             title = stringResource(MR.strings.pref_category_about),
-                            icon = Icons.Outlined.Info,
+                            icon = MaterialSymbols.Rounded.Info,
                             onClick = onClickAbout,
                         )
                         MoreItem(
                             title = stringResource(MR.strings.label_help),
-                            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                            icon = MaterialSymbols.AutoMirroredRounded.Help,
                             onClick = { uriHandler.openUri(Constants.URL_HELP) },
                         )
-                        MoreItem(
-                            title = stringResource(MR.strings.label_sponsor_me),
-                            icon = Icons.Outlined.Favorite,
-                            onClick = { uriHandler.openUri("https://www.patreon.com/10625779/join") },
-                        )
+                        // ANZ <--
                     }
                 }
             }

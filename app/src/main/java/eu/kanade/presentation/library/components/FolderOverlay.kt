@@ -18,12 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +40,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.collections.immutable.toImmutableList
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.FilterList
 import tachiyomi.domain.library.model.LibraryFolder
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -197,7 +197,7 @@ fun FolderOverlay(
                             if (selectedItems.isNotEmpty()) {
                                 IconButton(onClick = { selectedItems = emptySet() }) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Close,
+                                        imageVector = MaterialSymbols.Rounded.Close,
                                         contentDescription = "Clear",
                                     )
                                 }
@@ -208,14 +208,14 @@ fun FolderOverlay(
                                 )
                                 IconButton(onClick = { selectedItems = items.map { it.libraryAnime.id }.toSet() }) {
                                     Icon(
-                                        imageVector = Icons.Outlined.FilterList, // Replace with "Select All" if available
+                                        imageVector = MaterialSymbols.Rounded.FilterList, // Replace with "Select All" if available
                                         contentDescription = "Select all",
                                     )
                                 }
                             } else {
                                 IconButton(onClick = onDismiss) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                                         contentDescription = "Back",
                                     )
                                 }
@@ -228,14 +228,14 @@ fun FolderOverlay(
                                 )
                                 IconButton(onClick = { showRenameDialog = true }) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Edit,
+                                        imageVector = MaterialSymbols.Rounded.Edit,
                                         contentDescription = "Rename folder",
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
                                 IconButton(onClick = { showDeleteDialog = true }) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Delete,
+                                        imageVector = MaterialSymbols.Rounded.Delete,
                                         contentDescription = "Delete folder",
                                         tint = MaterialTheme.colorScheme.error,
                                     )
@@ -243,7 +243,7 @@ fun FolderOverlay(
                                 if (onClickFilter != null) {
                                     IconButton(onClick = onClickFilter) {
                                         Icon(
-                                            imageVector = Icons.Outlined.FilterList,
+                                            imageVector = MaterialSymbols.Rounded.FilterList,
                                             contentDescription = "Filter, Sort, Display, Group",
                                             tint = MaterialTheme.colorScheme.primary,
                                         )

@@ -5,6 +5,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.DatabaseHandler
+import tachiyomi.data.JsonObjectColumnAdapter
 import tachiyomi.domain.episode.model.Episode
 import tachiyomi.domain.episode.model.EpisodeUpdate
 import tachiyomi.domain.episode.repository.EpisodeRepository
@@ -36,6 +37,9 @@ class EpisodeRepositoryImpl(
                         episode.summary,
                         episode.previewUrl,
                         episode.version,
+                        // ANZ -->
+                        episode.memo,
+                        // ANZ <--
                     )
                     val lastInsertId = episodesQueries.selectLastInsertedRowId().executeAsOne()
                     episode.copy(id = lastInsertId)
@@ -79,6 +83,9 @@ class EpisodeRepositoryImpl(
                     episodeId = episodeUpdate.id,
                     version = episodeUpdate.version,
                     isSyncing = 0,
+                    // ANZ -->
+                    memo = episodeUpdate.memo?.let(JsonObjectColumnAdapter::encode),
+                    // ANZ <--
                 )
             }
         }

@@ -18,14 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +57,14 @@ import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import kotlinx.collections.immutable.ImmutableList
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Block
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.roundedfilled.Lock
+import mihon.icons.materialsymbols.roundedfilled.Warning
 import kotlin.coroutines.cancellation.CancellationException
 
 // ANZ -->
@@ -103,7 +104,7 @@ fun CommentAnilistAuthCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            imageVector = Icons.Outlined.Lock,
+            imageVector = MaterialSymbols.RoundedFilled.Lock,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(36.dp),
@@ -265,12 +266,12 @@ fun CommentFilterDialog(
                         onValueChange = { episodeQuery = it },
                         singleLine = true,
                         placeholder = { Text("Filter episode number or title") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        leadingIcon = { Icon(MaterialSymbols.Rounded.Search, contentDescription = null) },
                         // ANZ -->
                         trailingIcon = {
                             if (episodeQuery.isNotEmpty()) {
                                 IconButton(onClick = { episodeQuery = "" }) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Clear episode search")
+                                    Icon(MaterialSymbols.Rounded.Close, contentDescription = "Clear episode search")
                                 }
                             }
                         },
@@ -430,7 +431,7 @@ fun CommentMediaPickerDialog(
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                    Icon(MaterialSymbols.Rounded.Close, contentDescription = "Clear search")
                                 }
                             }
                         },
@@ -484,7 +485,7 @@ fun CommentMediaPickerDialog(
                                 )
                                 Button(onClick = triggerSearch) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Refresh,
+                                        imageVector = MaterialSymbols.Rounded.Refresh,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -598,7 +599,7 @@ fun CommentPreSubmitWarningDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                imageVector = if (isBlocked) Icons.Outlined.Block else Icons.Outlined.WarningAmber,
+                imageVector = if (isBlocked) MaterialSymbols.Rounded.Block else MaterialSymbols.RoundedFilled.Warning,
                 contentDescription = null,
                 tint = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
             )
@@ -671,7 +672,7 @@ fun CommentDeleteDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                imageVector = Icons.Outlined.DeleteOutline,
+                imageVector = MaterialSymbols.Rounded.Delete,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
             )
@@ -743,7 +744,7 @@ fun CommentBanDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                imageVector = Icons.Outlined.Block,
+                imageVector = MaterialSymbols.Rounded.Block,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
             )

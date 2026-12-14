@@ -20,23 +20,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.CastConnected
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Forward30
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay30
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -85,6 +71,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import logcat.LogPriority
 import logcat.logcat
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ArrowDownward
+import mihon.icons.materialsymbols.rounded.ArrowUpward
+import mihon.icons.materialsymbols.rounded.Cast
+import mihon.icons.materialsymbols.rounded.CastConnected
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.SkipNext
+import mihon.icons.materialsymbols.rounded.SkipPrevious
+import mihon.icons.materialsymbols.rounded.Subtitles
+import mihon.icons.materialsymbols.roundedfilled.Pause
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.materialsymbols.roundedfilled.VolumeDown
+import mihon.icons.materialsymbols.roundedfilled.VolumeOff
+import mihon.icons.materialsymbols.roundedfilled.VolumeUp
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.concurrent.TimeUnit
@@ -205,7 +206,7 @@ fun ExpandedControllerScreen(
                         onClick = { showSubtitleSettings = true },
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
+                            imageVector = MaterialSymbols.Rounded.Settings,
                             contentDescription = stringResource(AMR.strings.cast_subtitle_settings),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
@@ -217,9 +218,9 @@ fun ExpandedControllerScreen(
                         val isConnected = castContext.sessionManager.currentCastSession?.isConnected == true
                         Icon(
                             imageVector = if (isConnected) {
-                                Icons.Default.CastConnected
+                                MaterialSymbols.Rounded.CastConnected
                             } else {
-                                Icons.Default.Cast
+                                MaterialSymbols.Rounded.Cast
                             },
                             contentDescription = "Cast",
                             tint = MaterialTheme.colorScheme.onSurface.copy(
@@ -360,7 +361,7 @@ fun ExpandedControllerScreen(
                             ),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.SkipPrevious,
+                                imageVector = MaterialSymbols.Rounded.SkipPrevious,
                                 contentDescription = stringResource(AMR.strings.cast_previous_video),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -386,7 +387,7 @@ fun ExpandedControllerScreen(
                             modifier = Modifier.size(56.dp),
                         ) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPlaying) MaterialSymbols.RoundedFilled.Pause else MaterialSymbols.RoundedFilled.PlayArrow,
                                 contentDescription = if (isPlaying) {
                                     stringResource(AMR.strings.cast_pause)
                                 } else {
@@ -432,7 +433,7 @@ fun ExpandedControllerScreen(
                             ),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.SkipNext,
+                                imageVector = MaterialSymbols.Rounded.SkipNext,
                                 contentDescription = stringResource(AMR.strings.cast_next_video),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -466,7 +467,7 @@ fun ExpandedControllerScreen(
                             ),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Subtitles,
+                                imageVector = MaterialSymbols.Rounded.Subtitles,
                                 contentDescription = stringResource(AMR.strings.cast_tracks),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -559,7 +560,7 @@ fun ExpandedControllerScreen(
                             Text("${speed}x")
                             if (speed == currentSpeed) {
                                 Icon(
-                                    imageVector = Icons.Default.Check,
+                                    imageVector = MaterialSymbols.Rounded.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
@@ -609,9 +610,9 @@ private fun VolumeControl(
             ) {
                 Icon(
                     imageVector = when {
-                        volume == 0f -> Icons.AutoMirrored.Filled.VolumeOff
-                        volume < 0.5f -> Icons.AutoMirrored.Filled.VolumeDown
-                        else -> Icons.AutoMirrored.Filled.VolumeUp
+                        volume == 0f -> MaterialSymbols.RoundedFilled.VolumeOff
+                        volume < 0.5f -> MaterialSymbols.RoundedFilled.VolumeDown
+                        else -> MaterialSymbols.RoundedFilled.VolumeUp
                     },
                     contentDescription = stringResource(AMR.strings.cast_volume),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -647,7 +648,7 @@ private fun VolumeControl(
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.VolumeDown,
+                                    imageVector = MaterialSymbols.RoundedFilled.VolumeDown,
                                     contentDescription = stringResource(AMR.strings.cast_volume_down),
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -682,7 +683,7 @@ private fun VolumeControl(
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                    imageVector = MaterialSymbols.RoundedFilled.VolumeUp,
                                     contentDescription = stringResource(AMR.strings.cast_volume_up),
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -823,7 +824,7 @@ private fun ExpandedControllerQueueItem(
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ArrowUpward,
+                        imageVector = MaterialSymbols.Rounded.ArrowUpward,
                         contentDescription = "",
                         tint = if (currentIndex > 0) {
                             MaterialTheme.colorScheme.primary
@@ -838,7 +839,7 @@ private fun ExpandedControllerQueueItem(
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ArrowDownward,
+                        imageVector = MaterialSymbols.Rounded.ArrowDownward,
                         contentDescription = "",
                         tint = if (currentIndex < totalItems - 1) {
                             MaterialTheme.colorScheme.primary
@@ -1056,7 +1057,7 @@ private fun TrackItem(
         )
         if (isSelected) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = MaterialSymbols.Rounded.Check,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )

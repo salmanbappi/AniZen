@@ -1,0 +1,4 @@
+-- ANZ -->
+ALTER TABLE animes ADD COLUMN memo TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE episodes ADD COLUMN memo TEXT NOT NULL DEFAULT '{}';
+-- ANZ <--

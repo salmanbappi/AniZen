@@ -6,12 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.ArrowDropUp
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
@@ -23,6 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ArrowDropDown
+import mihon.icons.materialsymbols.rounded.ArrowDropUp
+import mihon.icons.materialsymbols.rounded.Code
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Star
 import tachiyomi.domain.custombuttons.model.CustomButton
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
@@ -55,7 +56,7 @@ fun CustomButtonListItem(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(imageVector = Icons.Outlined.Code, contentDescription = null)
+            Icon(imageVector = MaterialSymbols.Rounded.Code, contentDescription = null)
             Text(
                 text = customButton.name,
                 modifier = Modifier
@@ -79,18 +80,18 @@ fun CustomButtonListItem(
                 onClick = { onMoveUp(customButton) },
                 enabled = canMoveUp,
             ) {
-                Icon(imageVector = Icons.Outlined.ArrowDropUp, contentDescription = null)
+                Icon(imageVector = MaterialSymbols.Rounded.ArrowDropUp, contentDescription = null)
             }
             IconButton(
                 onClick = { onMoveDown(customButton) },
                 enabled = canMoveDown,
             ) {
-                Icon(imageVector = Icons.Outlined.ArrowDropDown, contentDescription = null)
+                Icon(imageVector = MaterialSymbols.Rounded.ArrowDropDown, contentDescription = null)
             }
             Spacer(modifier = Modifier.weight(1f))
 
             val starColor = Color(0xFFFDD835)
-            val starImage = if (isFavorite) Icons.Outlined.Star else Icons.Outlined.StarOutline
+            val starImage = if (isFavorite) MaterialSymbols.Rounded.Star else Icons.Outlined.StarOutline
             IconButton(onClick = onTogglePrimary) {
                 Icon(
                     imageVector = starImage,
@@ -100,13 +101,13 @@ fun CustomButtonListItem(
             }
             IconButton(onClick = onEdit) {
                 Icon(
-                    imageVector = Icons.Outlined.Edit,
+                    imageVector = MaterialSymbols.Rounded.Edit,
                     contentDescription = stringResource(MR.strings.action_edit),
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(
-                    imageVector = Icons.Outlined.Delete,
+                    imageVector = MaterialSymbols.Rounded.Delete,
                     contentDescription = stringResource(MR.strings.action_delete),
                 )
             }

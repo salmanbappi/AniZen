@@ -7,10 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +25,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 
 // ANZ -->
 val LocalMoreUseContainer = compositionLocalOf { true }
@@ -94,6 +95,7 @@ fun MoreItem(
             // ANZ -->
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (useContainer) Modifier else Modifier.sizeIn(minHeight = 56.dp))
                 .padding(horizontal = 16.dp, vertical = if (useContainer) 12.dp else 16.dp),
             // ANZ <--
             verticalAlignment = Alignment.CenterVertically,
@@ -121,8 +123,15 @@ fun MoreItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
                     // ANZ -->
+                    style = if (useContainer) {
+                        MaterialTheme.typography.bodyLarge
+                    } else {
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Normal,
+                        )
+                    },
                     color = if (useContainer) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     // ANZ <--
                 )
@@ -130,7 +139,7 @@ fun MoreItem(
                     Text(
                         text = subtitle,
                         // ANZ -->
-                        style = if (useContainer) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (useContainer) 0.6f else 0.78f),
                         // ANZ <--
                     )
@@ -139,7 +148,7 @@ fun MoreItem(
             // ANZ -->
             if (useContainer) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    imageVector = MaterialSymbols.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 )

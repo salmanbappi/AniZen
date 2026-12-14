@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -19,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import eu.kanade.presentation.more.settings.screen.player.editor.EditorListType
 import kotlinx.collections.immutable.ImmutableList
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.ArrowDropDown
+import mihon.icons.materialsymbols.rounded.ArrowDropUp
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -42,7 +42,7 @@ fun EditorTypeDropDown(
                 },
             ) {
                 Text(text = stringResource(type.stringRes))
-                Icon(if (isDropDownExpanded.value) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null)
+                Icon(if (isDropDownExpanded.value) MaterialSymbols.Rounded.ArrowDropUp else MaterialSymbols.Rounded.ArrowDropDown, null)
             }
 
             DropdownMenu(

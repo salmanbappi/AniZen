@@ -25,6 +25,9 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.map
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Extension
+import mihon.icons.materialsymbols.rounded.FilterList
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -65,10 +68,16 @@ fun extensionsTab(
                             ExtensionFilterScreen(),
                         )
                     },
+                    // ANZ -->
+                    icon = MaterialSymbols.Rounded.FilterList,
+                    // ANZ <--
                 ),
                 AppBar.OverflowAction(
                     title = labelExtensionRepos,
                     onClick = { navigator.push(ExtensionReposScreen()) },
+                    // ANZ -->
+                    icon = MaterialSymbols.Rounded.Extension,
+                    // ANZ <--
                 ),
             ),
             content = { contentPadding, _ ->

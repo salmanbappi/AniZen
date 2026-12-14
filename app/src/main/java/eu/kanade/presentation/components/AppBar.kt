@@ -1,5 +1,9 @@
 package eu.kanade.presentation.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -17,12 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -61,6 +63,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
@@ -143,7 +151,9 @@ fun AppBar(
                 if (isActionMode) {
                     IconButton(onClick = onCancelActionMode) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            // ANZ -->
+                            imageVector = MaterialSymbols.Rounded.Close,
+                            // ANZ <--
                             contentDescription = stringResource(MR.strings.action_cancel),
                         )
                     }
@@ -245,7 +255,11 @@ fun AppBarActions(
         }
     }
 
-    val overflowActions = actions.filterIsInstance<AppBar.OverflowAction>()
+    // ANZ -->
+    val overflowActions = actions.filter { it is AppBar.OverflowAction || it is AppBar.OverflowSeparator }
+    val overflowScope = rememberCoroutineScope()
+    val overflowJumpOffsetDp = remember { Animatable(0f) }
+    // ANZ <--
     if (overflowActions.isNotEmpty()) {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -257,10 +271,33 @@ fun AppBarActions(
             state = rememberTooltipState(),
         ) {
             IconButton(
-                onClick = { showMenu = !showMenu },
+                // ANZ -->
+                onClick = {
+                    showMenu = !showMenu
+                    overflowScope.launch {
+                        overflowJumpOffsetDp.snapTo(0f)
+                        overflowJumpOffsetDp.animateTo(
+                            targetValue = -6f,
+                            animationSpec = tween(durationMillis = 90),
+                        )
+                        overflowJumpOffsetDp.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        )
+                    }
+                },
+                // ANZ <--
             ) {
                 Icon(
-                    Icons.Outlined.MoreVert,
+                    // ANZ -->
+                    MaterialSymbols.Rounded.MoreVert,
+                    modifier = Modifier.graphicsLayer {
+                        translationY = overflowJumpOffsetDp.value.dp.toPx()
+                    },
+                    // ANZ <--
                     contentDescription = stringResource(MR.strings.action_menu_overflow_description),
                 )
             }
@@ -268,17 +305,38 @@ fun AppBarActions(
 
         DropdownMenu(
             expanded = showMenu,
+            // ANZ -->
+            shape = RoundedCornerShape(14.dp),
+            // ANZ <--
             onDismissRequest = { showMenu = false },
         ) {
-            overflowActions.forEach {
-                DropdownMenuItem(
-                    onClick = {
-                        it.onClick()
-                        showMenu = false
-                    },
-                    text = { Text(it.title, fontWeight = FontWeight.Normal) },
-                )
+            // ANZ -->
+            overflowActions.forEach { action ->
+                when (action) {
+                    is AppBar.OverflowAction -> {
+                        DropdownMenuItem(
+                            onClick = {
+                                action.onClick()
+                                showMenu = false
+                            },
+                            leadingIcon = action.icon?.let { icon ->
+                                {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            text = { Text(action.title, fontWeight = FontWeight.Normal) },
+                        )
+                    }
+                    AppBar.OverflowSeparator -> {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 10.dp))
+                    }
+                    else -> Unit
+                }
             }
+            // ANZ <--
         }
     }
 }
@@ -387,7 +445,9 @@ fun SearchToolbar(
                 if (searchEnabled) {
                     IconButton(onClick = { onChangeSearchQuery("") }) {
                         Icon(
-                            Icons.Outlined.Search,
+                            // ANZ -->
+                            MaterialSymbols.Rounded.Search,
+                            // ANZ <--
                             contentDescription = stringResource(MR.strings.action_search),
                         )
                     }
@@ -400,7 +460,9 @@ fun SearchToolbar(
                     },
                 ) {
                     Icon(
-                        Icons.Outlined.Close,
+                        // ANZ -->
+                        MaterialSymbols.Rounded.Close,
+                        // ANZ <--
                         contentDescription = stringResource(MR.strings.action_reset),
                     )
                 }
@@ -416,7 +478,9 @@ fun SearchToolbar(
 fun UpIcon(
     navigationIcon: ImageVector? = null,
 ) {
-    val icon = navigationIcon ?: Icons.AutoMirrored.Outlined.ArrowBack
+    // ANZ -->
+    val icon = navigationIcon ?: MaterialSymbols.AutoMirroredRounded.ArrowBack
+    // ANZ <--
     Icon(
         imageVector = icon,
         contentDescription = stringResource(MR.strings.action_webview_back),
@@ -464,5 +528,12 @@ sealed interface AppBar {
     data class OverflowAction(
         val title: String,
         val onClick: () -> Unit,
+        // ANZ -->
+        val icon: ImageVector? = null,
+        // ANZ <--
     ) : AppBarAction
+
+    // ANZ -->
+    data object OverflowSeparator : AppBarAction
+    // ANZ <--
 }

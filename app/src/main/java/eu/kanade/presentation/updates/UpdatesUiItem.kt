@@ -22,9 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.ZeroCornerSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +53,9 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import eu.kanade.tachiyomi.ui.updates.UpdatesScreenModel
 import eu.kanade.tachiyomi.ui.updates.groupByDateAndAnime
 import eu.kanade.tachiyomi.util.lang.formatTime
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.Bookmark
+import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ListGroupHeader
@@ -326,7 +326,7 @@ private fun UpdatesUiItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!update.seen) {
                     Icon(
-                        imageVector = Icons.Filled.Circle,
+                        imageVector = MaterialSymbols.RoundedFilled.Circle,
                         contentDescription = stringResource(MR.strings.unseen),
                         modifier = Modifier
                             .height(8.dp)
@@ -336,7 +336,9 @@ private fun UpdatesUiItem(
                 }
                 if (update.bookmark) {
                     Icon(
-                        imageVector = Icons.Filled.CheckCircle,
+                        // ANZ -->
+                        imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                        // ANZ <--
                         contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                         modifier = Modifier
                             .size(MaterialTheme.typography.bodySmall.fontSize.value.dp)

@@ -28,11 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,6 +62,11 @@ import coil3.request.crossfade
 import eu.kanade.tachiyomi.animesource.model.Credit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Person
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Share
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.presentation.core.util.clickableNoIndication
 import uy.kohesive.injekt.Injekt
@@ -260,7 +260,7 @@ private fun CreditPageContent(
                 } catch (_: Exception) {}
             }) {
                 Icon(
-                    imageVector = Icons.Outlined.Share,
+                    imageVector = MaterialSymbols.Rounded.Share,
                     contentDescription = "Share",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
@@ -268,7 +268,7 @@ private fun CreditPageContent(
 
             IconButton(onClick = { dismissWithAnimation() }) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = MaterialSymbols.Rounded.Close,
                     contentDescription = "Close",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
@@ -301,7 +301,7 @@ private fun CreditPageContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Person,
+                    imageVector = MaterialSymbols.Rounded.Person,
                     contentDescription = null,
                     modifier = Modifier.size(64.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -445,7 +445,7 @@ private fun CreditPageContent(
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Language,
+                    imageVector = MaterialSymbols.Rounded.Public,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
@@ -465,7 +465,7 @@ private fun CreditPageContent(
             shape = RoundedCornerShape(12.dp),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Language,
+                imageVector = MaterialSymbols.Rounded.Public,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )

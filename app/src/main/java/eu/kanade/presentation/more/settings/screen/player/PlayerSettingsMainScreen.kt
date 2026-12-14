@@ -9,15 +9,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Gesture
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Subtitles
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
@@ -47,6 +40,14 @@ import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
 import kotlinx.collections.immutable.persistentListOf
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Code
+import mihon.icons.materialsymbols.rounded.EditNote
+import mihon.icons.materialsymbols.rounded.Gesture
+import mihon.icons.materialsymbols.rounded.Memory
+import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Subtitles
+import mihon.icons.materialsymbols.rounded.Terminal
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -92,7 +93,7 @@ object PlayerSettingsMainScreen : Screen() {
                             persistentListOf(
                                 AppBar.Action(
                                     title = stringResource(MR.strings.action_search),
-                                    icon = Icons.Outlined.Search,
+                                    icon = MaterialSymbols.Rounded.Search,
                                     onClick = { navigator.navigate(SettingsSearchScreen(true), twoPane) },
                                 ),
                             ),
@@ -191,19 +192,19 @@ object PlayerSettingsMainScreen : Screen() {
         Item(
             titleRes = MR.strings.pref_player_gestures,
             subtitleRes = MR.strings.pref_player_gestures_summary,
-            icon = Icons.Outlined.Gesture,
+            icon = MaterialSymbols.Rounded.Gesture,
             screen = PlayerSettingsGesturesScreen,
         ),
         Item(
             titleRes = MR.strings.pref_player_decoder,
             subtitleRes = MR.strings.pref_player_decoder_summary,
-            icon = Icons.Outlined.Memory,
+            icon = MaterialSymbols.Rounded.Memory,
             screen = PlayerSettingsDecoderScreen,
         ),
         Item(
             titleRes = MR.strings.pref_player_subtitle,
             subtitleRes = MR.strings.pref_player_subtitle_summary,
-            icon = Icons.Outlined.Subtitles,
+            icon = MaterialSymbols.Rounded.Subtitles,
             screen = PlayerSettingsSubtitleScreen,
         ),
         Item(
@@ -215,19 +216,19 @@ object PlayerSettingsMainScreen : Screen() {
         Item(
             titleRes = MR.strings.pref_player_custom_button,
             subtitleRes = MR.strings.pref_player_custom_button_summary,
-            icon = Icons.Outlined.Terminal,
+            icon = MaterialSymbols.Rounded.Terminal,
             screen = PlayerSettingsCustomButtonScreen,
         ),
         Item(
             titleRes = MR.strings.pref_player_editor,
             subtitleRes = MR.strings.pref_player_editor_summary,
-            icon = Icons.Outlined.EditNote,
+            icon = MaterialSymbols.Rounded.EditNote,
             screen = PlayerSettingsEditorScreen,
         ),
         Item(
             titleRes = MR.strings.pref_player_advanced,
             subtitleRes = MR.strings.pref_player_advanced_summary,
-            icon = Icons.Outlined.Code,
+            icon = MaterialSymbols.Rounded.Code,
             screen = PlayerSettingsAdvancedScreen,
         ),
     )

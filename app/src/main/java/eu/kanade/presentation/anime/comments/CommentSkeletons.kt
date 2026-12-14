@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +38,9 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.Refresh
 
 private const val SHIMMER_DURATION_MS = 1150
 private const val SHIMMER_TARGET_OFFSET = 900f
@@ -214,7 +214,7 @@ fun CommentLoadMoreErrorFooter(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
+                imageVector = MaterialSymbols.Rounded.Error,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(18.dp),
@@ -236,7 +236,7 @@ fun CommentLoadMoreErrorFooter(
                 ),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Refresh,
+                    imageVector = MaterialSymbols.Rounded.Refresh,
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
                 )

@@ -18,12 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,7 +50,9 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import sh.calvin.reorderable.*
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.domain.ui.model.NavBehavior
 import eu.kanade.domain.ui.model.NavConfig
 import eu.kanade.domain.ui.model.NavConfigSerializer
@@ -82,10 +80,119 @@ import tachiyomi.presentation.core.util.plus
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.DragHandle
+import mihon.icons.materialsymbols.rounded.RestartAlt
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 
 class NavigationSettingsScreen(
     private val initialLayoutData: String? = null,
-) : Screen() {
+) : Screen(), SearchableSettings {
+
+    // ANZ -->
+    @Composable
+    @ReadOnlyComposable
+    override fun getTitleRes(): StringResource = MR.strings.pref_bottom_nav_settings
+
+    @Composable
+    override fun getPreferences(): List<Preference> {
+        val uiPreferences = remember { Injekt.get<UiPreferences>() }
+        val adaptiveNavEnabled by uiPreferences.adaptiveNavEnabled().collectAsStatePref()
+        val timeRule by uiPreferences.adaptiveTimeRule().collectAsStatePref()
+        val formatHour = { h: Int ->
+            when (h) {
+                0 -> "12 AM"
+                12 -> "12 PM"
+                in 1..11 -> "$h AM"
+                else -> "${h - 12} PM"
+            }
+        }
+        val hoursMap = remember { (0..23).associateWith { formatHour(it) }.toImmutableMap() }
+
+        return listOf(
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_behavior),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.ListPreference(
+                        pref = uiPreferences.navLabelVisibility(),
+                        title = stringResource(MR.strings.pref_bottom_nav_style),
+                        entries = NavLabelVisibility.entries
+                            .associateWith { stringResource(it.titleRes) }
+                            .toImmutableMap(),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = uiPreferences.hideBottomBarOnScroll(),
+                        title = "Always show nav bar",
+                        subtitle = "Disable hiding the navigation bar when scrolling down",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = uiPreferences.hideTabsCompletely(),
+                        title = "Hide hidden tabs from More",
+                        subtitle = "When enabled, tabs dragged to 'Hidden Tabs' will completely disappear from the app instead of moving into the More menu.",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Feed Settings",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = uiPreferences.showFeedInBrowse(),
+                        title = stringResource(MR.strings.pref_show_feed_in_browse),
+                        subtitle = stringResource(MR.strings.pref_show_feed_in_browse_summary),
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Adaptive Navigation (Beta)",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = uiPreferences.adaptiveNavEnabled(),
+                        title = "Enable Adaptive Navigation",
+                        subtitle = "Allow the app to suggest layout changes based on context.",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = uiPreferences.adaptiveConnectivityRule(),
+                        title = "Offline Suggestions",
+                        subtitle = "Suggest offline layouts when internet connection is lost.",
+                        enabled = adaptiveNavEnabled,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = uiPreferences.adaptiveTimeRule(),
+                        title = "Late-Night Suggestions",
+                        subtitle = "Simplify navigation during late hours.",
+                        enabled = adaptiveNavEnabled,
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        pref = uiPreferences.adaptiveTimeRuleStart(),
+                        title = "Start time",
+                        entries = hoursMap,
+                        enabled = adaptiveNavEnabled && timeRule,
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        pref = uiPreferences.adaptiveTimeRuleEnd(),
+                        title = "End time",
+                        entries = hoursMap,
+                        enabled = adaptiveNavEnabled && timeRule,
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.pref_bottom_nav_settings),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.pref_bottom_nav_visible_tabs),
+                        onClick = {},
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.pref_bottom_nav_hidden_tabs),
+                        onClick = {},
+                    ),
+                ),
+            ),
+        )
+    }
+    // ANZ <--
 
     @Composable
     override fun Content() {
@@ -203,7 +310,7 @@ class NavigationSettingsScreen(
                                 ),
                                 AppBar.Action(
                                     title = stringResource(MR.strings.pref_bottom_nav_reset_layout),
-                                    icon = Icons.Outlined.RestartAlt,
+                                    icon = MaterialSymbols.Rounded.RestartAlt,
                                     onClick = {
                                         Log.d("AniZenNav", "Layout Reset triggered")
                                         uiPreferences.updateNavConfig(NavPresets.DEFAULT)
@@ -509,7 +616,7 @@ class NavigationSettingsScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.DragHandle,
+                            imageVector = MaterialSymbols.Rounded.DragHandle,
                             contentDescription = "Reorder",
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -518,7 +625,7 @@ class NavigationSettingsScreen(
 
                 IconButton(onClick = onToggle, enabled = toggleEnabled) {
                     Icon(
-                        imageVector = if (isVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        imageVector = if (isVisible) MaterialSymbols.RoundedFilled.VisibilityOff else MaterialSymbols.RoundedFilled.Visibility,
                         contentDescription = if (isVisible) "Hide" else "Show",
                         tint = if (toggleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                     )

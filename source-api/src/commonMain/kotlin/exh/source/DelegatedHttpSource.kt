@@ -1,8 +1,14 @@
 package exh.source
 
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.PreferenceScreen
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
+import eu.kanade.tachiyomi.animesource.model.HttpServer
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
+import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
+import eu.kanade.tachiyomi.animesource.model.ThumbnailInfo
 import eu.kanade.tachiyomi.source.model.AnimesPage
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SAnime
@@ -345,6 +351,56 @@ abstract class DelegatedHttpSource(val delegate: HttpSource) : HttpSource(), Con
      * Returns the list of filters for the source.
      */
     override fun getFilterList() = delegate.getFilterList()
+
+    // ANZ -->
+    override fun getHomeUrl(): String {
+        ensureDelegateCompatible()
+        return delegate.getHomeUrl()
+    }
+
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        ensureDelegateCompatible()
+        return delegate.getAnimeEpisodeUpdate(anime, episodes, fetchDetails, fetchEpisodes)
+    }
+
+    override suspend fun getAnimeSeasonUpdate(
+        anime: SAnime,
+        seasons: List<SAnime>,
+        fetchDetails: Boolean,
+        fetchSeasons: Boolean,
+    ): SAnimeSeasonUpdate {
+        ensureDelegateCompatible()
+        return delegate.getAnimeSeasonUpdate(anime, seasons, fetchDetails, fetchSeasons)
+    }
+
+    override fun createHttpServer(): HttpServer? {
+        ensureDelegateCompatible()
+        return delegate.createHttpServer()
+    }
+
+    override suspend fun getVideoThumbnails(video: Video): ThumbnailInfo? {
+        ensureDelegateCompatible()
+        return delegate.getVideoThumbnails(video)
+    }
+
+    override suspend fun getImageTile(url: String): Bitmap? {
+        ensureDelegateCompatible()
+        return delegate.getImageTile(url)
+    }
+
+    override val supportsRelatedAnime: Boolean
+        get() = delegate.supportsRelatedAnime
+
+    override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> {
+        ensureDelegateCompatible()
+        return delegate.getRelatedAnimeList(anime)
+    }
+    // ANZ <--
 
     protected open fun ensureDelegateCompatible() {
         if (versionId != delegate.versionId || lang != delegate.lang) {

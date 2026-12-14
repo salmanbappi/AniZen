@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +25,9 @@ import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Book
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -67,7 +68,7 @@ fun DuplicateAnimeDialog(
 
             TextPreferenceWidget(
                 title = stringResource(MR.strings.action_show_anime),
-                icon = Icons.Outlined.Book,
+                icon = MaterialSymbols.Rounded.Book,
                 onPreferenceClick = {
                     onDismissRequest()
                     onOpenAnime()
@@ -89,7 +90,7 @@ fun DuplicateAnimeDialog(
 
             TextPreferenceWidget(
                 title = stringResource(MR.strings.action_add_anyway),
-                icon = Icons.Outlined.Add,
+                icon = MaterialSymbols.Rounded.Add,
                 onPreferenceClick = {
                     onDismissRequest()
                     onConfirm()

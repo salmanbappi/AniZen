@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Photo
-import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +16,10 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.presentation.player.components.SwitchPreference
 import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.PlayerDialog
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Photo
+import mihon.icons.materialsymbols.rounded.Save
+import mihon.icons.materialsymbols.rounded.Share
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ActionButton
 import tachiyomi.presentation.core.components.material.padding
@@ -55,13 +55,13 @@ fun ScreenshotSheet(
                 ActionButton(
                     modifier = Modifier.weight(1f),
                     title = stringResource(MR.strings.set_as_cover),
-                    icon = Icons.Outlined.Photo,
+                    icon = MaterialSymbols.Rounded.Photo,
                     onClick = { showSetCoverDialog = true },
                 )
                 ActionButton(
                     modifier = Modifier.weight(1f),
                     title = stringResource(MR.strings.action_share),
-                    icon = Icons.Outlined.Share,
+                    icon = MaterialSymbols.Rounded.Share,
                     onClick = {
                         onShare { takeScreenshot(cachePath, showSubtitles)!! }
                     },
@@ -69,7 +69,7 @@ fun ScreenshotSheet(
                 ActionButton(
                     modifier = Modifier.weight(1f),
                     title = stringResource(MR.strings.action_save),
-                    icon = Icons.Outlined.Save,
+                    icon = MaterialSymbols.Rounded.Save,
                     onClick = {
                         onSave { takeScreenshot(cachePath, showSubtitles)!! }
                     },
