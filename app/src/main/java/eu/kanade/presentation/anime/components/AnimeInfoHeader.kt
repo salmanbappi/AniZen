@@ -818,7 +818,9 @@ private fun AnimeContentInfo(
         }
 
         Spacer(modifier = Modifier.width(4.dp))
-        var isRevealed by remember { mutableStateOf(false) }
+        // ANZ -->
+        var isRevealed by remember { mutableStateOf(true) }
+        // ANZ <--
         val displayText = if (isRevealed) {
             sourceName
         } else if (isStubSource) {
