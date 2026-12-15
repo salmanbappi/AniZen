@@ -731,7 +731,9 @@ class Downloader(
         return when {
             isTorrent -> ENGINE_TORRENT
             isExplicitDash -> ENGINE_DASH
-            isExplicitHls -> if (video.ffmpegStreamArgs.isNotEmpty()) ENGINE_DASH else ENGINE_HLS
+            // ANZ -->
+            isExplicitHls -> ENGINE_HLS
+            // ANZ <--
             needsFfmpegMux -> ENGINE_DASH
             else -> ENGINE_NORMAL
         }
