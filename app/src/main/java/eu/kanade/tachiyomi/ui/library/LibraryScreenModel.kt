@@ -775,6 +775,9 @@ class LibraryScreenModel(
             DownloadAction.NEXT_10_EPISODES -> downloadUnseenEpisodes(animes, 10)
             DownloadAction.NEXT_25_EPISODES -> downloadUnseenEpisodes(animes, 25)
             DownloadAction.UNSEEN_EPISODES -> downloadUnseenEpisodes(animes, null)
+            // ANZ -->
+            DownloadAction.BOOKMARKED_EPISODES -> downloadEpisodes(animes, amount = null, onlyUnseen = false) { it.bookmark }
+            // ANZ <--
         }
     }
 
@@ -785,9 +788,23 @@ class LibraryScreenModel(
      * @param amount the amount to queue or null to queue all
      */
     private fun downloadUnseenEpisodes(animes: List<Anime>, amount: Int?) {
+        // ANZ -->
+        downloadEpisodes(animes, amount, onlyUnseen = true) { true }
+    }
+
+    private fun downloadEpisodes(
+        animes: List<Anime>,
+        amount: Int?,
+        onlyUnseen: Boolean,
+        predicate: (Episode) -> Boolean,
+    ) {
+        // ANZ <--
         screenModelScope.launchNonCancellable {
             animes.forEach { anime ->
-                val episodes = getNextEpisodes.await(anime.id)
+                val episodes = getNextEpisodes.await(anime.id, onlyUnseen = onlyUnseen)
+                    // ANZ -->
+                    .filter(predicate)
+                    // ANZ <--
                     .fastFilterNot { episode ->
                         downloadManager.getQueuedDownloadOrNull(episode.id) != null ||
                             downloadManager.isEpisodeDownloaded(

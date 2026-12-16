@@ -159,7 +159,9 @@ class DownloadHolder(private val view: View, val adapter: DownloadAdapter) :
             // Line 4: Engine Identity
             append("\nEngine: ").append(
                 when {
-                    isDash -> "DASH (FFmpeg Adaptive)"
+                    // ANZ -->
+                    isDash -> "FFmpeg (Adaptive)"
+                    // ANZ <--
                     isHls -> "HLS (Sequential Merge)"
                     else -> "Normal (Direct Multi-threaded)"
                 },

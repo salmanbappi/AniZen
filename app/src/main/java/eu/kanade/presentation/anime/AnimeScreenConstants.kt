@@ -6,6 +6,9 @@ enum class DownloadAction {
     NEXT_10_EPISODES,
     NEXT_25_EPISODES,
     UNSEEN_EPISODES,
+    // ANZ -->
+    BOOKMARKED_EPISODES,
+    // ANZ <--
 }
 
 enum class EditCoverAction {
