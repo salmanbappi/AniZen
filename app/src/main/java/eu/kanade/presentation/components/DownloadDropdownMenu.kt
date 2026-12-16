@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.anime.DownloadAction
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -25,6 +26,9 @@ fun DownloadDropdownMenu(
         DownloadAction.NEXT_10_EPISODES to pluralStringResource(downloadAmount, 10, 10),
         DownloadAction.NEXT_25_EPISODES to pluralStringResource(downloadAmount, 25, 25),
         DownloadAction.UNSEEN_EPISODES to stringResource(downloadUnviewed),
+        // ANZ -->
+        DownloadAction.BOOKMARKED_EPISODES to stringResource(AMR.strings.download_bookmarked),
+        // ANZ <--
     )
 
     DropdownMenu(

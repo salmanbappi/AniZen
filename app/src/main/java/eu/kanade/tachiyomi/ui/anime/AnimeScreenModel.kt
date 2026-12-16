@@ -1596,15 +1596,25 @@ class AnimeScreenModel(
         )
     }
 
-    private fun getUnseenEpisodes(): List<Episode> {
-        return successState?.processedEpisodes?.filter { (episode, dlStatus) -> !episode.seen && dlStatus == Download.State.NOT_DOWNLOADED }?.map { it.episode }?.toList() ?: emptyList()
+    // ANZ -->
+    private fun getUnseenEpisodesSorted(): List<Episode> {
+        return getFilteredEpisodesSorted { !it.seen }
     }
 
-    private fun getUnseenEpisodesSorted(): List<Episode> {
+    private fun getBookmarkedEpisodesSorted(): List<Episode> {
+        return getFilteredEpisodesSorted { it.bookmark }
+    }
+
+    private fun getFilteredEpisodesSorted(predicate: (Episode) -> Boolean): List<Episode> {
         val anime = successState?.anime ?: return emptyList()
-        val episodes = getUnseenEpisodes().sortedWith(getEpisodeSort(anime))
+        val episodes = successState?.processedEpisodes
+            ?.filter { (episode, dlStatus) -> predicate(episode) && dlStatus == Download.State.NOT_DOWNLOADED }
+            ?.map { it.episode }
+            ?.sortedWith(getEpisodeSort(anime))
+            .orEmpty()
         return if (anime.sortDescending()) episodes.reversed() else episodes
     }
+    // ANZ <--
 
     private fun startDownload(episodes: List<Episode>, startNow: Boolean, video: Video? = null) {
         val successState = successState ?: return
@@ -1644,6 +1654,7 @@ class AnimeScreenModel(
             DownloadAction.NEXT_25_EPISODES -> getUnseenEpisodesSorted().take(25)
             // ANZ -->
             DownloadAction.UNSEEN_EPISODES -> getUnseenEpisodesSorted()
+            DownloadAction.BOOKMARKED_EPISODES -> getBookmarkedEpisodesSorted()
             // ANZ <--
         }
         if (episodesToDownload.isNotEmpty()) startDownload(episodesToDownload, false)
