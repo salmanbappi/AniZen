@@ -2764,6 +2764,26 @@ class PlayerViewModel @JvmOverloads constructor(
             loadThumbnails(preload.video, currentSource.value)
         }
 
+        val states = preload.hosterStates
+        val source = currentSource.value
+        val pendingIndices = if (states != null && states.size == preload.hosterList.size) {
+            states.indices.filter { states[it] is HosterState.Loading }
+        } else {
+            emptyList()
+        }
+        if (pendingIndices.isNotEmpty()) {
+            getHosterVideoLinksJob = viewModelScope.launchIO {
+                coroutineScope {
+                    pendingIndices.map { hosterIdx ->
+                        async {
+                            val hosterState = EpisodeLoader.loadHosterVideos(source, preload.hosterList[hosterIdx])
+                            _hosterState.updateAt(hosterIdx, hosterState)
+                        }
+                    }.awaitAll()
+                }
+            }
+        }
+
         logcat { "Preload: Instant playlist-next handoff to episode=${chosenEpisode.name} (${anime.title})" }
         safeMpvCommand("playlist-next")
         unpause()
