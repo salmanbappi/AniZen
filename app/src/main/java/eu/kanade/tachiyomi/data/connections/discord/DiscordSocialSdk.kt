@@ -35,6 +35,7 @@ object DiscordSocialSdk {
     private val initialized = AtomicBoolean(false)
     private val authMutex = Mutex()
     private val refreshMutex = Mutex()
+    private val connectMutex = Mutex()
     private val statusFlow = MutableStateFlow(ConnectionStatus("Disconnected"))
 
     @Volatile
@@ -88,7 +89,7 @@ object DiscordSocialSdk {
         accessToken: String,
         statusCode: Int,
         timeoutMs: Long = DEFAULT_CONNECT_TIMEOUT_MS,
-    ): Result<Unit> {
+    ): Result<Unit> = connectMutex.withLock {
         ensureInitialized()
         statusFlow.value = ConnectionStatus("Connecting")
         nativeConnectWithToken(accessToken, statusCode)
@@ -99,7 +100,7 @@ object DiscordSocialSdk {
             }
         }
 
-        return when {
+        when {
             terminal == null -> Result.failure(IllegalStateException("Timed out connecting to Discord Social SDK"))
             terminal.status == "Ready" -> Result.success(Unit)
             else -> Result.failure(

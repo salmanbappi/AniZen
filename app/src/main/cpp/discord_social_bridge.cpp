@@ -342,6 +342,10 @@ Java_eu_kanade_tachiyomi_data_connections_discord_DiscordSocialSdk_nativeConnect
     std::string accessToken = jstringToStdString(env, jAccessToken);
     postToSdkThread([accessToken = std::move(accessToken), statusCode]() {
         if (!g_client || accessToken.empty()) return;
+        const auto currentStatus = g_client->GetStatus();
+        if (currentStatus != discordpp::Client::Status::Disconnected) {
+            g_client->Disconnect();
+        }
         g_client->UpdateToken(
             discordpp::AuthorizationTokenType::Bearer,
             accessToken,

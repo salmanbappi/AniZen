@@ -51,6 +51,7 @@ class DiscordRPCService : Service() {
                     if (current != null) {
                         val refreshed = connectionsManager.discord.ensureFreshToken(current)
                         if (refreshed != null) {
+                            rpc?.closeRPC()
                             val clientRpc = DiscordRPC(refreshed.token, connectionsPreferences.discordRPCStatus().get())
                             if (clientRpc.connect().isSuccess) {
                                 rpc = clientRpc
