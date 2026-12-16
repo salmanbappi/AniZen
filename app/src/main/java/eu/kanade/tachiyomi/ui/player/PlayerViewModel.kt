@@ -2771,7 +2771,8 @@ class PlayerViewModel @JvmOverloads constructor(
         } else {
             emptyList()
         }
-        if (pendingIndices.isNotEmpty()) {
+        // ANZ -->
+        if (source != null && pendingIndices.isNotEmpty()) {
             getHosterVideoLinksJob = viewModelScope.launchIO {
                 coroutineScope {
                     pendingIndices.map { hosterIdx ->
@@ -2783,6 +2784,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
             }
         }
+        // ANZ <--
 
         logcat { "Preload: Instant playlist-next handoff to episode=${chosenEpisode.name} (${anime.title})" }
         safeMpvCommand("playlist-next")
