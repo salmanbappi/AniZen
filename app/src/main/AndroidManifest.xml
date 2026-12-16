@@ -315,9 +315,8 @@
 
         <!-- ANZ -->
         <activity
-            android:name="com.discord.socialsdk.AuthenticationActivity"
-            android:exported="true"
-            tools:ignore="MissingClass">
+            android:name=".ui.setting.connections.DiscordOAuthCallbackActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -338,9 +337,6 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <service
-            android:name="com.discord.socialsdk.ForegroundService"
-            tools:node="remove" />
         <!-- end ANZ -->
 
         <receiver

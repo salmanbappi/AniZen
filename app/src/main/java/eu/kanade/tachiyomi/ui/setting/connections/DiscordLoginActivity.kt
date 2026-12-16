@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.discord.socialsdk.DiscordSocialSdkInit
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.discord.DiscordAccount
@@ -53,7 +52,6 @@ class DiscordLoginActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DiscordSocialSdkInit.setEngineActivity(this)
 
         setComposeContent {
             var retryTrigger by remember { mutableIntStateOf(0) }
@@ -87,7 +85,6 @@ class DiscordLoginActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        DiscordSocialSdkInit.setEngineActivity(this)
     }
 
     private suspend fun performOAuthLogin(): Result<Unit> = withContext(Dispatchers.IO) {
