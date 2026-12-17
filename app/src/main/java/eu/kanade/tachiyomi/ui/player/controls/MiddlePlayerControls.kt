@@ -49,7 +49,6 @@ fun MiddlePlayerControls(
     // middle
     isStopped: Boolean,
     isLoading: Boolean,
-    isLoadingEpisode: Boolean,
     controlsShown: Boolean,
     areControlsLocked: Boolean,
     showLoadingCircle: Boolean,
@@ -89,7 +88,7 @@ fun MiddlePlayerControls(
 
         // ANZ -->
         when {
-            (isLoading || isLoadingEpisode) && showLoadingCircle -> {
+            isLoading && showLoadingCircle -> {
                 CircularProgressIndicator(Modifier.size(96.dp))
             }
             isStopped -> {

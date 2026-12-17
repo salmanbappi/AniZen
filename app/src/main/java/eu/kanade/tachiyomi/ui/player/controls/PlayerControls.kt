@@ -72,6 +72,7 @@ import eu.kanade.tachiyomi.ui.player.Dialogs
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
+import eu.kanade.tachiyomi.ui.player.PlayerPresentation
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.Sheets
 import eu.kanade.tachiyomi.ui.player.VideoTrack
@@ -125,12 +126,12 @@ fun PlayerControls(
     val controlsShown by viewModel.controlsShown.collectAsState()
     val areControlsLocked by viewModel.areControlsLocked.collectAsState()
     val seekBarShown by viewModel.seekBarShown.collectAsState()
-    val pausedForCache by viewModel.pausedForCache.collectAsState()
-    // ANZ -->
-    val coreIdle by viewModel.coreIdle.collectAsState()
-    val seeking by viewModel.seeking.collectAsState()
-    // ANZ <--
     val isLoadingEpisode by viewModel.isLoadingEpisode.collectAsState()
+    // ANZ -->
+    val presentationState by viewModel.presentationState.collectAsState()
+    val showSpinner = presentationState == PlayerPresentation.InitialLoading ||
+        presentationState == PlayerPresentation.Rebuffering
+    // ANZ <--
     val isStopped by viewModel.isStopped.collectAsState()
     val duration by viewModel.duration.collectAsState()
     val paused by viewModel.paused.collectAsState()
@@ -152,11 +153,6 @@ fun PlayerControls(
     val playerTimeToDisappear by playerPreferences.playerTimeToDisappear().collectAsState()
     var resetControls by remember { mutableStateOf(true) }
     val isSeekingUI by viewModel.isSeekingUI.collectAsState()
-    // ANZ -->
-    val isBuffering = (pausedForCache == true) ||
-        (seeking == true && !isSeekingUI) ||
-        (coreIdle == true && paused == false && !isSeekingUI)
-    // ANZ <--
     val seekPosition by viewModel.seekPosition.collectAsState()
     val chaptersList = chapters
 
@@ -402,8 +398,7 @@ fun PlayerControls(
                 AnimatedVisibility(
                     visible = (
                         (controlsShown && !areControlsLocked || gestureSeekAmount != null) ||
-                            (isBuffering && !isStopped) ||
-                            isLoadingEpisode
+                            showSpinner
                         ) &&
                         !isLongPressing,
                     enter = fadeIn(playerControlsEnterAnimationSpec()),
@@ -421,8 +416,7 @@ fun PlayerControls(
                         hasNext = hasNextEpisode,
                         onSkipNext = { viewModel.changeEpisode(false) },
                         isStopped = isStopped,
-                        isLoading = isBuffering,
-                        isLoadingEpisode = isLoadingEpisode,
+                        isLoading = showSpinner,
                         controlsShown = controlsShown,
                         areControlsLocked = areControlsLocked,
                         showLoadingCircle = showLoadingCircle,

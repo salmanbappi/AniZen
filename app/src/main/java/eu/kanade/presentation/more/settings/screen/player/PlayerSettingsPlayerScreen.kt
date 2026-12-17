@@ -117,7 +117,6 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
     ): Preference.PreferenceGroup {
         val performanceProfile = decoderPreferences.performanceProfile()
         val preloadNextEpisode = playerPreferences.preloadNextEpisode()
-        val networkAwareThrottling = playerPreferences.networkAwareThrottling()
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_player_performance),
@@ -134,11 +133,6 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                     pref = preloadNextEpisode,
                     title = stringResource(MR.strings.pref_preload_mode),
                     subtitle = stringResource(MR.strings.pref_preload_mode_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = networkAwareThrottling,
-                    title = stringResource(MR.strings.pref_network_aware_throttling),
-                    subtitle = stringResource(MR.strings.pref_network_aware_throttling_summary),
                 ),
             ),
         )

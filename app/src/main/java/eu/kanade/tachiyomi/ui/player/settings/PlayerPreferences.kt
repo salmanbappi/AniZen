@@ -133,7 +133,6 @@ class PlayerPreferences(
     fun switchOnFailure() = preferenceStore.getBoolean("pref_switch_on_failure", true)
 
     fun preloadNextEpisode() = preferenceStore.getBoolean("pref_preload_next_episode", true)
-    fun networkAwareThrottling() = preferenceStore.getBoolean("pref_network_aware_throttling", true)
 
     // Layout
 
