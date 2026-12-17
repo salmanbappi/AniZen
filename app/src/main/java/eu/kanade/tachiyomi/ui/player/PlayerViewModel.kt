@@ -2770,6 +2770,8 @@ class PlayerViewModel @JvmOverloads constructor(
         cancelHosterVideoLinksJob()
         isLoading.update { _ -> false }
         setIsStopped(false)
+        // keep-open=always sets pause=yes on eof-reached; resume playback for the new episode
+        unpause()
 
         _currentEpisode.update { _ -> chosenEpisode }
         hasTriggeredWatching = false
