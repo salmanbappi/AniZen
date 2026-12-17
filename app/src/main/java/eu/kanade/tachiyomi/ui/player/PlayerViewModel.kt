@@ -2798,7 +2798,7 @@ class PlayerViewModel @JvmOverloads constructor(
         _externalAudioTracks.update { _ -> externalAudio }
 
         viewModelScope.launchIO {
-            loadThumbnails(preload.video, source)
+            preload.video?.let { loadThumbnails(it, source) }
         }
 
         val states = preload.hosterStates

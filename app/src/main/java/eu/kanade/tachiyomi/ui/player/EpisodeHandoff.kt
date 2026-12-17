@@ -3,8 +3,8 @@ package eu.kanade.tachiyomi.ui.player
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
-import eu.kanade.tachiyomi.data.database.models.anime.Episode
-import eu.kanade.tachiyomi.ui.player.loader.HosterState
+import eu.kanade.tachiyomi.data.database.models.Episode
+import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 
 // ANZ -->
 internal data class PreloadedEpisodeData(
