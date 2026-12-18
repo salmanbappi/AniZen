@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.anime.components.AnimeCover
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
-import eu.kanade.presentation.components.rememberOverflowJumpState
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
@@ -338,21 +337,12 @@ private fun MigrationListItemAction(
                 }
             }
             MigratingAnime.SearchResult.NotFound, is MigratingAnime.SearchResult.Success -> {
-                // ANZ -->
-                val overflowJump = rememberOverflowJumpState()
-                IconButton(
-                    onClick = {
-                        menuExpanded = true
-                        overflowJump.trigger()
-                    },
-                ) {
+                IconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.MoreVert,
-                        modifier = overflowJump.modifier(),
                         contentDescription = null,
                     )
                 }
-                // ANZ <--
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = closeMenu,

@@ -43,7 +43,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.DropdownMenu
-import eu.kanade.presentation.components.rememberOverflowJumpState
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.track.components.TrackLogoIcon
 import eu.kanade.tachiyomi.data.track.AnimeTracker
@@ -298,23 +297,10 @@ private fun TrackInfoItemMenu(
     onCopyLink: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    // ANZ -->
-    val overflowJump = rememberOverflowJumpState()
-    // ANZ <--
     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
-        IconButton(
-            // ANZ -->
-            onClick = {
-                expanded = true
-                overflowJump.trigger()
-            },
-            // ANZ <--
-        ) {
+        IconButton(onClick = { expanded = true }) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.MoreVert,
-                // ANZ -->
-                modifier = overflowJump.modifier(),
-                // ANZ <--
                 contentDescription = stringResource(MR.strings.label_more),
             )
         }

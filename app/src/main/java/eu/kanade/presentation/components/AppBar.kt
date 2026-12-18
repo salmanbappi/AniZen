@@ -1,10 +1,5 @@
 package eu.kanade.presentation.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -43,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +46,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -64,8 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
@@ -177,41 +168,6 @@ fun AppBar(
     }
 }
 
-// ANZ -->
-class OverflowJumpState(
-    private val scope: CoroutineScope,
-    private val offsetDp: Animatable<Float, AnimationVector1D>,
-) {
-    fun trigger() {
-        scope.launch {
-            offsetDp.snapTo(0f)
-            offsetDp.animateTo(
-                targetValue = -6f,
-                animationSpec = tween(durationMillis = 90),
-            )
-            offsetDp.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
-        }
-    }
-
-    fun modifier(): Modifier = Modifier.graphicsLayer {
-        translationY = offsetDp.value.dp.toPx()
-    }
-}
-
-@Composable
-fun rememberOverflowJumpState(): OverflowJumpState {
-    val scope = rememberCoroutineScope()
-    val offsetDp = remember { Animatable(0f) }
-    return remember(scope, offsetDp) { OverflowJumpState(scope, offsetDp) }
-}
-// ANZ <--
-
 @Composable
 fun AppBarTitle(
     title: String?,
@@ -294,7 +250,6 @@ fun AppBarActions(
 
     // ANZ -->
     val overflowActions = actions.filter { it is AppBar.OverflowAction || it is AppBar.OverflowSeparator }
-    val overflowJump = rememberOverflowJumpState()
     // ANZ <--
     if (overflowActions.isNotEmpty()) {
         TooltipBox(
@@ -307,17 +262,11 @@ fun AppBarActions(
             state = rememberTooltipState(),
         ) {
             IconButton(
-                // ANZ -->
-                onClick = {
-                    showMenu = !showMenu
-                    overflowJump.trigger()
-                },
-                // ANZ <--
+                onClick = { showMenu = !showMenu },
             ) {
                 Icon(
                     // ANZ -->
                     MaterialSymbols.Rounded.MoreVert,
-                    modifier = overflowJump.modifier(),
                     // ANZ <--
                     contentDescription = stringResource(MR.strings.action_menu_overflow_description),
                 )
