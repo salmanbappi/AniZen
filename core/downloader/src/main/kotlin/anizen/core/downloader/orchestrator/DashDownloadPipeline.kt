@@ -44,9 +44,9 @@ class DashDownloadPipeline(
         val xml = fetchText(mpdUrl, cleanHeaders)
         val manifest = DashManifestParser.parse(mpdUrl, xml)
 
-        val videoRep = manifest.videoRepresentations.maxByOrNull { it.bandwidth }
+        val videoRep = manifest.selectBestVideo()
             ?: throw IOException("DASH manifest contains no video representation")
-        val audioRep = manifest.audioRepresentations.maxByOrNull { it.bandwidth }
+        val audioRep = manifest.periods.firstOrNull()?.audioTracks?.maxByOrNull { it.bandwidth }
 
         val videoTrackFile = File(sandboxDir, "dash_video.mp4")
         downloadRepresentation(
@@ -92,11 +92,12 @@ class DashDownloadPipeline(
         maxRetries: Int,
         onProgress: (DownloadProgress) -> Unit,
     ) {
-        val initFile = rep.initSegment?.let { initSeg ->
+        val media = rep.media
+        val initFile = media.initSegment?.let { initSeg ->
             File(sandboxDir, "${prefix}_init.part").also { file ->
                 if (!file.exists() || file.length() <= 0L) {
                     segmentWorker.downloadSegment(
-                        url = initSeg.uri,
+                        url = initSeg.url,
                         headers = headers,
                         outFile = file,
                         byteRange = initSeg.byteRange?.let { it.start to (it.endInclusive - it.start + 1L) },
@@ -107,12 +108,12 @@ class DashDownloadPipeline(
             }
         }
 
-        val totalSegments = rep.segments.size
+        val totalSegments = media.segments.size
         if (totalSegments == 0) {
             throw IOException("DASH representation ${rep.id} has no segments")
         }
 
-        val host = Request.Builder().url(rep.segments.first().uri).build().url.host
+        val host = Request.Builder().url(media.segments.first().url).build().url.host
         val initialConns = concurrencyController.effectiveLimit(host, baseMaxConnections)
             .coerceAtMost(totalSegments)
             .coerceAtLeast(1)
@@ -131,12 +132,12 @@ class DashDownloadPipeline(
                         val idx = nextIdx.getAndIncrement()
                         if (idx >= totalSegments) break
 
-                        val seg = rep.segments[idx]
+                        val seg = media.segments[idx]
                         val segFile = File(sandboxDir, "${prefix}_seg_$idx.part")
                         segFiles[idx] = segFile
                         if (!segFile.exists() || segFile.length() <= 0L) {
                             segmentWorker.downloadSegment(
-                                url = seg.uri,
+                                url = seg.url,
                                 headers = headers,
                                 outFile = segFile,
                                 byteRange = seg.byteRange?.let { it.start to (it.endInclusive - it.start + 1L) },
