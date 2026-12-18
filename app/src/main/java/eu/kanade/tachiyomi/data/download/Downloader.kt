@@ -2143,14 +2143,7 @@ class Downloader(
                             SourceCooldownRegistry.shared.recordRateLimit(sourceKey, host, res.header("Retry-After"))
                             throw RateLimitedHttpException(res.code, host)
                         }
-                        if (res.code == HTTP_NOT_FOUND) {
-                            if (onVideoRefreshed != null && !refreshedOnNotFound) {
-                                refreshedOnNotFound = true
-                                throw UrlExpiredHttpException(res.code, reqEpoch)
-                            }
-                            throw HttpException(res.code)
-                        }
-                        if (DownloadHttpPolicy.isPermanentFailure(res.code) && res.code != HTTP_NOT_FOUND) {
+                        if (DownloadHttpPolicy.isPermanentFailure(res.code)) {
                             throw HttpException(res.code)
                         }
                         if (res.code == HTTP_RANGE_NOT_SATISFIABLE && startOffset > 0L) {
@@ -2372,14 +2365,7 @@ class Downloader(
                             SourceCooldownRegistry.shared.recordRateLimit(sourceKey, host, res.header("Retry-After"))
                             throw RateLimitedHttpException(res.code, host)
                         }
-                        if (res.code == HTTP_NOT_FOUND) {
-                            if (onVideoRefreshed != null && !refreshedOnNotFound) {
-                                refreshedOnNotFound = true
-                                throw UrlExpiredHttpException(res.code, reqEpoch)
-                            }
-                            throw HttpException(res.code)
-                        }
-                        if (DownloadHttpPolicy.isPermanentFailure(res.code) && res.code != HTTP_NOT_FOUND) {
+                        if (DownloadHttpPolicy.isPermanentFailure(res.code)) {
                             throw HttpException(res.code)
                         }
                         if (!res.isSuccessful) throw IOException("Failed to fetch manifest/playlist: HTTP ${res.code}")
