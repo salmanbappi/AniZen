@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
-import anizen.core.downloader.DownloadEngine
-import anizen.core.downloader.model.DownloadRequest
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
@@ -21,6 +19,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkerParameters
+import anizen.core.downloader.DownloadEngine
+import anizen.core.downloader.model.DownloadRequest
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.network.NetworkHelper
