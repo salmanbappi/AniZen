@@ -73,11 +73,12 @@ object StreamMuxer {
             suspendCancellableCoroutine { cont ->
                 val session = FFmpegKit.executeWithArgumentsAsync(args) { completed ->
                     if (!cont.isActive) return@executeWithArgumentsAsync
-                    if (ReturnCode.isSuccess(completed.returnCode)) {
+                    val rc = completed.getReturnCode()
+                    if (ReturnCode.isSuccess(rc)) {
                         cont.resume(Unit)
                     } else {
                         cont.resumeWithException(
-                            IOException("FFmpegKit mux failed (${completed.returnCode}): ${completed.failStackTrace}"),
+                            IOException("FFmpegKit mux failed ($rc): ${completed.getFailStackTrace()}"),
                         )
                     }
                 }
