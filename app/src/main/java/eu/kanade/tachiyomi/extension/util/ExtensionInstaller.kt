@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import anizen.core.downloader.DownloadEngine
+import anizen.core.downloader.model.DownloadRequest
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -26,10 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import anizen.core.downloader.DownloadEngine
-import anizen.core.downloader.model.DownloadRequest
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -51,6 +50,7 @@ internal class ExtensionInstaller(
     private val activeSteps = mutableMapOf<Long, MutableStateFlow<InstallStep>>()
     private val extensionInstaller = Injekt.get<BasePreferences>().extensionInstaller()
     private val httpClient: OkHttpClient = Injekt.get<NetworkHelper>().client
+
     // ANZ -->
     private val downloadEngine = DownloadEngine(httpClient, context)
     // ANZ <--
