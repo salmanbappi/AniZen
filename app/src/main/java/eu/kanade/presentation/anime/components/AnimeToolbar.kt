@@ -38,12 +38,12 @@ import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.DeleteSweep
 import mihon.icons.materialsymbols.rounded.Download
-import mihon.icons.materialsymbols.rounded.Edit
-import mihon.icons.materialsymbols.rounded.EditNote
+import mihon.icons.materialsymbols.rounded.EditDocument
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.HeartPlus
+import mihon.icons.materialsymbols.rounded.Notes
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.SelectAll
 import mihon.icons.materialsymbols.rounded.Settings
@@ -232,7 +232,7 @@ fun AnimeToolbar(
                                         title = stringResource(MR.strings.action_edit_notes),
                                         onClick = onClickEditNotes,
                                         // ANZ -->
-                                        icon = MaterialSymbols.Rounded.EditNote,
+                                        icon = MaterialSymbols.Rounded.Notes,
                                         // ANZ <--
                                     ),
                                 )
@@ -254,7 +254,7 @@ fun AnimeToolbar(
                                             title = stringResource(MR.strings.action_edit_info),
                                             onClick = onClickEditInfo,
                                             // ANZ -->
-                                            icon = MaterialSymbols.Rounded.Edit,
+                                            icon = MaterialSymbols.Rounded.EditDocument,
                                             // ANZ <--
                                         ),
                                     )
