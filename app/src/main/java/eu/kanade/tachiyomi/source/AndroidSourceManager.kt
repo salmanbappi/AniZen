@@ -41,6 +41,7 @@ class AndroidSourceManager(
     override val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
 
     private val downloadManager: DownloadManager by injectLazy()
+
     // ANZ -->
     private val sourcePreferences: SourcePreferences by injectLazy()
     // ANZ <--

@@ -149,6 +149,7 @@ class MainActivity : BaseActivity() {
     // ANZ -->
     private val backupRestoreStatus: eu.kanade.tachiyomi.data.BackupRestoreStatus by injectLazy()
     private val getIncognitoState: eu.kanade.domain.source.interactor.GetIncognitoState by injectLazy()
+
     // ANZ <--
     private val backupPreferences: tachiyomi.domain.backup.service.BackupPreferences by injectLazy()
     // ANZ <--
