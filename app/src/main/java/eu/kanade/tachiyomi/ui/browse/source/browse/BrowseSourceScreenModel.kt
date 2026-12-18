@@ -548,8 +548,6 @@ class BrowseSourceScreenModel(
     }
 
     // ANZ -->
-    val incognitoModeFlow = getIncognitoState.subscribe(sourceId)
-
     fun toggleIncognito() {
         val pkg = source.getIncognitoPackage() ?: return
         val currentlyEnabled = getIncognitoState.await(sourceId)

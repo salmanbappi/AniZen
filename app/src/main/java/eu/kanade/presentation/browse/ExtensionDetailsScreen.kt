@@ -137,13 +137,7 @@ fun ExtensionDetailsScreen(
                                         ),
                                         // ANZ -->
                                         AppBar.OverflowAction(
-                                            title = stringResource(
-                                                if (state.isIncognito) {
-                                                    AMR.strings.pref_incognito_mode_disable
-                                                } else {
-                                                    MR.strings.pref_incognito_mode
-                                                },
-                                            ),
+                                            title = stringResource(MR.strings.pref_incognito_mode),
                                             icon = MaterialSymbols.Rounded.Eyeglasses2,
                                             onClick = { onClickIncognito(!state.isIncognito) },
                                         ),

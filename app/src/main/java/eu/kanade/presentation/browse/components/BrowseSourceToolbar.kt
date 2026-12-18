@@ -30,7 +30,6 @@ import mihon.icons.materialsymbols.roundedfilled.ViewCompact
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
-import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.source.localanime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
@@ -56,7 +55,6 @@ fun BrowseSourceToolbar(
     selectedCount: Int = 0,
     subtitle: String? = null,
     // ANZ -->
-    incognitoMode: Boolean = false,
     onToggleIncognito: (() -> Unit)? = null,
     // ANZ <--
     searchEnabled: Boolean = true,
@@ -125,13 +123,7 @@ fun BrowseSourceToolbar(
                                 if (onToggleIncognito != null) {
                                     add(
                                         AppBar.OverflowAction(
-                                            title = stringResource(
-                                                if (incognitoMode) {
-                                                    AMR.strings.pref_incognito_mode_disable
-                                                } else {
-                                                    MR.strings.pref_incognito_mode
-                                                },
-                                            ),
+                                            title = stringResource(MR.strings.pref_incognito_mode),
                                             onClick = onToggleIncognito,
                                             icon = MaterialSymbols.Rounded.Eyeglasses2,
                                         ),

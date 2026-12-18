@@ -213,9 +213,6 @@ data class BrowseSourceScreen(
 
         val entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation)
         val hazeEnabled by uiPreferences.hazeEnabled().collectAsStatePref()
-        // ANZ -->
-        val sourceIncognito by screenModel.incognitoModeFlow.collectAsState(initial = false)
-        // ANZ <--
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
         val firstItemFocusRequester = remember { FocusRequester() }
@@ -249,7 +246,6 @@ data class BrowseSourceScreen(
                             screenModel.invertSelection(animeList.itemSnapshotList.items.filterNotNull().map { it.value })
                         },
                         // ANZ -->
-                        incognitoMode = sourceIncognito,
                         onToggleIncognito = screenModel::toggleIncognito,
                         // ANZ <--
                     )

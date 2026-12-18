@@ -333,7 +333,6 @@
     <string name="pref_download_fillermarked_episodes_summary">Include episodes marked as filler when downloading</string>
 
     <!-- Incognito -->
-    <string name="pref_incognito_mode_disable">Disable incognito mode</string>
     <string name="pref_incognito_mode_extension_summary">Pauses watch history for this extension</string>
 
     <!-- Torrent Server -->
