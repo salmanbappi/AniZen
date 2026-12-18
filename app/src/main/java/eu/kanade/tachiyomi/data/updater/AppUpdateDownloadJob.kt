@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
+import anizen.core.downloader.DownloadEngine
+import anizen.core.downloader.model.DownloadRequest
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
@@ -162,13 +164,26 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             // File where the apk will be saved.
             val apkFile = File(context.externalCacheDir, "update.apk")
 
-            // KMK -->
-            network.downloadFile(url, apkFile, progressListener)
+            // ANZ -->
+            DownloadEngine(network.client, context).download(
+                DownloadRequest(
+                    id = "app_update",
+                    url = url,
+                    destinationFile = apkFile,
+                    maxConnections = 4,
+                ),
+            ) { progress ->
+                progressListener.update(
+                    bytesRead = progress.bytesDownloaded,
+                    contentLength = progress.totalBytes,
+                    done = progress.state == anizen.core.downloader.model.DownloadState.COMPLETED,
+                )
+            }
             if (isStopped) {
                 cancel()
                 return@coroutineScope
             }
-            // KMK <--
+            // ANZ <--
             notifier.cancel()
             // KMK -->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
