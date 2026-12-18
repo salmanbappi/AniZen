@@ -110,7 +110,9 @@ import mihon.icons.materialsymbols.roundedfilled.Favorite as RoundedFilledFavori
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 
 data class BrowseSourceScreen(
-    private val sourceId: Long,
+    // ANZ -->
+    val sourceId: Long,
+    // ANZ <--
     private val listingQuery: String? = null,
     private val savedSearchId: Long? = null,
 ) : Screen(), AssistContentScreen {
@@ -211,6 +213,9 @@ data class BrowseSourceScreen(
 
         val entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation)
         val hazeEnabled by uiPreferences.hazeEnabled().collectAsStatePref()
+        // ANZ -->
+        val sourceIncognito by screenModel.incognitoModeFlow.collectAsState(initial = false)
+        // ANZ <--
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
         val firstItemFocusRequester = remember { FocusRequester() }
@@ -243,6 +248,10 @@ data class BrowseSourceScreen(
                         onInvertSelection = {
                             screenModel.invertSelection(animeList.itemSnapshotList.items.filterNotNull().map { it.value })
                         },
+                        // ANZ -->
+                        incognitoMode = sourceIncognito,
+                        onToggleIncognito = screenModel::toggleIncognito,
+                        // ANZ <--
                     )
 
                     val chipFocusModifier = Modifier

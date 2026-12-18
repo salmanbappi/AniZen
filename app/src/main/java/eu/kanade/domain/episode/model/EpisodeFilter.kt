@@ -51,6 +51,9 @@ fun List<Episode>.applyFilters(anime: Anime, downloadManager: DownloadManager, s
                     // SY <--
                     anime.source,
                     episodeNumber = episode.episodeNumber,
+                    // ANZ -->
+                    episodeUrl = episode.url,
+                    // ANZ <--
                 )
                 downloaded || isLocalAnime
             }

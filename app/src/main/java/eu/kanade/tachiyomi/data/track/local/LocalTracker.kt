@@ -8,7 +8,6 @@ import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import tachiyomi.domain.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
@@ -18,8 +17,11 @@ import tachiyomi.domain.track.model.Track as DomainAnimeTrack
 // ANZ -->
 class LocalTracker(id: Long) : BaseTracker(id, "Local Metadata"), AnimeTracker { // ANZ
 
-    override val isLoggedIn: Boolean = true
-    override val isLoggedInFlow: Flow<Boolean> = flowOf(true)
+    override val isLoggedIn: Boolean
+        get() = trackPreferences.localTrackerEnabled().get()
+
+    override val isLoggedInFlow: Flow<Boolean>
+        get() = trackPreferences.localTrackerEnabled().changes()
 
     override suspend fun searchAnime(query: String): List<TrackSearch> = emptyList()
 

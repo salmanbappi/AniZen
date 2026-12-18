@@ -213,6 +213,13 @@ object SettingsDownloadScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_download_new_unseen_episodes_only),
                     enabled = downloadNewEpisodes,
                 ),
+                // ANZ -->
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = downloadPreferences.notDownloadFillermarkedItems(),
+                    title = stringResource(AMR.strings.pref_download_fillermarked_episodes),
+                    subtitle = stringResource(AMR.strings.pref_download_fillermarked_episodes_summary),
+                ),
+                // ANZ <--
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.anime_categories),
                     subtitle = getCategoriesLabel(

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.Source
@@ -246,7 +247,16 @@ class DownloadManager(
      */
     fun buildVideo(source: Source, anime: Anime, episode: Episode): Video {
         val episodeDir =
-            provider.findEpisodeDir(episode.name, episode.scanlator, if (source.isLocal()) anime.url else anime.ogTitle, source, episode.episodeNumber)
+            // ANZ -->
+            provider.findEpisodeDir(
+                episode.name,
+                episode.scanlator,
+                if (source.isLocal()) anime.url else anime.ogTitle,
+                source,
+                episode.episodeNumber,
+                episode.url,
+            )
+        // ANZ <--
 
         // ANZ -->
         val files = if (episodeDir?.isFile == true) { // ANZ
@@ -303,10 +313,15 @@ class DownloadManager(
         sourceId: Long,
         skipCache: Boolean = false,
         episodeNumber: Double = -1.0,
+        // ANZ -->
+        episodeUrl: String? = null,
+        // ANZ <--
     ): Boolean {
         val source = sourceManager.getOrStub(sourceId)
         if (source.isLocal() || skipCache) {
-            return provider.findEpisodeDir(episodeName, episodeScanlator, animeTitle, source, episodeNumber) != null
+            // ANZ -->
+            return provider.findEpisodeDir(episodeName, episodeScanlator, animeTitle, source, episodeNumber, episodeUrl) != null
+            // ANZ <--
         }
         return cache.isEpisodeDownloaded(
             episodeName,
@@ -315,6 +330,9 @@ class DownloadManager(
             sourceId,
             skipCache,
             episodeNumber,
+            // ANZ -->
+            episodeUrl,
+            // ANZ <--
         )
     }
 
@@ -394,7 +412,7 @@ class DownloadManager(
             episodeDirs.forEach { it.delete() }
             // ANZ -->
             filteredEpisodes.forEach { episode ->
-                val tmpDirName = provider.getEpisodeDirName(episode.name, episode.scanlator) + Downloader.TMP_DIR_SUFFIX
+                val tmpDirName = provider.getEpisodeDirName(episode.name, episode.scanlator, episode.url) + Downloader.TMP_DIR_SUFFIX
                 animeDir?.findFile(tmpDirName)?.delete()
             }
             // ANZ <--
@@ -409,7 +427,7 @@ class DownloadManager(
             val sandboxRoot = context.getExternalFilesDir("downloads")
             if (sandboxRoot != null && sandboxRoot.exists()) {
                 filteredEpisodes.forEach { episode ->
-                    val episodeDirname = provider.getEpisodeDirName(episode.name, episode.scanlator)
+                    val episodeDirname = provider.getEpisodeDirName(episode.name, episode.scanlator, episode.url)
                     File(sandboxRoot, episodeDirname).deleteRecursively()
                 }
             }
@@ -443,7 +461,7 @@ class DownloadManager(
                 val sandboxRoot = context.getExternalFilesDir("downloads")
                 if (sandboxRoot != null && sandboxRoot.exists()) {
                     queuedEpisodes.forEach { episode ->
-                        val episodeDirname = provider.getEpisodeDirName(episode.name, episode.scanlator)
+                        val episodeDirname = provider.getEpisodeDirName(episode.name, episode.scanlator, episode.url)
                         File(sandboxRoot, episodeDirname).deleteRecursively()
                     }
                 }
@@ -536,7 +554,9 @@ class DownloadManager(
      * @param newEpisode the target episode with the new name.
      */
     suspend fun renameEpisode(source: Source, anime: Anime, oldEpisode: Episode, newEpisode: Episode) {
-        val oldNames = provider.getValidEpisodeDirNames(oldEpisode.name, oldEpisode.scanlator)
+        // ANZ -->
+        val oldNames = provider.getValidEpisodeDirNames(oldEpisode.name, oldEpisode.scanlator, oldEpisode.url)
+        // ANZ <--
         val animeDir = provider.getAnimeDir(anime.ogTitle, source)
 
         // Assume there's only 1 version of the episode name formats present
@@ -544,7 +564,9 @@ class DownloadManager(
             .mapNotNull { animeDir.findFile(it) }
             .firstOrNull()
 
-        val newName = provider.getEpisodeDirName(newEpisode.name, newEpisode.scanlator)
+        // ANZ -->
+        val newName = provider.getEpisodeDirName(newEpisode.name, newEpisode.scanlator, newEpisode.url)
+        // ANZ <--
 
         if (oldFolder?.name == newName) return
 
@@ -576,6 +598,54 @@ class DownloadManager(
             filteredCategoryAnime
         }
     }
+
+    // ANZ -->
+    fun getAnimeFolders(source: Source): List<UniFile> {
+        return provider.findSourceDir(source)?.listFiles()?.toList().orEmpty()
+    }
+
+    suspend fun cleanupEpisodes(
+        allEpisodes: List<Episode>,
+        anime: Anime,
+        source: Source,
+        removeSeen: Boolean,
+        removeNonFavorite: Boolean,
+    ): Int {
+        var cleaned = 0
+
+        if (removeNonFavorite && !anime.favorite) {
+            val animeFolder = provider.findAnimeDir(anime.ogTitle, source) ?: return 0
+            cleaned += 1 + animeFolder.listFiles().orEmpty().size
+            animeFolder.delete()
+            cache.removeAnime(anime)
+            return cleaned
+        }
+
+        val filesWithNoEpisode = provider.findUnmatchedEpisodeDirs(allEpisodes, anime, source)
+        cleaned += filesWithNoEpisode.size
+        cache.removeFolders(filesWithNoEpisode.mapNotNull { it.name }, anime)
+        filesWithNoEpisode.forEach { it.delete() }
+
+        if (removeSeen) {
+            val seenEpisodes = allEpisodes.filter { it.seen }
+            val seenDirs = provider.findEpisodeDirs(seenEpisodes, anime, source)
+            seenDirs.second.forEach { it.delete() }
+            cleaned += seenDirs.second.size
+            cache.removeEpisodes(seenEpisodes, anime)
+        }
+
+        if (cache.getDownloadCount(anime) == 0) {
+            val animeFolder = provider.findAnimeDir(anime.ogTitle, source)
+            if (animeFolder != null) {
+                cleaned += 1 + animeFolder.listFiles().orEmpty().size
+                animeFolder.delete()
+                cache.removeAnime(anime)
+            }
+        }
+
+        return cleaned
+    }
+    // ANZ <--
 
     // AM (FILLERMARK) -->
     private fun getEpisodesToDownload(episodes: List<Episode>): List<Episode> {

@@ -144,10 +144,15 @@ class DownloadCache(
         sourceId: Long,
         skipCache: Boolean,
         episodeNumber: Double = -1.0,
+        // ANZ -->
+        episodeUrl: String? = null,
+        // ANZ <--
     ): Boolean {
         if (skipCache) {
             val source = sourceManager.getOrStub(sourceId)
-            return provider.findEpisodeDir(episodeName, episodeScanlator, animeTitle, source, episodeNumber) != null
+            // ANZ -->
+            return provider.findEpisodeDir(episodeName, episodeScanlator, animeTitle, source, episodeNumber, episodeUrl) != null
+            // ANZ <--
         }
 
         renewCache()
@@ -161,6 +166,7 @@ class DownloadCache(
                 val matched = provider.getValidEpisodeDirNames(
                     episodeName,
                     episodeScanlator,
+                    episodeUrl,
                 ).any { it in snapshot }
                 if (matched) return true
 
@@ -303,7 +309,7 @@ class DownloadCache(
             val sourceDir = rootDownloadsDir.sourceDirs[anime.source] ?: return
             val animeDir = sourceDir.animeDirs[provider.getAnimeDirName(anime.ogTitle)] ?: return
             // ANZ -->
-            val names = provider.getValidEpisodeDirNames(episode.name, episode.scanlator)
+            val names = provider.getValidEpisodeDirNames(episode.name, episode.scanlator, episode.url)
             synchronized(animeDir) {
                 names.forEach {
                     if (it in animeDir.episodeDirs) {
@@ -330,7 +336,7 @@ class DownloadCache(
             // ANZ -->
             synchronized(animeDir) {
                 episodes.forEach { episode ->
-                    provider.getValidEpisodeDirNames(episode.name, episode.scanlator).forEach {
+                    provider.getValidEpisodeDirNames(episode.name, episode.scanlator, episode.url).forEach {
                         if (it in animeDir.episodeDirs) {
                             animeDir.episodeDirs -= it
                         }
@@ -367,6 +373,25 @@ class DownloadCache(
 
         notifyChanges()
     }
+
+    // ANZ -->
+    suspend fun removeFolders(folders: List<String>, anime: Anime) {
+        if (folders.isEmpty()) return
+        rootDownloadsDirMutex.withLock {
+            val sourceDir = rootDownloadsDir.sourceDirs[anime.source] ?: return
+            val animeDir = sourceDir.animeDirs[provider.getAnimeDirName(anime.ogTitle)] ?: return
+            synchronized(animeDir) {
+                folders.forEach { folder ->
+                    if (folder in animeDir.episodeDirs) {
+                        animeDir.episodeDirs -= folder
+                    }
+                }
+            }
+        }
+
+        notifyChanges()
+    }
+    // ANZ <--
 
     // ANZ -->
     fun invalidateCache() {

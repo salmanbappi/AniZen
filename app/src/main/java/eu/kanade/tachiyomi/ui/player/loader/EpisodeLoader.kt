@@ -78,6 +78,9 @@ class EpisodeLoader {
                 anime.source,
                 skipCache = skipCache,
                 episodeNumber = episode.episodeNumber,
+                // ANZ -->
+                episodeUrl = episode.url,
+                // ANZ <--
             )
         }
         // ANZ <--

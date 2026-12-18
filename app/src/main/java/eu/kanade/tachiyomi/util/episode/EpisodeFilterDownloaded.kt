@@ -25,6 +25,9 @@ fun List<Episode>.filterDownloadedEpisodes(anime: Anime): List<Episode> {
             anime.source,
             false,
             it.episodeNumber,
+            // ANZ -->
+            it.url,
+            // ANZ <--
         )
     }
 }

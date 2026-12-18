@@ -36,7 +36,7 @@ class TrackEpisode(
             val tracks = getTracks.await(animeId)
             if (tracks.isEmpty()) {
                 // ANZ -->
-                if (trackPreferences.autoTrackWhenWatching().get()) {
+                if (trackPreferences.localTrackerEnabled().get() && trackPreferences.autoTrackWhenWatching().get()) {
                     val anime = getAnime.await(animeId) ?: return@withNonCancellableContext
                     val episodes = getEpisodesByAnimeId.await(animeId)
                     val localTrack = eu.kanade.tachiyomi.data.database.models.Track.create(TrackerManager.LOCAL).apply {
@@ -91,7 +91,7 @@ class TrackEpisode(
         withNonCancellableContext {
             val tracks = getTracks.await(animeId)
             if (tracks.isEmpty()) {
-                if (trackPreferences.autoTrackWhenWatching().get()) {
+                if (trackPreferences.localTrackerEnabled().get() && trackPreferences.autoTrackWhenWatching().get()) {
                     val anime = getAnime.await(animeId) ?: return@withNonCancellableContext
                     val episodes = getEpisodesByAnimeId.await(animeId)
                     val localTrack = eu.kanade.tachiyomi.data.database.models.Track.create(TrackerManager.LOCAL).apply {

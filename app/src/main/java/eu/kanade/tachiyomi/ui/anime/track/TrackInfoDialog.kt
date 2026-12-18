@@ -250,6 +250,7 @@ data class TrackInfoDialogHomeScreen(
 
         // ANZ -->
         fun registerLocalTracking() { // ANZ
+            if (!Injekt.get<eu.kanade.domain.track.service.TrackPreferences>().localTrackerEnabled().get()) return
             screenModelScope.launchNonCancellable {
                 val anime = Injekt.get<GetAnime>().await(animeId) ?: return@launchNonCancellable
                 val episodes = Injekt.get<tachiyomi.domain.episode.interactor.GetEpisodesByAnimeId>().await(animeId)

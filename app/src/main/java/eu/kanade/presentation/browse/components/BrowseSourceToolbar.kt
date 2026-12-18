@@ -21,6 +21,7 @@ import kotlinx.collections.immutable.persistentListOf
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.SelectAll
@@ -29,6 +30,7 @@ import mihon.icons.materialsymbols.roundedfilled.ViewCompact
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.source.localanime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
@@ -53,6 +55,10 @@ fun BrowseSourceToolbar(
     onInvertSelection: () -> Unit = {},
     selectedCount: Int = 0,
     subtitle: String? = null,
+    // ANZ -->
+    incognitoMode: Boolean = false,
+    onToggleIncognito: (() -> Unit)? = null,
+    // ANZ <--
     searchEnabled: Boolean = true,
     showMore: Boolean = true,
 ) {
@@ -115,6 +121,23 @@ fun BrowseSourceToolbar(
                                 ),
                             )
                             if (showMore) {
+                                // ANZ -->
+                                if (onToggleIncognito != null) {
+                                    add(
+                                        AppBar.OverflowAction(
+                                            title = stringResource(
+                                                if (incognitoMode) {
+                                                    AMR.strings.pref_incognito_mode_disable
+                                                } else {
+                                                    MR.strings.pref_incognito_mode
+                                                },
+                                            ),
+                                            onClick = onToggleIncognito,
+                                            icon = MaterialSymbols.Rounded.Eyeglasses2,
+                                        ),
+                                    )
+                                }
+                                // ANZ <--
                                 if (isLocalSource) {
                                     add(
                                         AppBar.OverflowAction(

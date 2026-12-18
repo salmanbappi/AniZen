@@ -60,8 +60,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,8 +75,11 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.Size
 import coil3.transform.Transformation
+import com.mikepenz.markdown.model.MarkdownState
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.utils.getUnescapedTextInNode
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.anime.components.AnimeCover
 import eu.kanade.presentation.anime.components.DISALLOWED_MARKDOWN_TYPES
 import eu.kanade.presentation.anime.components.MarkdownRender
@@ -103,6 +110,9 @@ import mihon.icons.materialsymbols.roundedfilled.Brush
 import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.Warning
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.ast.findChildOfType
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.anime.model.asAnimeBackground
 import tachiyomi.domain.anime.model.asAnimeCover
@@ -452,10 +462,25 @@ fun ExpandableAnimeDescription(
     onTagSearch: (String) -> Unit,
     onCopyTagToClipboard: (tag: String) -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ -->
+    descriptionMarkdownState: MarkdownState? = null,
+    noteMarkdownState: MarkdownState? = null,
+    // ANZ <--
 ) {
     val (expanded, onExpanded) = rememberSaveable {
         mutableStateOf(defaultExpandState)
     }
+    // ANZ -->
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val loadImages by uiPreferences.imagesInDescription().collectAsState()
+    val linkStyle = MaterialTheme.typography.bodyMedium.copy(
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+    ).toSpanStyle()
+    val annotator = remember(loadImages, linkStyle) {
+        descriptionAnnotator(loadImages = loadImages, linkStyle = linkStyle)
+    }
+    // ANZ <--
     Column(modifier = modifier) {
         val desc =
             description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
@@ -467,7 +492,11 @@ fun ExpandableAnimeDescription(
                     .secondaryItemAlpha()
                     .padding(top = 8.dp)
                     .padding(horizontal = 16.dp),
-                annotator = descriptionAnnotator,
+                // ANZ -->
+                annotator = annotator,
+                markdownState = noteMarkdownState,
+                loadImages = loadImages,
+                // ANZ <--
             )
             HorizontalDivider(
                 modifier = Modifier
@@ -482,6 +511,11 @@ fun ExpandableAnimeDescription(
             description = desc,
             expanded = expanded,
             onExpand = { onExpanded(!expanded) },
+            // ANZ -->
+            markdownState = descriptionMarkdownState,
+            loadImages = loadImages,
+            annotator = annotator,
+            // ANZ <--
             modifier = Modifier
                 .padding(horizontal = 16.dp),
         )
@@ -912,8 +946,36 @@ private fun InfoChip(
     }
 }
 
-private val descriptionAnnotator = markdownAnnotator(
+// ANZ -->
+private fun descriptionAnnotator(
+    loadImages: Boolean,
+    linkStyle: SpanStyle,
+) = markdownAnnotator(
     annotate = { content, child ->
+        if (!loadImages && child.type == MarkdownElementTypes.IMAGE) {
+            val inlineLink = child.findChildOfType(MarkdownElementTypes.INLINE_LINK)
+
+            val url = inlineLink?.findChildOfType(MarkdownElementTypes.LINK_DESTINATION)
+                ?.getUnescapedTextInNode(content)
+                ?: inlineLink?.findChildOfType(MarkdownElementTypes.AUTOLINK)
+                    ?.findChildOfType(MarkdownTokenTypes.AUTOLINK)
+                    ?.getUnescapedTextInNode(content)
+                ?: return@markdownAnnotator false
+
+            val textNode = inlineLink?.findChildOfType(MarkdownElementTypes.LINK_TITLE)
+                ?: inlineLink?.findChildOfType(MarkdownElementTypes.LINK_TEXT)
+            val altText = textNode?.findChildOfType(MarkdownTokenTypes.TEXT)
+                ?.getUnescapedTextInNode(content).orEmpty()
+
+            withLink(LinkAnnotation.Url(url = url)) {
+                pushStyle(linkStyle)
+                append(altText.ifBlank { url })
+                pop()
+            }
+
+            return@markdownAnnotator true
+        }
+
         if (child.type in DISALLOWED_MARKDOWN_TYPES) {
             append(content.substring(child.startOffset, child.endOffset))
             return@markdownAnnotator true
@@ -925,6 +987,7 @@ private val descriptionAnnotator = markdownAnnotator(
         eolAsNewLine = true,
     ),
 )
+// ANZ <--
 
 @Composable
 private fun AnimeSummary(
@@ -932,6 +995,13 @@ private fun AnimeSummary(
     expanded: Boolean,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    // ANZ -->
+    markdownState: MarkdownState? = null,
+    loadImages: Boolean = true,
+    annotator: com.mikepenz.markdown.model.MarkdownAnnotator = remember {
+        descriptionAnnotator(loadImages = loadImages, linkStyle = SpanStyle())
+    },
+    // ANZ <--
 ) {
     val backgroundColor = MaterialTheme.colorScheme.background
     Box(
@@ -972,7 +1042,11 @@ private fun AnimeSummary(
                                 )
                             }
                         },
-                    annotator = descriptionAnnotator,
+                    // ANZ -->
+                    annotator = annotator,
+                    markdownState = markdownState,
+                    loadImages = loadImages,
+                    // ANZ <--
                 )
             }
         }

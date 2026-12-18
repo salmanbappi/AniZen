@@ -116,7 +116,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -194,6 +193,9 @@ class PlayerViewModel @JvmOverloads constructor(
     private val subtitlePreferences: SubtitlePreferences = Injekt.get(),
     internal val gesturePreferences: GesturePreferences = Injekt.get(),
     private val basePreferences: BasePreferences = Injekt.get(),
+    // ANZ -->
+    private val getIncognitoState: eu.kanade.domain.source.interactor.GetIncognitoState = Injekt.get(),
+    // ANZ <--
     private val getCustomButtons: GetCustomButtons = Injekt.get(),
     private val trackSelect: TrackSelect = Injekt.get(),
     private val audioManager: AudioManager = Injekt.get(),
@@ -1707,7 +1709,9 @@ class PlayerViewModel @JvmOverloads constructor(
     private val eventChannel = Channel<Event>()
     val eventFlow = eventChannel.receiveAsFlow()
 
-    val incognitoMode: Boolean get() = basePreferences.incognitoMode().get()
+    // ANZ -->
+    val incognitoMode: Boolean get() = getIncognitoState.await(currentAnime.value?.source)
+    // ANZ <--
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading().get()
 
     /**
@@ -1753,6 +1757,9 @@ class PlayerViewModel @JvmOverloads constructor(
                 episodeScanlator = episode.scanlator,
                 animeTitle = episodeAnime.ogTitle,
                 sourceId = episodeAnime.source,
+                // ANZ -->
+                episodeUrl = episode.url,
+                // ANZ <--
             )
         }
 
@@ -2587,7 +2594,13 @@ class PlayerViewModel @JvmOverloads constructor(
         episodePosition = seconds
 
         // ANZ -->
-        if (position > 15L && !hasTriggeredWatching && !incognitoMode && trackPreferences.autoTrackWhenWatching().get()) { // ANZ
+        if (
+            position > 15L &&
+            !hasTriggeredWatching &&
+            !incognitoMode &&
+            trackPreferences.localTrackerEnabled().get() &&
+            trackPreferences.autoTrackWhenWatching().get()
+        ) { // ANZ
             hasTriggeredWatching = true
             val anime = currentAnime.value
             if (anime != null) {

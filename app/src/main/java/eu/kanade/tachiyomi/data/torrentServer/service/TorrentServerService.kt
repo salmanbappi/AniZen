@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
+import eu.kanade.tachiyomi.torrentServer.TorrentServerPreferences
 import eu.kanade.tachiyomi.torrentServer.TorrentServerUtils
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -41,6 +42,12 @@ class TorrentServerService : Service() {
             if (it.action != null) {
                 when (it.action) {
                     ACTION_START -> {
+                        // ANZ -->
+                        if (!Injekt.get<TorrentServerPreferences>().enabled().get()) {
+                            stopSelf()
+                            return START_NOT_STICKY
+                        }
+                        // ANZ <--
                         startServer()
                         notification(applicationContext)
                         return START_STICKY
@@ -148,6 +155,9 @@ class TorrentServerService : Service() {
 
         @Suppress("TooGenericExceptionCaught")
         fun start() {
+            // ANZ -->
+            if (!Injekt.get<TorrentServerPreferences>().enabled().get()) return
+            // ANZ <--
             try {
                 val intent =
                     Intent(applicationContext, TorrentServerService::class.java).apply {

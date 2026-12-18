@@ -607,7 +607,9 @@ class Downloader(
     }
 
     private fun cleanupEpisodeTempDirs(download: Download) {
-        val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
+        // ANZ -->
+        val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator, download.episode.url)
+        // ANZ <--
         context.getExternalFilesDir("downloads")?.let { root ->
             File(root, episodeDirname).deleteRecursively()
         }
@@ -703,7 +705,9 @@ class Downloader(
 
                 // Map the valid, active download directory names
                 val expectedDirs = activeDownloads.map {
-                    provider.getEpisodeDirName(it.episode.name, it.episode.scanlator)
+                    // ANZ -->
+                    provider.getEpisodeDirName(it.episode.name, it.episode.scanlator, it.episode.url)
+                    // ANZ <--
                 }.toSet()
 
                 // Sweep the sandbox directory
@@ -846,7 +850,9 @@ class Downloader(
             urlRefreshCoordinator.seedEpoch(download.episode.id, download.urlEpoch)
 
             val animeDir = provider.getAnimeDir(download.anime.ogTitle, download.source)
-            val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
+            // ANZ -->
+            val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator, download.episode.url)
+            // ANZ <--
             val sandboxDir = File(context.getExternalFilesDir("downloads"), episodeDirname)
             if (!sandboxDir.exists() && !sandboxDir.mkdirs()) {
                 throw IOException("Failed to create sandbox directory: ${sandboxDir.absolutePath}")

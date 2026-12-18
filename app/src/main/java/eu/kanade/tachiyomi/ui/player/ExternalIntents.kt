@@ -93,7 +93,9 @@ class ExternalIntents {
             DiscordRPCService.setPlayerActivity(
                 context = context,
                 playerData = PlayerData(
-                    incognitoMode = source.isNsfw() || basePreferences.incognitoMode().get(),
+                    // ANZ -->
+                    incognitoMode = source.isNsfw() || getIncognitoState.await(source.id),
+                    // ANZ <--
                     animeId = anime.id,
                     // AM (CU)>
                     animeTitle = anime.ogTitle,
@@ -155,6 +157,9 @@ class ExternalIntents {
                     sourceId = anime.source,
                     skipCache = true,
                     episodeNumber = episode.episodeNumber,
+                    // ANZ -->
+                    episodeUrl = episode.url,
+                    // ANZ <--
                 )
             }
 
@@ -468,12 +473,15 @@ class ExternalIntents {
                     currentExtEpisode.totalSeconds,
                     currentExtEpisode.totalSeconds,
                     forceMarkSeen = true,
+                    // ANZ -->
+                    sourceId = anime.source,
+                    // ANZ <--
                 )
             } else {
-                saveEpisodeProgress(currentExtEpisode, anime, currentPosition, duration)
+                saveEpisodeProgress(currentExtEpisode, anime, currentPosition, duration, sourceId = anime.source)
             }
             // ANZ <--
-            saveEpisodeHistory(currentExtEpisode)
+            saveEpisodeHistory(currentExtEpisode, anime.source)
             downloadManager.deletePendingEpisodes()
         }
     }
@@ -492,14 +500,19 @@ class ExternalIntents {
     private val downloadPreferences: DownloadPreferences = Injekt.get()
     private val trackPreferences: TrackPreferences = Injekt.get()
     private val basePreferences: BasePreferences by injectLazy()
+    // ANZ -->
+    private val getIncognitoState: eu.kanade.domain.source.interactor.GetIncognitoState by injectLazy()
+    // ANZ <--
 
     /**
      * Saves this episode's last seen history if incognito mode isn't on.
      *
      * @param currentEpisode the episode to update.
      */
-    private suspend fun saveEpisodeHistory(currentEpisode: Episode) {
-        if (basePreferences.incognitoMode().get()) return
+    // ANZ -->
+    private suspend fun saveEpisodeHistory(currentEpisode: Episode, sourceId: Long? = null) {
+        if (getIncognitoState.await(sourceId)) return
+        // ANZ <--
         upsertHistory.await(
             HistoryUpdate(currentEpisode.id, Date(), 0),
         )
@@ -521,9 +534,12 @@ class ExternalIntents {
         totalSeconds: Long,
         // ANZ -->
         forceMarkSeen: Boolean = false,
+        sourceId: Long? = null,
         // ANZ <--
     ) {
-        if (basePreferences.incognitoMode().get()) return
+        // ANZ -->
+        if (getIncognitoState.await(sourceId)) return
+        // ANZ <--
         val currEp = currentEpisode ?: return
 
         // ANZ -->

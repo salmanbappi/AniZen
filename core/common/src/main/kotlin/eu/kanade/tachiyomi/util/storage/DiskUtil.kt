@@ -106,14 +106,24 @@ object DiskUtil {
      * replacing any invalid characters with "_". This method doesn't allow hidden files (starting
      * with a dot), but you can manually add it later.
      */
-    fun buildValidFilename(origName: String): String {
+    // ANZ -->
+    fun buildValidFilename(
+        origName: String,
+        maxBytes: Int = MAX_FILE_NAME_BYTES,
+        disallowNonAscii: Boolean = false,
+    ): String {
         val name = origName.trim('.', ' ')
         if (name.isEmpty()) {
             return "(invalid)"
         }
         val sb = StringBuilder(name.length)
         name.forEach { c ->
-            if (isValidFatFilenameChar(c)) {
+            if (disallowNonAscii && c >= 0x80.toChar()) {
+                sb.append(
+                    c.toString().toByteArray(Charsets.UTF_8)
+                        .joinToString("") { "%02x".format(it) },
+                )
+            } else if (isValidFatFilenameChar(c)) {
                 sb.append(c)
             } else {
                 sb.append('_')
@@ -121,7 +131,7 @@ object DiskUtil {
         }
 
         val result = sb.toString()
-        if (result.toByteArray(Charsets.UTF_8).size <= MAX_FILE_NAME_BYTES) {
+        if (result.toByteArray(Charsets.UTF_8).size <= maxBytes) {
             return result
         }
 
@@ -134,7 +144,7 @@ object DiskUtil {
             val charStr = result.substring(i, i + charCount)
             val charBytes = charStr.toByteArray(Charsets.UTF_8).size
 
-            if (currentByteCount + charBytes > MAX_FILE_NAME_BYTES) break
+            if (currentByteCount + charBytes > maxBytes) break
 
             truncatedSb.append(charStr)
             currentByteCount += charBytes
@@ -142,6 +152,7 @@ object DiskUtil {
         }
         return truncatedSb.toString()
     }
+    // ANZ <--
 
     /**
      * Returns true if the given character is a valid filename character, false otherwise.
