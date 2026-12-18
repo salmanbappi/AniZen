@@ -89,12 +89,10 @@ import eu.kanade.tachiyomi.ui.player.controls.components.videoTimerWidth
 import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.executeLongPress
 import eu.kanade.tachiyomi.ui.player.parseButtons
-import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
-import exh.log.InterpolationStatsOverlay
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -846,12 +844,6 @@ fun PlayerControls(
         BrightnessOverlay(
             brightness = currentBrightness,
         )
-
-        val advancedPlayerPreferences = remember { Injekt.get<AdvancedPlayerPreferences>() }
-        val statsPage by advancedPlayerPreferences.playerStatisticsPage().collectAsState()
-        if (statsPage == 6) {
-            InterpolationStatsOverlay()
-        }
     }
 
     if (showCastSheet) {

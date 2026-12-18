@@ -90,10 +90,23 @@ private fun MoreMenu(
     content: @Composable ColumnScope.(() -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // ANZ -->
+    val overflowJump = rememberOverflowJumpState()
+    // ANZ <--
     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(
+            // ANZ -->
+            onClick = {
+                expanded = true
+                overflowJump.trigger()
+            },
+            // ANZ <--
+        ) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.MoreVert,
+                // ANZ -->
+                modifier = overflowJump.modifier(),
+                // ANZ <--
                 contentDescription = stringResource(MR.strings.label_more),
             )
         }

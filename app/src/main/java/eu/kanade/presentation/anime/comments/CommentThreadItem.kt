@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.relativeDateTimeText
+import eu.kanade.presentation.components.rememberOverflowJumpState
 import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -601,16 +602,26 @@ private fun CommentOverflowMenu(
     onExpandedChange: (Boolean) -> Unit,
     callbacks: CommentRowCallbacks,
 ) {
+    // ANZ -->
+    val overflowJump = rememberOverflowJumpState()
+    // ANZ <--
     Box {
         IconButton(
-            onClick = { onExpandedChange(true) },
+            // ANZ -->
+            onClick = {
+                onExpandedChange(true)
+                overflowJump.trigger()
+            },
+            // ANZ <--
             modifier = Modifier.defaultMinSize(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET),
         ) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.MoreVert,
                 contentDescription = "Comment actions",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                // ANZ -->
+                modifier = Modifier.size(18.dp).then(overflowJump.modifier()),
+                // ANZ <--
             )
         }
         DropdownMenu(

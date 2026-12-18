@@ -1,10 +1,15 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.util.size
+import eu.kanade.tachiyomi.util.system.activeNetworkState
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.drop
@@ -25,6 +30,7 @@ import tachiyomi.domain.episode.model.Episode
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.source.localanime.io.Archive
 import tachiyomi.source.localanime.io.LocalAnimeSourceFileSystem
 import tachiyomi.source.localanime.isLocal
@@ -87,13 +93,30 @@ class DownloadManager(
     /**
      * Tells the downloader to begin downloads.
      */
-    fun startDownloads() {
+    // ANZ -->
+    fun startDownloads(showNetworkWarning: Boolean = true) {
+        if (showNetworkWarning && queueState.value.isNotEmpty()) {
+            warnIfWifiOnlyOnMobile()
+        }
+        // ANZ <--
         if (DownloadJob.isRunning(context)) {
             downloader.start()
         } else {
             DownloadJob.start(context)
         }
     }
+
+    // ANZ -->
+    private fun warnIfWifiOnlyOnMobile() {
+        if (!downloadPreferences.downloadOnlyOverWifi().get()) return
+        val state = context.activeNetworkState()
+        if (state.isOnline && !state.isWifi) {
+            Handler(Looper.getMainLooper()).post {
+                context.toast(AMR.strings.download_wifi_only_queued_toast, Toast.LENGTH_LONG)
+            }
+        }
+    }
+    // ANZ <--
 
     /**
      * Tells the downloader to pause downloads.
@@ -185,6 +208,11 @@ class DownloadManager(
     ) {
         // AM (FILLERMARK) -->
         val filteredEpisodes = getEpisodesToDownload(episodes)
+        // ANZ -->
+        if (autoStart && filteredEpisodes.isNotEmpty()) {
+            warnIfWifiOnlyOnMobile()
+        }
+        // ANZ <--
         downloader.queueEpisodes(anime, filteredEpisodes, autoStart, alt, video)
         // <-- AM (FILLERMARK)
     }

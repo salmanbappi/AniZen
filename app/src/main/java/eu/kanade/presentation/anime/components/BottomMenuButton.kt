@@ -32,6 +32,9 @@ fun RowScope.BottomMenuButton(
     onLongClick: () -> Unit,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    // ANZ -->
+    iconModifier: Modifier = Modifier,
+    // ANZ <--
     content: (@Composable () -> Unit)? = null,
 ) {
     val animatedWeight by animateFloatAsState(
@@ -55,7 +58,9 @@ fun RowScope.BottomMenuButton(
         Icon(
             imageVector = icon,
             contentDescription = title,
-            modifier = Modifier.alpha(if (enabled) 1f else 0.4f),
+            // ANZ -->
+            modifier = iconModifier.alpha(if (enabled) 1f else 0.4f),
+            // ANZ <--
         )
         AnimatedVisibility(
             visible = toConfirm,

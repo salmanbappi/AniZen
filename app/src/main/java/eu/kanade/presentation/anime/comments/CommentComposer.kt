@@ -312,8 +312,11 @@ fun CommentComposerArea(
                     )
                 }
 
+                // ANZ -->
                 val showEpisodeTagStrip = uiState.editingComment == null &&
+                    uiState.replyingTo == null &&
                     (uiState.composerEpisodeTag != null || (isExpanded && uiState.currentWatchingEpisode != null))
+                // ANZ <--
                 AnimatedVisibility(visible = showEpisodeTagStrip) {
                     ComposerEpisodeTagStrip(
                         activeTag = uiState.composerEpisodeTag,

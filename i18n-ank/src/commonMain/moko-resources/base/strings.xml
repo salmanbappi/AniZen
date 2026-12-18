@@ -303,4 +303,7 @@
     <string name="ext_content_warning_mixed_description">Sources from this extension might contain both safe and 18+ content.</string>
     <string name="ext_content_warning_nsfw_description">Sources from this extension are primarily focused on 18+ content.</string>
     <string name="pref_filter_update_categories_details">Updates in excluded categories will not be shown even if they are also in any included categories.</string>
+
+    <!-- Downloads -->
+    <string name="download_wifi_only_queued_toast">Downloads are set to Wi-Fi only. Queued until Wi-Fi is connected.</string>
 </resources>

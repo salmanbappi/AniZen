@@ -454,7 +454,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             }
 
             if (hasDownloads.get()) {
-                downloadManager.startDownloads()
+                // ANZ -->
+                downloadManager.startDownloads(showNetworkWarning = false)
+                // ANZ <--
             }
         }
 

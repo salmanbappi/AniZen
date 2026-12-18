@@ -1,6 +1,7 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
@@ -175,6 +177,41 @@ fun AppBar(
     }
 }
 
+// ANZ -->
+class OverflowJumpState(
+    private val scope: CoroutineScope,
+    private val offsetDp: Animatable<Float, AnimationVector1D>,
+) {
+    fun trigger() {
+        scope.launch {
+            offsetDp.snapTo(0f)
+            offsetDp.animateTo(
+                targetValue = -6f,
+                animationSpec = tween(durationMillis = 90),
+            )
+            offsetDp.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
+    }
+
+    fun modifier(): Modifier = Modifier.graphicsLayer {
+        translationY = offsetDp.value.dp.toPx()
+    }
+}
+
+@Composable
+fun rememberOverflowJumpState(): OverflowJumpState {
+    val scope = rememberCoroutineScope()
+    val offsetDp = remember { Animatable(0f) }
+    return remember(scope, offsetDp) { OverflowJumpState(scope, offsetDp) }
+}
+// ANZ <--
+
 @Composable
 fun AppBarTitle(
     title: String?,
@@ -257,8 +294,7 @@ fun AppBarActions(
 
     // ANZ -->
     val overflowActions = actions.filter { it is AppBar.OverflowAction || it is AppBar.OverflowSeparator }
-    val overflowScope = rememberCoroutineScope()
-    val overflowJumpOffsetDp = remember { Animatable(0f) }
+    val overflowJump = rememberOverflowJumpState()
     // ANZ <--
     if (overflowActions.isNotEmpty()) {
         TooltipBox(
@@ -274,29 +310,14 @@ fun AppBarActions(
                 // ANZ -->
                 onClick = {
                     showMenu = !showMenu
-                    overflowScope.launch {
-                        overflowJumpOffsetDp.snapTo(0f)
-                        overflowJumpOffsetDp.animateTo(
-                            targetValue = -6f,
-                            animationSpec = tween(durationMillis = 90),
-                        )
-                        overflowJumpOffsetDp.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                        )
-                    }
+                    overflowJump.trigger()
                 },
                 // ANZ <--
             ) {
                 Icon(
                     // ANZ -->
                     MaterialSymbols.Rounded.MoreVert,
-                    modifier = Modifier.graphicsLayer {
-                        translationY = overflowJumpOffsetDp.value.dp.toPx()
-                    },
+                    modifier = overflowJump.modifier(),
                     // ANZ <--
                     contentDescription = stringResource(MR.strings.action_menu_overflow_description),
                 )

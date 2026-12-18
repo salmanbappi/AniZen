@@ -462,7 +462,9 @@ private fun groupTypeDrawableRes(type: Int): Int {
         LibraryGroup.BY_TRACK_STATUS -> R.drawable.ic_sync_24dp
         LibraryGroup.BY_SOURCE -> R.drawable.ic_browse_filled_24dp
         LibraryGroup.BY_TAG -> R.drawable.ic_tag_24dp
-        LibraryGroup.UNGROUPED -> R.drawable.ic_ungroup_24dp
+        // ANZ -->
+        LibraryGroup.UNGROUPED -> R.drawable.ic_layers_24dp
+        // ANZ <--
         else -> R.drawable.ic_label_24dp
     }
 }

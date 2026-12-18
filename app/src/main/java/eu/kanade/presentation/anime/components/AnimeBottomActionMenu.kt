@@ -33,6 +33,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.anime.DownloadAction
 import eu.kanade.presentation.components.DownloadDropdownMenu
+import eu.kanade.presentation.components.rememberOverflowJumpState
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.coroutines.Job
@@ -321,12 +322,21 @@ fun LibraryBottomActionMenu(
                 )
 
                 var overflowMenuOpen by remember { mutableStateOf(false) }
+                // ANZ -->
+                val overflowJump = rememberOverflowJumpState()
+                // ANZ <--
                 BottomMenuButton(
                     title = stringResource(MR.strings.label_more),
                     icon = MaterialSymbols.Rounded.MoreVert,
                     toConfirm = confirm[4],
                     onLongClick = { onLongClickItem(4) },
-                    onClick = { overflowMenuOpen = true },
+                    // ANZ -->
+                    iconModifier = overflowJump.modifier(),
+                    onClick = {
+                        overflowMenuOpen = true
+                        overflowJump.trigger()
+                    },
+                    // ANZ <--
                 ) {
                     DropdownMenu(
                         expanded = overflowMenuOpen,

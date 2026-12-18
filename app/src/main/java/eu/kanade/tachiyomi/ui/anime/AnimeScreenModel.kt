@@ -2264,11 +2264,11 @@ class AnimeScreenModel(
                 episodeId = item.episode.id,
             )
         }.distinctBy { it.episodeNumber }
+        // ANZ -->
         val currentEp = ascendingEpisodes
-            .firstOrNull { !it.episode.seen }
+            .lastOrNull { it.episode.seen || it.episode.lastSecondSeen > 0L }
             ?.let { floor(it.episode.episodeNumber).toInt() }
-            ?: ascendingEpisodes.lastOrNull { it.episode.seen }
-                ?.let { floor(it.episode.episodeNumber).toInt() }
+        // ANZ <--
         commentsController.open(
             anime = state.anime,
             trackItems = state.trackItems,
