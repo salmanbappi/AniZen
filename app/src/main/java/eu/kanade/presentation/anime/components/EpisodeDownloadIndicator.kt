@@ -174,12 +174,7 @@ private fun DownloadingIndicator(
                 trackColor = trackColor,
                 stroke = stroke,
                 trackStroke = stroke,
-                // Use 1f directly while active: Material 3 1.5.0's DeterminateCircularWavyProgressNode
-                // leaves activeIndicatorMorph null when initial targetAmplitude is fractional (0 < a < 1),
-                // falling back to the flat trackPolygon instead of activeIndicatorPolygon.
-                amplitude = { progress ->
-                    if (progress > 0f && progress < 1f) INDICATOR_AMPLITUDE else 0f
-                },
+                amplitude = { WavyProgressIndicatorDefaults.indicatorAmplitude(it) * INDICATOR_AMPLITUDE },
                 wavelength = IndicatorWavelength,
             )
         }
@@ -330,7 +325,7 @@ internal val IndicatorSize = 26.dp
 // ANZ -->
 internal val IndicatorPadding = 1.dp
 private val IndicatorWavelength = 7.dp
-private const val INDICATOR_AMPLITUDE = 1f
+private const val INDICATOR_AMPLITUDE = 0.6f
 private const val TRACK_ALPHA = 0.25f
 
 // To match composable parameter name when used later
