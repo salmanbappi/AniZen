@@ -157,8 +157,8 @@ private fun DownloadingIndicator(
                 trackColor = Color.Transparent,
                 stroke = stroke,
                 trackStroke = stroke,
-                // Only an active download waves, so a queued one reads as waiting
-                amplitude = if (downloadState == Download.State.DOWNLOADING) INDICATOR_AMPLITUDE else 0f,
+                // Stay flat while queued or loading at 0%; only wave once downloading progresses
+                amplitude = 0f,
                 wavelength = IndicatorWavelength,
             )
         } else {
