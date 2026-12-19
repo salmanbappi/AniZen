@@ -861,6 +861,8 @@ class PlayerViewModel @JvmOverloads constructor(
                 selectSubById(track.id)
                 hasLoadedSubs.update { _ -> true }
                 checkFileLoaded()
+            } else {
+                onSubtitleTrackSelectChange()
             }
         }
 
@@ -892,6 +894,8 @@ class PlayerViewModel @JvmOverloads constructor(
                 selectAudioById(track.id)
                 hasLoadedAudio.update { _ -> true }
                 checkFileLoaded()
+            } else {
+                onAudioTrackSelectChange()
             }
         }
         // ANZ <--
@@ -933,14 +937,40 @@ class PlayerViewModel @JvmOverloads constructor(
         _externalSubtitleTracks.update { _ -> externalSubs }
         _externalAudioTracks.update { _ -> externalAudio }
 
+        selectPreferredTracks(
+            embeddedSubs = embeddedSubs,
+            externalSubs = externalSubs,
+            embeddedAudio = embeddedAudio,
+            externalAudio = externalAudio,
+        )
+
+        // ANK -->
+        // Nothing is waiting on an external track when neither branch above started a load, and
+        // `track-list` can arrive after `file-loaded`, so this is the last chance to release the
+        // episode-loading state. No-op while an external sub/audio load is still pending.
+        checkFileLoaded()
+        // ANK <--
+    }
+
+    // ANZ -->
+    private fun selectPreferredTracks(
+        embeddedSubs: List<TrackNode>,
+        externalSubs: List<VideoTrack.External>,
+        embeddedAudio: List<TrackNode>,
+        externalAudio: List<VideoTrack.External>,
+    ) {
         val preferredSubtitle = trackSelect.getPreferredTrackIndex(
             tracks = embeddedSubs.map { VideoTrack.Internal(it) } + externalSubs,
             subtitle = true,
         )
-        // ANZ -->
         val currentSid = mpv.getPropertyInt("sid")
         val currentSecondarySid = mpv.getPropertyInt("secondary-sid")
-        if (preferredSubtitle is VideoTrack.Internal && currentSid == preferredSubtitle.data.id) {
+        val preferredSubId = when (preferredSubtitle) {
+            is VideoTrack.Internal -> preferredSubtitle.data.id
+            is VideoTrack.External -> preferredSubtitle.id
+            null -> null
+        }
+        if (preferredSubId != null && currentSid == preferredSubId) {
             if (currentSecondarySid != null) {
                 mpv.setPropertyBoolean("secondary-sid", false)
             }
@@ -954,15 +984,19 @@ class PlayerViewModel @JvmOverloads constructor(
                 selectSub(preferredSubtitle)
             }
         }
-        // ANZ <--
+        onSubtitleTrackSelectChange()
 
         val preferredAudio = trackSelect.getPreferredTrackIndex(
             tracks = embeddedAudio.map { VideoTrack.Internal(it) } + externalAudio,
             subtitle = false,
         )
-        // ANZ -->
         val currentAid = mpv.getPropertyInt("aid")
-        if (preferredAudio is VideoTrack.Internal && currentAid == preferredAudio.data.id) {
+        val preferredAudioId = when (preferredAudio) {
+            is VideoTrack.Internal -> preferredAudio.data.id
+            is VideoTrack.External -> preferredAudio.id
+            null -> null
+        }
+        if (preferredAudioId != null && currentAid == preferredAudioId) {
             hasLoadedAudio.update { _ -> true }
         } else {
             mpv.setPropertyBoolean("aid", false)
@@ -972,15 +1006,9 @@ class PlayerViewModel @JvmOverloads constructor(
                 selectAudio(preferredAudio)
             }
         }
-        // ANZ <--
-
-        // ANK -->
-        // Nothing is waiting on an external track when neither branch above started a load, and
-        // `track-list` can arrive after `file-loaded`, so this is the last chance to release the
-        // episode-loading state. No-op while an external sub/audio load is still pending.
-        checkFileLoaded()
-        // ANK <--
+        onAudioTrackSelectChange()
     }
+    // ANZ <--
 
     fun addAudio(uri: Uri) {
         val url = uri.toString()
@@ -2848,6 +2876,8 @@ class PlayerViewModel @JvmOverloads constructor(
         val currentTrackList = mpv.propFlow<MPVNode>("track-list").value
             ?.toObject<List<TrackNode>>(json)
             .orEmpty()
+        val embeddedSubs = currentTrackList.filter { it.isSubtitle && it.external != true }
+        val embeddedAudio = currentTrackList.filter { it.isAudio && it.external != true }
         val externalSubs = buildExternalTracks(
             preload.video?.subtitleTracks.orEmpty(),
             currentTrackList.filter { it.isSubtitle && it.external == true },
@@ -2858,6 +2888,12 @@ class PlayerViewModel @JvmOverloads constructor(
         )
         _externalSubtitleTracks.update { _ -> externalSubs }
         _externalAudioTracks.update { _ -> externalAudio }
+        selectPreferredTracks(
+            embeddedSubs = embeddedSubs,
+            externalSubs = externalSubs,
+            embeddedAudio = embeddedAudio,
+            externalAudio = externalAudio,
+        )
         // ANZ <--
 
         viewModelScope.launchIO {
@@ -3085,6 +3121,7 @@ class PlayerViewModel @JvmOverloads constructor(
                             video = resolvedVideo,
                             source = source,
                             startSeconds = startMs / MS_PER_SECOND,
+                            sid = if (resolvedVideo.subtitleTracks.isNotEmpty()) "no" else "auto",
                         )
                         val resultNode = safeMpvCommandNode("loadfile", resolvedUrl, "append", "-1", appendOptions)
                         playlistEntryId = resultNode?.get("playlist_entry_id")?.asInt()?.takeIf { it > 0L }
