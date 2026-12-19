@@ -246,7 +246,9 @@ android {
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll(
-            "-P=plugin:androidx.compose.compiler.plugins.kotlin:strongSkipping=true",
+            // ANZ -->
+            // strongSkipping is enabled by default and removed as a plugin option in Kotlin 2.5.0
+            // ANZ <--
             "-opt-in=androidx.compose.animation.ExperimentalAnimationApi",
             "-opt-in=androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi",
             "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
