@@ -14,7 +14,6 @@ import org.gradle.kotlin.dsl.provideDelegate
 import org.gradle.kotlin.dsl.the
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
-import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.io.File
 
@@ -94,7 +93,7 @@ internal fun Project.configureCompose(commonExtension: CommonExtension) {
 
     extensions.configure<ComposeCompilerGradlePluginExtension> {
         // ANZ -->
-        featureFlags.add(ComposeFeatureFlag.OptimizeNonSkippingGroups)
+        // OptimizeNonSkippingGroups is enabled by default in Kotlin 2.5.0+
         // ANZ <--
 
         val enableMetrics = project.providers.gradleProperty("enableComposeCompilerMetrics").orNull.toBoolean()
