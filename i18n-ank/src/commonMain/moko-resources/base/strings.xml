@@ -338,4 +338,7 @@
     <!-- Torrent Server -->
     <string name="pref_torrentserver_enable">Enable TorrServer</string>
     <string name="pref_torrentserver_enable_summary">Allow streaming and downloading from torrent sources</string>
+
+    <!-- Player -->
+    <string name="pref_player_subtitle_invalid_lang">Invalid code: \"%s\"</string>
 </resources>

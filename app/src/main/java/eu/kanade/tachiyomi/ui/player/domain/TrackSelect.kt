@@ -36,7 +36,7 @@ class TrackSelect(
             ""
         }.parseCommaSeparatedList()
 
-        val locales = prefLangs.map { Locale(it) }.ifEmpty {
+        val locales = prefLangs.map { resolveLocale(it) }.ifEmpty {
             listOf(LocaleListCompat.getDefault()[0]!!)
         }
 
@@ -59,6 +59,25 @@ class TrackSelect(
         }
 
         return filtered.firstOrNull()
+    }
+
+    private fun resolveLocale(raw: String): Locale {
+        val candidate = Locale(raw)
+        val isRecognizedCode = try {
+            !(
+                candidate.isO3Language == candidate.language &&
+                    candidate.language == candidate.getDisplayName(Locale.ENGLISH)
+                )
+        } catch (_: MissingResourceException) {
+            false
+        }
+        if (isRecognizedCode) return candidate
+
+        return Locale.getAvailableLocales().firstOrNull { locale ->
+            locale.getDisplayName(Locale.ENGLISH).equals(raw, ignoreCase = true) ||
+                locale.getDisplayLanguage(Locale.ENGLISH).equals(raw, ignoreCase = true) ||
+                locale.getDisplayName(locale).equals(raw, ignoreCase = true)
+        } ?: candidate
     }
 
     private fun containsLang(track: VideoTrack, locale: Locale): Boolean {

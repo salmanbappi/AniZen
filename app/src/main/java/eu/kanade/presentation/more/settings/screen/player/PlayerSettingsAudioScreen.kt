@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.ui.player.settings.AudioChannels
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -30,12 +31,21 @@ object PlayerSettingsAudioScreen : SearchableSettings {
         val audioChannels = audioPreferences.audioChannels()
         val boostCapPref = audioPreferences.volumeBoostCap()
         val boostCap by boostCapPref.collectAsState()
+        // ANZ -->
+        val invalidLangFormat = stringResource(AMR.strings.pref_player_subtitle_invalid_lang)
+        // ANZ <--
 
         return listOf(
             Preference.PreferenceItem.EditTextInfoPreference(
                 pref = prefLangs,
                 title = stringResource(MR.strings.pref_player_audio_lang),
                 dialogSubtitle = stringResource(MR.strings.pref_player_audio_lang_info),
+                // ANZ -->
+                validate = { findInvalidLanguageCode(it) == null },
+                errorMessage = { pref ->
+                    findInvalidLanguageCode(pref)?.let { invalidLangFormat.format(it) }.orEmpty()
+                },
+                // ANZ <--
             ),
             Preference.PreferenceItem.SwitchPreference(
                 pref = pitchCorrection,

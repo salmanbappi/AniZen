@@ -38,6 +38,10 @@ fun EditTextPreferenceWidget(
     singleLine: Boolean = true,
     canBeBlank: Boolean = false,
     formatSubtitle: Boolean = true,
+    // ANZ -->
+    validate: (String) -> Boolean = { true },
+    errorMessage: ((String) -> String)? = null,
+    // ANZ <--
 ) {
     var isDialogShown by remember { mutableStateOf(false) }
 
@@ -54,6 +58,11 @@ fun EditTextPreferenceWidget(
         var textFieldValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
             mutableStateOf(TextFieldValue(value))
         }
+        // ANZ -->
+        val isBlankError = textFieldValue.text.isBlank() && !canBeBlank
+        val isInvalid = !validate(textFieldValue.text)
+        val isError = isBlankError || isInvalid
+        // ANZ <--
         AlertDialog(
             onDismissRequest = onDismissRequest,
             title = {
@@ -69,7 +78,8 @@ fun EditTextPreferenceWidget(
                     value = textFieldValue,
                     onValueChange = { textFieldValue = it },
                     trailingIcon = {
-                        if (textFieldValue.text.isBlank() && !canBeBlank) {
+                        // ANZ -->
+                        if (isError) {
                             Icon(imageVector = MaterialSymbols.RoundedFilled.Error, contentDescription = null)
                         } else {
                             IconButton(onClick = { textFieldValue = TextFieldValue("") }) {
@@ -77,7 +87,13 @@ fun EditTextPreferenceWidget(
                             }
                         }
                     },
-                    isError = textFieldValue.text.isBlank() && !canBeBlank,
+                    supportingText = if (isInvalid && errorMessage != null) {
+                        { Text(text = errorMessage(textFieldValue.text)) }
+                    } else {
+                        null
+                    },
+                    isError = isError,
+                    // ANZ <--
                     singleLine = singleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -87,7 +103,9 @@ fun EditTextPreferenceWidget(
             ),
             confirmButton = {
                 TextButton(
-                    enabled = textFieldValue.text != value && (textFieldValue.text.isNotBlank() || canBeBlank),
+                    // ANZ -->
+                    enabled = textFieldValue.text != value && !isError,
+                    // ANZ <--
                     onClick = {
                         scope.launch {
                             if (onConfirm(textFieldValue.text)) {

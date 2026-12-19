@@ -255,6 +255,10 @@ internal fun PreferenceItem(
                     },
                     singleLine = true,
                     canBeBlank = true,
+                    // ANZ -->
+                    validate = item.validate,
+                    errorMessage = item.errorMessage,
+                    // ANZ <--
                 )
             }
             is Preference.PreferenceItem.TrackerPreference -> {
