@@ -1,5 +1,5 @@
 [versions]
-compose-bom = "2026.12.00"
+compose-bom = "2026.06.01"
 
 [libraries]
 activity = "androidx.activity:activity-compose:1.13.0"
@@ -13,7 +13,7 @@ ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 ui-util = { module = "androidx.compose.ui:ui-util" }
 
-material3-core = { module = "androidx.compose.material3:material3" }
+material3-core = "androidx.compose.material3:material3:1.5.0-alpha18"
 material-icons = { module = "androidx.compose.material:material-icons-extended" }
 
 glance = "androidx.glance:glance-appwidget:1.2.0"
