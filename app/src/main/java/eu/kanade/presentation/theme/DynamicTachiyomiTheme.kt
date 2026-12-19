@@ -3,7 +3,8 @@ package eu.kanade.presentation.theme
 import android.annotation.SuppressLint
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -18,6 +19,9 @@ import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+// ANZ -->
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+// ANZ <--
 @Composable
 fun DynamicTachiyomiTheme(
     animate: Boolean = true,
@@ -32,12 +36,14 @@ fun DynamicTachiyomiTheme(
 
     if (colorSeed != null && enabled) {
         val colorScheme = rememberDynamicColorScheme(colorSeed, isDark, isAmoled, contrast)
-        MaterialTheme(
+        // ANZ -->
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
             shapes = TachiyomiShapes,
             typography = TachiyomiTypography,
             content = content,
         )
+        // ANZ <--
     } else {
         // Fallback to standard theme
         TachiyomiTheme(content = content)
