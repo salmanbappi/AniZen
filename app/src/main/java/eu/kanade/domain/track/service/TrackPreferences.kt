@@ -45,9 +45,15 @@ class TrackPreferences(
     fun trackOnAddingToLibrary() = preferenceStore.getBoolean("track_on_adding_to_library", true)
 
     // ANZ -->
+    fun localTrackerEnabled() = preferenceStore.getBoolean("pref_local_tracker_enabled", true)
+
     fun autoAddTrack() = preferenceStore.getBoolean("auto_add_track", false)
 
     fun autoTrackWhenWatching() = preferenceStore.getBoolean("pref_auto_track_when_watching", true)
+
+    fun syncEnhancedTrackers() = preferenceStore.getBoolean("sync_enhanced_trackers", true)
+
+    fun smartTrackerSync() = preferenceStore.getBoolean("smart_sync_trackers", true)
     // ANZ <--
 
     fun showNextEpisodeAiringTime() = preferenceStore.getBoolean(

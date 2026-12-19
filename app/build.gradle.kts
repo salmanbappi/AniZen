@@ -275,6 +275,9 @@ dependencies {
     // SY <-
     implementation(projects.core.archive)
     implementation(projects.core.common)
+    // ANZ -->
+    implementation(projects.core.downloader)
+    // ANZ <--
     implementation(projects.coreMetadata)
     implementation(projects.sourceApi)
     implementation(projects.sourceLocal)

@@ -25,6 +25,7 @@ import java.io.InputStream
 // ANZ -->
 internal const val MIN_VALID_VIDEO_BYTES: Long = 1024L * 1024L
 private const val MEDIA_SIGNATURE_PROBE_BYTES: Int = 512
+private val EPISODE_HASH_SUFFIX_REGEX = Regex("_[0-9a-f]{6}(?:\\.[a-zA-Z0-9]+)?$")
 // ANZ <--
 
 /** Extensions accepted for stray top-level files in the anime directory. */
@@ -161,6 +162,9 @@ fun parseEpisodeNumberFromDir(
         }
     }
     name = name.replaceFirst(LEADING_SIZE_PREFIX_REGEX, "")
+    // ANZ -->
+    name = name.replaceFirst(EPISODE_HASH_SUFFIX_REGEX, "")
+    // ANZ <--
     name = name.replace(RELEASE_TAG_REGEX, " ")
     val parsed = EpisodeRecognition.parseEpisodeNumber(animeTitle, name)
     return parsed.takeIf { it >= 0.0 }

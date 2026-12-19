@@ -2,6 +2,7 @@ package eu.kanade.domain.track.interactor
 
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.domain.track.model.toDomainTrack
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
@@ -90,6 +91,9 @@ class AddTracks(
     }
 
     suspend fun bindEnhancedTrackers(anime: Anime, source: Source) = withNonCancellableContext {
+        // ANZ -->
+        if (!Injekt.get<TrackPreferences>().syncEnhancedTrackers().get()) return@withNonCancellableContext
+        // ANZ <--
         withIOContext {
             trackerManager.loggedInTrackers()
                 .filterIsInstance<EnhancedTracker>()

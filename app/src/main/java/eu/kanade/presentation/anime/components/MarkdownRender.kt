@@ -32,9 +32,12 @@ import com.mikepenz.markdown.compose.elements.MarkdownText
 import com.mikepenz.markdown.compose.elements.listDepth
 import com.mikepenz.markdown.model.DefaultMarkdownColors
 import com.mikepenz.markdown.model.DefaultMarkdownTypography
+import com.mikepenz.markdown.model.ImageData
+import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownPadding
+import com.mikepenz.markdown.model.MarkdownState
 import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.rememberMarkdownState
@@ -58,28 +61,60 @@ import org.intellij.markdown.parser.markerblocks.providers.ListMarkerProvider
 import org.intellij.markdown.parser.markerblocks.providers.SetextHeaderProvider
 import tachiyomi.presentation.core.components.material.padding
 
+// ANZ -->
+@Composable
+fun rememberCachedMarkdownState(
+    content: String,
+    flavour: MarkdownFlavourDescriptor = SimpleMarkdownFlavourDescriptor,
+): MarkdownState {
+    return rememberMarkdownState(
+        content = content,
+        flavour = flavour,
+        immediate = true,
+    )
+}
+// ANZ <--
+
 @Composable
 fun MarkdownRender(
     content: String,
     modifier: Modifier = Modifier,
     flavour: MarkdownFlavourDescriptor = SimpleMarkdownFlavourDescriptor,
     annotator: MarkdownAnnotator = remember { markdownAnnotator() },
+    // ANZ -->
+    markdownState: MarkdownState? = null,
+    loadImages: Boolean = true,
+    // ANZ <--
 ) {
+    // ANZ -->
+    val resolvedMarkdownState = markdownState ?: rememberMarkdownState(
+        content = content,
+        flavour = flavour,
+        immediate = true,
+    )
+    // ANZ <--
     Markdown(
-        markdownState = rememberMarkdownState(
-            content = content,
-            flavour = flavour,
-            immediate = true,
-        ),
+        // ANZ -->
+        markdownState = resolvedMarkdownState,
+        // ANZ <--
         annotator = annotator,
         colors = getMarkdownColors(),
         typography = getMarkdownTypography(),
         padding = markdownPadding,
         components = markdownComponents,
-        imageTransformer = Coil3ImageTransformerImpl,
+        // ANZ -->
+        imageTransformer = if (loadImages) Coil3ImageTransformerImpl else NoOpImageTransformer,
+        // ANZ <--
         modifier = modifier,
     )
 }
+
+// ANZ -->
+private object NoOpImageTransformer : ImageTransformer {
+    @Composable
+    override fun transform(link: String): ImageData? = null
+}
+// ANZ <--
 
 // ANZ -->
 @Composable

@@ -216,6 +216,8 @@ class UiPreferences(
     fun showCast() = preferenceStore.getBoolean("pref_show_cast", true)
 
     fun showComments() = preferenceStore.getBoolean("pref_show_comments", true)
+
+    fun imagesInDescription() = preferenceStore.getBoolean("pref_render_images_description", true)
     // ANZ <--
 
     fun animatedTransitions() = preferenceStore.getBoolean("pref_animated_transitions_key", true)

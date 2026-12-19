@@ -14,4 +14,8 @@ class UnsortedPreferences(
         ),
     )
     // KMK <--
+
+    // ANZ -->
+    fun logLevel() = preferenceStore.getInt("eh_log_level", 0)
+    // ANZ <--
 }

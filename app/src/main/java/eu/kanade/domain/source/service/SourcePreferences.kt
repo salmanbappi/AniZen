@@ -147,6 +147,13 @@ class SourcePreferences(
 
     // Related Anime Suggestions
     fun relatedAnimeExpand() = preferenceStore.getBoolean("pref_expand_related_mangas", true)
+
+    // ANZ -->
+    fun allowLocalSourceHiddenFolders() = preferenceStore.getBoolean("allow_local_source_hidden_folders", false)
+
+    fun incognitoExtensions() = preferenceStore.getStringSet("incognito_extensions", emptySet())
+
+    // ANZ <--
     fun relatedAnimeShowSource() = preferenceStore.getBoolean("pref_source_related_mangas", true)
     fun relatedAnimeShowSmart() = preferenceStore.getBoolean("pref_smart_related_mangas", false)
     fun relatedAnimeShowHome() = preferenceStore.getBoolean("pref_show_home_on_related_mangas", false)

@@ -147,6 +147,7 @@ class Downloader(
     private var downloaderJob: Job? = null
     private var cooldownWakeupJob: Job? = null
     private val activeDownloads = ConcurrentHashMap<Long, ActiveDownloadEntry>()
+    private val hostConcurrencyController = HostConcurrencyController()
     // ANZ <--
 
     private val _isRunningFlow = MutableStateFlow(false)
@@ -226,16 +227,34 @@ class Downloader(
     }
 
     // ANZ -->
-    private fun calculateDynamicConcurrency(host: String): Int {
-        if (host.contains("animepahe", ignoreCase = true) ||
-            host.contains("sibnet", ignoreCase = true)
-        ) {
-            return 1
-        }
+    private fun calculateBaseConcurrencyCap(): Int {
         val userThreads = preferences.downloadThreads().get().coerceAtLeast(1)
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
         val cap = if (activityManager?.isLowRamDevice == true) LOW_RAM_CONNS_PER_EPISODE else MAX_CONNS_PER_EPISODE
         return userThreads.coerceIn(1, cap)
+    }
+
+    private fun calculateDynamicConcurrency(host: String): Int {
+        val baseCap = calculateBaseConcurrencyCap()
+        return if (host.isBlank()) baseCap else hostConcurrencyController.effectiveLimit(host, baseCap)
+    }
+
+    private fun recordHostFailure(host: String?): Int {
+        val baseCap = calculateBaseConcurrencyCap()
+        return if (host.isNullOrBlank()) {
+            (baseCap / 2).coerceAtLeast(1)
+        } else {
+            hostConcurrencyController.recordFailure(host, baseCap)
+        }
+    }
+
+    private fun recordHostSuccess(host: String?): Int {
+        val baseCap = calculateBaseConcurrencyCap()
+        return if (host.isNullOrBlank()) {
+            baseCap
+        } else {
+            hostConcurrencyController.recordSuccess(host, baseCap)
+        }
     }
 
     fun start(): Boolean {
@@ -588,7 +607,9 @@ class Downloader(
     }
 
     private fun cleanupEpisodeTempDirs(download: Download) {
-        val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
+        // ANZ -->
+        val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator, download.episode.url)
+        // ANZ <--
         context.getExternalFilesDir("downloads")?.let { root ->
             File(root, episodeDirname).deleteRecursively()
         }
@@ -684,7 +705,9 @@ class Downloader(
 
                 // Map the valid, active download directory names
                 val expectedDirs = activeDownloads.map {
-                    provider.getEpisodeDirName(it.episode.name, it.episode.scanlator)
+                    // ANZ -->
+                    provider.getEpisodeDirName(it.episode.name, it.episode.scanlator, it.episode.url)
+                    // ANZ <--
                 }.toSet()
 
                 // Sweep the sandbox directory
@@ -827,7 +850,9 @@ class Downloader(
             urlRefreshCoordinator.seedEpoch(download.episode.id, download.urlEpoch)
 
             val animeDir = provider.getAnimeDir(download.anime.ogTitle, download.source)
-            val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
+            // ANZ -->
+            val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator, download.episode.url)
+            // ANZ <--
             val sandboxDir = File(context.getExternalFilesDir("downloads"), episodeDirname)
             if (!sandboxDir.exists() && !sandboxDir.mkdirs()) {
                 throw IOException("Failed to create sandbox directory: ${sandboxDir.absolutePath}")
@@ -1625,6 +1650,7 @@ class Downloader(
         val sourceKey = sourceKey(download)
         var attempt = 0
         var rateLimits = 0
+        var refreshedOnNotFound = false
         while (true) {
             currentCoroutineContext().ensureActive()
             val host = hostFromUrl(video.videoUrl)
@@ -2328,6 +2354,7 @@ class Downloader(
         val sourceKey = sourceKey(download)
         var attempt = 0
         var rateLimits = 0
+        var refreshedOnNotFound = false
         while (true) {
             currentCoroutineContext().ensureActive()
             val host = hostFromUrl(activeUrl)
@@ -2571,11 +2598,16 @@ class Downloader(
                             ivBytes = ivBytes,
                             cipher = workerCipher,
                             httpServerHolder = httpServerHolder,
-                            onRateLimit = {
-                                val prev = maxConnsLimit.get()
-                                if (prev > 1) {
-                                    maxConnsLimit.compareAndSet(prev, (prev / 2).coerceAtLeast(1))
-                                    if (trackProgress) download.activeThreads = maxConnsLimit.get()
+                            onRateLimit = { newLimit ->
+                                val clamped = newLimit.coerceIn(1, initialConns)
+                                maxConnsLimit.updateAndGet { prev -> minOf(prev, clamped).coerceAtLeast(1) }
+                                if (trackProgress) download.activeThreads = maxConnsLimit.get()
+                            },
+                            onSegmentSuccess = { newLimit ->
+                                val clamped = newLimit.coerceIn(1, initialConns)
+                                val updated = maxConnsLimit.updateAndGet { prev -> maxOf(prev, clamped) }
+                                if (trackProgress && download.activeThreads != updated) {
+                                    download.activeThreads = updated
                                 }
                             },
                             onVideoRefreshed = { refreshed, newHeaders ->
@@ -2856,7 +2888,8 @@ class Downloader(
         ivBytes: ByteArray?,
         cipher: Cipher? = null,
         httpServerHolder: AtomicReference<HttpServer?>? = null,
-        onRateLimit: (() -> Unit)? = null,
+        onRateLimit: ((Int) -> Unit)? = null,
+        onSegmentSuccess: ((Int) -> Unit)? = null,
         onVideoRefreshed: (suspend (Video, Headers) -> String?)? = null,
     ) {
         val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
@@ -2865,6 +2898,7 @@ class Downloader(
         val sourceKey = sourceKey(download)
         var attempt = 0
         var rateLimits = 0
+        var refreshedOnNotFound = false
 
         while (attempt < MAX_TRANSFER_RETRIES) {
             currentCoroutineContext().ensureActive()
@@ -2885,10 +2919,18 @@ class Downloader(
                         }
                         if (DownloadHttpPolicy.isRateLimited(res.code)) {
                             SourceCooldownRegistry.shared.recordRateLimit(sourceKey, host, res.header("Retry-After"))
-                            onRateLimit?.invoke()
+                            onRateLimit?.invoke(recordHostFailure(host))
                             throw RateLimitedHttpException(res.code, host)
                         }
-                        if (DownloadHttpPolicy.isPermanentFailure(res.code)) {
+                        if (res.code == HTTP_NOT_FOUND) {
+                            onRateLimit?.invoke(recordHostFailure(host))
+                            if (onVideoRefreshed != null && !refreshedOnNotFound) {
+                                refreshedOnNotFound = true
+                                throw UrlExpiredHttpException(res.code, reqEpoch)
+                            }
+                            throw HttpException(res.code)
+                        }
+                        if (DownloadHttpPolicy.isPermanentFailure(res.code) && res.code != HTTP_NOT_FOUND) {
                             throw HttpException(res.code)
                         }
                         if (!res.isSuccessful) throw IOException("Segment failed: HTTP ${res.code}")
@@ -2908,7 +2950,15 @@ class Downloader(
                             download = download,
                         )
                         if (expectedByteRange != null) {
-                            if (rawRead != expectedByteRange.second) {
+                            if (rawRead != expectedByteRange.second &&
+                                !isByterangeSatisfiedAtEof(
+                                    responseCode = res.code,
+                                    contentRangeHeader = res.header("Content-Range"),
+                                    contentLength = expectedLen,
+                                    expectedByteRange = expectedByteRange,
+                                    rawRead = rawRead,
+                                )
+                            ) {
                                 throw IOException("Truncated byterange segment: $rawRead / ${expectedByteRange.second}")
                             }
                         } else if (expectedLen > 0L && rawRead != expectedLen) {
@@ -2924,6 +2974,7 @@ class Downloader(
                     tmpFile.copyTo(outFile, overwrite = true)
                     tmpFile.delete()
                 }
+                onSegmentSuccess?.invoke(recordHostSuccess(host))
                 return
             } catch (e: CancellationException) {
                 tmpFile.delete()
@@ -2942,18 +2993,60 @@ class Downloader(
                 SourceCooldownRegistry.shared.awaitCooldownIfNeeded(sourceKey, e.host ?: host)
             } catch (e: HttpException) {
                 tmpFile.delete()
-                if (DownloadHttpPolicy.isPermanentFailure(e.code)) throw e
+                if (DownloadHttpPolicy.isPermanentFailure(e.code) && e.code != HTTP_NOT_FOUND) throw e
+                if (e.code != HTTP_NOT_FOUND) {
+                    onRateLimit?.invoke(recordHostFailure(host))
+                }
                 attempt++
                 if (attempt >= MAX_TRANSFER_RETRIES) throw e
                 delay(SourceCooldownRegistry.shared.jitteredBackoffMs(attempt - 1))
             } catch (e: Exception) {
                 tmpFile.delete()
+                onRateLimit?.invoke(recordHostFailure(host))
                 attempt++
                 if (attempt >= MAX_TRANSFER_RETRIES) throw e
                 delay(SourceCooldownRegistry.shared.jitteredBackoffMs(attempt - 1))
             }
         }
         throw IOException("Segment download failed after $MAX_TRANSFER_RETRIES attempts")
+    }
+
+    private fun isByterangeSatisfiedAtEof(
+        responseCode: Int,
+        contentRangeHeader: String?,
+        contentLength: Long,
+        expectedByteRange: Pair<Long, Long>,
+        rawRead: Long,
+    ): Boolean {
+        if (rawRead <= 0L) return false
+        return when (responseCode) {
+            HTTP_PARTIAL_CONTENT -> {
+                if (contentLength > 0L && rawRead != contentLength) {
+                    false
+                } else if (contentRangeHeader.isNullOrBlank()) {
+                    contentLength > 0L && rawRead == contentLength
+                } else {
+                    val match = CONTENT_RANGE_REGEX.matchEntire(contentRangeHeader.trim())
+                    if (match == null) {
+                        false
+                    } else {
+                        val (startStr, endStr, totalStr) = match.destructured
+                        val start = startStr.toLongOrNull()
+                        val end = endStr.toLongOrNull()
+                        val total = totalStr.toLongOrNull()
+                        start != null &&
+                            end != null &&
+                            total != null &&
+                            start == expectedByteRange.first &&
+                            rawRead == (end - start + 1L) &&
+                            total > 0L &&
+                            end + 1L == total
+                    }
+                }
+            }
+            HTTP_OK -> contentLength > 0L && expectedByteRange.first + rawRead == contentLength
+            else -> false
+        }
     }
 
     @Suppress("LongParameterList")
@@ -3524,11 +3617,16 @@ class Downloader(
                             secretKey = null,
                             ivBytes = null,
                             httpServerHolder = httpServerHolder,
-                            onRateLimit = {
-                                val prev = maxConnsLimit.get()
-                                if (prev > 1) {
-                                    maxConnsLimit.compareAndSet(prev, (prev / 2).coerceAtLeast(1))
-                                    if (trackProgress) download.activeThreads = maxConnsLimit.get()
+                            onRateLimit = { newLimit ->
+                                val clamped = newLimit.coerceIn(1, initialConns)
+                                maxConnsLimit.updateAndGet { prev -> minOf(prev, clamped).coerceAtLeast(1) }
+                                if (trackProgress) download.activeThreads = maxConnsLimit.get()
+                            },
+                            onSegmentSuccess = { newLimit ->
+                                val clamped = newLimit.coerceIn(1, initialConns)
+                                val updated = maxConnsLimit.updateAndGet { prev -> maxOf(prev, clamped) }
+                                if (trackProgress && download.activeThreads != updated) {
+                                    download.activeThreads = updated
                                 }
                             },
                             onVideoRefreshed = { refreshed, newHeaders ->
@@ -4310,10 +4408,16 @@ private const val TORRENT_ACTIVE_STALL_MS = 90_000L
 private const val HTTP_OK = 200
 private const val HTTP_PARTIAL_CONTENT = 206
 private const val HTTP_FORBIDDEN = 403
+// ANZ -->
+private const val HTTP_NOT_FOUND = 404
+// ANZ <--
 private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 private val RECOVERABLE_EXTENSIONS = setOf("mkv", "mp4", "ts")
 private val TORRENT_VIDEO_EXTENSIONS = setOf("mkv", "mp4", "avi", "webm", "ts", "m4v", "mov")
 private val DURATION_REGEX = Regex("""Duration:\s*(\d+):(\d+):(\d+\.?\d*)""")
+// ANZ -->
+private val CONTENT_RANGE_REGEX = Regex("""^bytes\s+(\d+)-(\d+)/(\d+)$""", RegexOption.IGNORE_CASE)
+// ANZ <--
 
 private data class ResolvedHlsSelection(
     val mediaPlaylist: HlsMediaPlaylist,
@@ -4595,3 +4699,64 @@ object BufferPool {
     }
     // ANZ <--
 }
+
+// ANZ -->
+private class HostConcurrencyController {
+    private class HostState(
+        var limit: Int,
+        var successStreak: Int = 0,
+    )
+
+    private val states = ConcurrentHashMap<String, HostState>()
+
+    fun effectiveLimit(host: String, baseCap: Int): Int {
+        val normalizedCap = baseCap.coerceAtLeast(1)
+        val key = host.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return normalizedCap
+        val state = states.computeIfAbsent(key) { HostState(limit = normalizedCap) }
+        return synchronized(state) {
+            state.limit = state.limit.coerceIn(1, normalizedCap)
+            state.limit
+        }
+    }
+
+    fun recordFailure(host: String, baseCap: Int): Int {
+        val normalizedCap = baseCap.coerceAtLeast(1)
+        val key = host.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return (normalizedCap / 2).coerceAtLeast(1)
+        val state = states.computeIfAbsent(key) { HostState(limit = normalizedCap) }
+        return synchronized(state) {
+            val current = state.limit.coerceIn(1, normalizedCap)
+            val next = (current / 2).coerceAtLeast(1)
+            state.limit = next
+            state.successStreak = 0
+            next
+        }
+    }
+
+    fun recordSuccess(host: String, baseCap: Int): Int {
+        val normalizedCap = baseCap.coerceAtLeast(1)
+        val key = host.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return normalizedCap
+        val state = states.computeIfAbsent(key) { HostState(limit = normalizedCap) }
+        return synchronized(state) {
+            var current = state.limit.coerceIn(1, normalizedCap)
+            if (current < normalizedCap) {
+                state.successStreak++
+                if (state.successStreak >= AIMD_INCREASE_STREAK) {
+                    current = (current + 1).coerceAtMost(normalizedCap)
+                    state.successStreak = 0
+                }
+            } else {
+                state.successStreak = 0
+            }
+            state.limit = current
+            current
+        }
+    }
+
+    companion object {
+        private const val AIMD_INCREASE_STREAK = 12
+    }
+}
+// ANZ <--

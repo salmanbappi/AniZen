@@ -21,6 +21,7 @@ import kotlinx.collections.immutable.persistentListOf
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.SelectAll
@@ -53,6 +54,9 @@ fun BrowseSourceToolbar(
     onInvertSelection: () -> Unit = {},
     selectedCount: Int = 0,
     subtitle: String? = null,
+    // ANZ -->
+    onToggleIncognito: (() -> Unit)? = null,
+    // ANZ <--
     searchEnabled: Boolean = true,
     showMore: Boolean = true,
 ) {
@@ -115,6 +119,17 @@ fun BrowseSourceToolbar(
                                 ),
                             )
                             if (showMore) {
+                                // ANZ -->
+                                if (onToggleIncognito != null) {
+                                    add(
+                                        AppBar.OverflowAction(
+                                            title = stringResource(MR.strings.pref_incognito_mode),
+                                            onClick = onToggleIncognito,
+                                            icon = MaterialSymbols.Rounded.Eyeglasses2,
+                                        ),
+                                    )
+                                }
+                                // ANZ <--
                                 if (isLocalSource) {
                                     add(
                                         AppBar.OverflowAction(

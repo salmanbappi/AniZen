@@ -192,7 +192,9 @@ fun MoreSheet(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
                 items(
-                    count = 7,
+                    // ANZ -->
+                    count = 6,
+                    // ANZ <--
                     key = { "ms-stats-page-$it" },
                 ) { page ->
                     FilterChip(
@@ -211,36 +213,28 @@ fun MoreSheet(
                             )
                         },
                         onClick = {
+                            // ANZ -->
                             val isInternalPage = page in 1..5
                             val wasInternalPage = statisticsPage in 1..5
-                            val isPageSix = page == 6
-                            val wasPageSix = statisticsPage == 6
 
-                            if (isPageSix) {
-                                // If switching TO page 6, hide internal stats and show native Page 6
-                                // ANZ -->
+                            if (isInternalPage) {
+                                // If switching TO an internal page (1-5)
+                                if (!wasInternalPage) {
+                                    mpv?.command("script-binding", "stats/display-stats-toggle")
+                                }
+                                mpv?.command("script-binding", "stats/display-page-$page")
+                            } else if (page == 0) {
+                                // If turning stats OFF
                                 if (wasInternalPage) {
                                     mpv?.command("script-binding", "stats/display-stats-toggle")
                                 }
-                            } else {
-                                // If switching away FROM Page 6
-                                if (isInternalPage) {
-                                    // If switching TO an internal page (1-5)
-                                    if (statisticsPage == 0 || wasPageSix) {
-                                        mpv?.command("script-binding", "stats/display-stats-toggle")
-                                    }
-                                    mpv?.command("script-binding", "stats/display-page-$page")
-                                } else if (page == 0) {
-                                    // If turning stats OFF
-                                    if (wasInternalPage) {
-                                        mpv?.command("script-binding", "stats/display-stats-toggle")
-                                    }
-                                }
-                                // ANZ <--
                             }
                             advancedPreferences.playerStatisticsPage().set(page)
+                            // ANZ <--
                         },
-                        selected = statisticsPage == page,
+                        // ANZ -->
+                        selected = statisticsPage == page || (page == 0 && statisticsPage !in 1..5),
+                        // ANZ <--
                     )
                 }
             }

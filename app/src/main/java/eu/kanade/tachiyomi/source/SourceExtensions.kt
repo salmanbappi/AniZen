@@ -31,6 +31,20 @@ fun Source.getNameForAnimeInfo(): String {
 
 fun Source.isLocalOrStub(): Boolean = isLocal() || this is StubSource
 
+// ANZ -->
+const val LOCAL_SOURCE_PACKAGE = "local"
+
+fun Source.getIncognitoPackage(): String? = when {
+    isLocal() -> LOCAL_SOURCE_PACKAGE
+    else -> Injekt.get<ExtensionManager>().getExtensionPackage(id)
+}
+
+fun Source.isIncognitoModeEnabled(incognitoExtensions: Set<String>? = null): Boolean {
+    val extensionPackage = getIncognitoPackage() ?: return false
+    return extensionPackage in (incognitoExtensions ?: Injekt.get<SourcePreferences>().incognitoExtensions().get())
+}
+// ANZ <--
+
 // AM (DISCORD) -->
 fun Source?.isNsfw(): Boolean {
     if (this == null || this.isLocalOrStub()) return false

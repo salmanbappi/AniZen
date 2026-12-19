@@ -57,6 +57,13 @@ object SettingsBrowseScreen : SearchableSettings {
                         title = stringResource(MR.strings.pref_auto_search),
                         subtitle = stringResource(MR.strings.pref_auto_search_summary),
                     ),
+                    // ANZ -->
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = sourcePreferences.allowLocalSourceHiddenFolders(),
+                        title = stringResource(AMR.strings.pref_allow_local_source_hidden_folders),
+                        subtitle = stringResource(AMR.strings.pref_allow_local_source_hidden_folders_summary),
+                    ),
+                    // ANZ <--
                     Preference.PreferenceItem.TextPreference(
                         // ANZ -->
                         title = stringResource(AMR.strings.label_extension_stores),

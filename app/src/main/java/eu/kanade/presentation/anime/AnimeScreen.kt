@@ -102,6 +102,7 @@ import eu.kanade.presentation.anime.components.EpisodeHeader
 import eu.kanade.presentation.anime.components.ExpandableAnimeDescription
 import eu.kanade.presentation.anime.components.MissingEpisodeCountListItem
 import eu.kanade.presentation.anime.components.NextEpisodeAiringListItem
+import eu.kanade.presentation.anime.components.rememberCachedMarkdownState
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.theme.DynamicTachiyomiTheme
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -437,6 +438,13 @@ private fun AnimeScreenSmallImpl(
 ) {
     val navigator = LocalNavigator.currentOrThrow
     val episodeListState = rememberLazyListState()
+    // ANZ -->
+    val descriptionText = state.anime.description.takeIf { !it.isNullOrBlank() }
+        ?: stringResource(MR.strings.description_placeholder)
+    val descriptionMarkdownState = rememberCachedMarkdownState(content = descriptionText)
+    val noteMarkdownState = state.anime.note.takeIf { !it.isNullOrBlank() }
+        ?.let { rememberCachedMarkdownState(content = it) }
+    // ANZ <--
     val episodes = state.processedEpisodes
     // ANZ -->
     var highlightedEpisodeId by remember { mutableStateOf<Long?>(null) }
@@ -713,6 +721,10 @@ private fun AnimeScreenSmallImpl(
                                     tagsProvider = { state.anime.genre },
                                     onTagSearch = onTagSearch,
                                     onCopyTagToClipboard = onCopyTagToClipboard,
+                                    // ANZ -->
+                                    descriptionMarkdownState = descriptionMarkdownState,
+                                    noteMarkdownState = noteMarkdownState,
+                                    // ANZ <--
                                 )
                             }
                             // ANZ <--

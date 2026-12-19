@@ -148,6 +148,9 @@ class MainActivity : BaseActivity() {
 
     // ANZ -->
     private val backupRestoreStatus: eu.kanade.tachiyomi.data.BackupRestoreStatus by injectLazy()
+    private val getIncognitoState: eu.kanade.domain.source.interactor.GetIncognitoState by injectLazy()
+
+    // ANZ <--
     private val backupPreferences: tachiyomi.domain.backup.service.BackupPreferences by injectLazy()
     // ANZ <--
 
@@ -178,7 +181,9 @@ class MainActivity : BaseActivity() {
         setComposeContent {
             val context = LocalContext.current
 
-            val incognito by preferences.incognitoMode().collectAsState()
+            // ANZ -->
+            var incognito by remember { mutableStateOf(getIncognitoState.await(null)) }
+            // ANZ <--
             val downloadOnly by preferences.downloadedOnly().collectAsState()
             // ANZ -->
             val indexingAnime by remember {
@@ -256,6 +261,13 @@ class MainActivity : BaseActivity() {
                             )
                         }
                 }
+                // ANZ -->
+                LaunchedEffect(navigator.lastItem) {
+                    (navigator.lastItem as? eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen)?.sourceId
+                        .let(getIncognitoState::subscribe)
+                        .collectLatest { incognito = it }
+                }
+                // ANZ <--
 
                 val scaffoldInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
                 CompositionLocalProvider(LocalBackPress provides navigator::pop) {

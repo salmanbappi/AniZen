@@ -813,6 +813,9 @@ class LibraryScreenModel(
                                 anime.title,
                                 anime.source,
                                 episodeNumber = episode.episodeNumber,
+                                // ANZ -->
+                                episodeUrl = episode.url,
+                                // ANZ <--
                             )
                     }
                     .let { if (amount != null) it.take(amount) else it }
@@ -913,7 +916,7 @@ class LibraryScreenModel(
                 updateAnime.awaitAll(toDelete)
 
                 // ANZ -->
-                if (trackPreferences.autoTrackWhenWatching().get()) { // ANZ
+                if (trackPreferences.localTrackerEnabled().get() && trackPreferences.autoTrackWhenWatching().get()) { // ANZ
                     animeToDelete.forEach { anime ->
                         val tracks = getTracks.await(anime.id)
                         val localTrack = tracks.find { it.trackerId == TrackerManager.LOCAL }

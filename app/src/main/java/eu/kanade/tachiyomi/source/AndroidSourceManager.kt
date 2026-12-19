@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.source
 
 import android.content.Context
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -41,6 +42,10 @@ class AndroidSourceManager(
 
     private val downloadManager: DownloadManager by injectLazy()
 
+    // ANZ -->
+    private val sourcePreferences: SourcePreferences by injectLazy()
+    // ANZ <--
+
     private val scope = CoroutineScope(Job() + Dispatchers.IO)
 
     private val sourcesMapFlow = MutableStateFlow(ConcurrentHashMap<Long, Source>())
@@ -73,6 +78,9 @@ class AndroidSourceManager(
                             Injekt.get(),
                             Injekt.get(),
                             Injekt.get(),
+                            // ANZ -->
+                            sourcePreferences.allowLocalSourceHiddenFolders()::get,
+                            // ANZ <--
                         ),
                     ),
                 )

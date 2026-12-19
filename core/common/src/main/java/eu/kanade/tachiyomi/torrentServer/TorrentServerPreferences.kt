@@ -5,6 +5,10 @@ import tachiyomi.core.common.preference.PreferenceStore
 class TorrentServerPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
+    // ANZ -->
+    fun enabled() = preferenceStore.getBoolean("pref_torrserver_enable", true)
+    // ANZ <--
+
     fun port() = preferenceStore.getString("pref_torrent_port", "8090")
 
     fun trackers() = preferenceStore.getString(

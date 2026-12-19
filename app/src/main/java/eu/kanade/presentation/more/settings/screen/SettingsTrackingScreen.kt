@@ -66,6 +66,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
@@ -101,6 +102,11 @@ object SettingsTrackingScreen : SearchableSettings {
         val isMyanimelistLoggedIn by trackerManager.myAnimeList.isLoggedInFlow.collectAsState(trackerManager.myAnimeList.isLoggedIn)
         val isSimklLoggedIn by trackerManager.simkl.isLoggedInFlow.collectAsState(trackerManager.simkl.isLoggedIn)
         val isTraktLoggedIn by trackerManager.trakt.isLoggedInFlow.collectAsState(trackerManager.trakt.isLoggedIn)
+        // ANZ -->
+        val localTrackerEnabled by trackPreferences.localTrackerEnabled().changes().collectAsState(
+            initial = trackPreferences.localTrackerEnabled().get(),
+        )
+        // ANZ <--
 
         var dialog by remember { mutableStateOf<Any?>(null) }
         dialog?.run {
@@ -152,21 +158,21 @@ object SettingsTrackingScreen : SearchableSettings {
                 pref = trackPreferences.autoSyncFromTrackers(),
                 title = stringResource(MR.strings.pref_auto_sync_from_trackers),
             ),
+            // ANZ -->
+            Preference.PreferenceItem.SwitchPreference(
+                pref = trackPreferences.syncEnhancedTrackers(),
+                title = stringResource(AMR.strings.pref_tracking_sync_enhanced),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                pref = trackPreferences.smartTrackerSync(),
+                title = stringResource(AMR.strings.pref_smart_sync_tracker),
+                subtitle = stringResource(AMR.strings.pref_smart_sync_tracker_summary),
+            ),
+            // ANZ <--
             Preference.PreferenceItem.SwitchPreference(
                 pref = trackPreferences.trackOnAddingToLibrary(),
                 title = stringResource(MR.strings.pref_track_on_add_library),
             ),
-            // ANZ -->
-            Preference.PreferenceItem.SwitchPreference( // ANZ
-                pref = trackPreferences.autoAddTrack(),
-                title = stringResource(MR.strings.pref_auto_track_on_add_library),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                pref = trackPreferences.autoTrackWhenWatching(),
-                title = stringResource(MR.strings.pref_auto_track_when_watching),
-                subtitle = stringResource(MR.strings.pref_auto_track_when_watching_summary),
-            ),
-            // ANZ <--
             Preference.PreferenceItem.SwitchPreference(
                 pref = trackPreferences.showNextEpisodeAiringTime(),
                 title = stringResource(MR.strings.pref_show_next_episode_airing_time),
@@ -178,6 +184,34 @@ object SettingsTrackingScreen : SearchableSettings {
                     .associateWith { stringResource(it.titleRes) }
                     .toPersistentMap(),
             ),
+            // ANZ -->
+            Preference.PreferenceGroup(
+                title = stringResource(AMR.strings.pref_category_local_tracker),
+                preferenceItems = (
+                    listOf(
+                        Preference.PreferenceItem.SwitchPreference(
+                            pref = trackPreferences.localTrackerEnabled(),
+                            title = stringResource(AMR.strings.pref_local_tracker_enabled),
+                            subtitle = stringResource(AMR.strings.pref_local_tracker_enabled_summary),
+                        ),
+                    ) + if (localTrackerEnabled) {
+                        listOf(
+                            Preference.PreferenceItem.SwitchPreference(
+                                pref = trackPreferences.autoAddTrack(),
+                                title = stringResource(MR.strings.pref_auto_track_on_add_library),
+                            ),
+                            Preference.PreferenceItem.SwitchPreference(
+                                pref = trackPreferences.autoTrackWhenWatching(),
+                                title = stringResource(MR.strings.pref_auto_track_when_watching),
+                                subtitle = stringResource(MR.strings.pref_auto_track_when_watching_summary),
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    ).toImmutableList(),
+            ),
+            // ANZ <--
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.services),
                 preferenceItems = (

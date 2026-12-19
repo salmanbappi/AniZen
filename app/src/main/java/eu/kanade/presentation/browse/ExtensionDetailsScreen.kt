@@ -44,6 +44,7 @@ import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.WarningBanner
+import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
 import eu.kanade.tachiyomi.extension.model.Extension
@@ -55,8 +56,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
+import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
@@ -79,6 +82,9 @@ fun ExtensionDetailsScreen(
     onClickClearCookies: () -> Unit,
     onClickUninstall: () -> Unit,
     onClickSource: (sourceId: Long) -> Unit,
+    // ANZ -->
+    onClickIncognito: (Boolean) -> Unit,
+    // ANZ <--
 ) {
     val uriHandler = LocalUriHandler.current
     val url = remember(state.extension) {
@@ -129,6 +135,13 @@ fun ExtensionDetailsScreen(
                                             title = stringResource(MR.strings.pref_clear_cookies),
                                             onClick = onClickClearCookies,
                                         ),
+                                        // ANZ -->
+                                        AppBar.OverflowAction(
+                                            title = stringResource(MR.strings.pref_incognito_mode),
+                                            icon = MaterialSymbols.Rounded.Eyeglasses2,
+                                            onClick = { onClickIncognito(!state.isIncognito) },
+                                        ),
+                                        // ANZ <--
                                     ),
                                 )
                             }
@@ -151,9 +164,15 @@ fun ExtensionDetailsScreen(
             contentPadding = paddingValues,
             extension = state.extension,
             sources = state.sources,
+            // ANZ -->
+            incognitoMode = state.isIncognito,
+            // ANZ <--
             onClickSourcePreferences = onClickSourcePreferences,
             onClickUninstall = onClickUninstall,
             onClickSource = onClickSource,
+            // ANZ -->
+            onClickIncognito = onClickIncognito,
+            // ANZ <--
         )
     }
 }
@@ -163,9 +182,15 @@ private fun ExtensionDetails(
     contentPadding: PaddingValues,
     extension: Extension.Installed,
     sources: ImmutableList<ExtensionSourceItem>,
+    // ANZ -->
+    incognitoMode: Boolean,
+    // ANZ <--
     onClickSourcePreferences: (sourceId: Long) -> Unit,
     onClickUninstall: () -> Unit,
     onClickSource: (sourceId: Long) -> Unit,
+    // ANZ -->
+    onClickIncognito: (Boolean) -> Unit,
+    // ANZ <--
 ) {
     val context = LocalContext.current
     var showContentWarning by remember { mutableStateOf(false) }
@@ -193,6 +218,10 @@ private fun ExtensionDetails(
                 onClickAgeRating = {
                     showContentWarning = true
                 },
+                // ANZ -->
+                extIncognitoMode = incognitoMode,
+                onExtIncognitoChange = onClickIncognito,
+                // ANZ <--
             )
         }
 
@@ -224,6 +253,10 @@ private fun DetailsHeader(
     onClickAgeRating: () -> Unit,
     onClickUninstall: () -> Unit,
     onClickAppInfo: (() -> Unit)?,
+    // ANZ -->
+    extIncognitoMode: Boolean,
+    onExtIncognitoChange: (Boolean) -> Unit,
+    // ANZ <--
 ) {
     val context = LocalContext.current
 
@@ -374,6 +407,16 @@ private fun DetailsHeader(
         }
 
         HorizontalDivider()
+        // ANZ -->
+        SwitchPreferenceWidget(
+            title = stringResource(MR.strings.pref_incognito_mode),
+            subtitle = stringResource(AMR.strings.pref_incognito_mode_extension_summary),
+            icon = MaterialSymbols.Rounded.Eyeglasses2,
+            checked = extIncognitoMode,
+            onCheckedChanged = onExtIncognitoChange,
+        )
+        HorizontalDivider()
+        // ANZ <--
     }
 }
 

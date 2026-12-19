@@ -110,7 +110,9 @@ import mihon.icons.materialsymbols.roundedfilled.Favorite as RoundedFilledFavori
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 
 data class BrowseSourceScreen(
-    private val sourceId: Long,
+    // ANZ -->
+    val sourceId: Long,
+    // ANZ <--
     private val listingQuery: String? = null,
     private val savedSearchId: Long? = null,
 ) : Screen(), AssistContentScreen {
@@ -243,6 +245,9 @@ data class BrowseSourceScreen(
                         onInvertSelection = {
                             screenModel.invertSelection(animeList.itemSnapshotList.items.filterNotNull().map { it.value })
                         },
+                        // ANZ -->
+                        onToggleIncognito = screenModel::toggleIncognito,
+                        // ANZ <--
                     )
 
                     val chipFocusModifier = Modifier

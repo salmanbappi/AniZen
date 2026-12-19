@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -229,6 +230,10 @@ object SettingsAppearanceScreen : SearchableSettings {
                     pref = uiPreferences.showComments(),
                     title = "Show comments",
                     subtitle = "Display the comments button on the anime page",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.imagesInDescription(),
+                    title = stringResource(AMR.strings.pref_render_images_description),
                 ),
                 // ANZ <--
             ),

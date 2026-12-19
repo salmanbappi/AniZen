@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import anizen.core.downloader.DownloadEngine
+import anizen.core.downloader.model.DownloadRequest
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -27,7 +29,6 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -50,6 +51,10 @@ internal class ExtensionInstaller(
     private val extensionInstaller = Injekt.get<BasePreferences>().extensionInstaller()
     private val httpClient: OkHttpClient = Injekt.get<NetworkHelper>().client
 
+    // ANZ -->
+    private val downloadEngine = DownloadEngine(httpClient, context)
+    // ANZ <--
+
     /**
      * Adds the given extension to the downloads queue and returns an observable containing its
      * step in the installation process.
@@ -70,17 +75,16 @@ internal class ExtensionInstaller(
             val tmpFile = File(context.cacheDir, "extension_${extension.pkgName}.apk")
             try {
                 step.value = InstallStep.Downloading
-                val request = Request.Builder().url(url).build()
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw Exception("Failed to download extension")
-                    }
-                    response.body.byteStream().use { input ->
-                        tmpFile.outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                }
+                // ANZ -->
+                downloadEngine.download(
+                    DownloadRequest(
+                        id = "extension_${extension.pkgName}",
+                        url = url,
+                        destinationFile = tmpFile,
+                        maxConnections = 4,
+                    ),
+                )
+                // ANZ <--
 
                 step.value = InstallStep.Installing
                 installApk(downloadId, tmpFile)

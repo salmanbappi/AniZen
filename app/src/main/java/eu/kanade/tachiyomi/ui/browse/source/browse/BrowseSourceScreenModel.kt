@@ -17,11 +17,14 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.anime.interactor.UpdateAnime
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.source.interactor.GetIncognitoState
+import eu.kanade.domain.source.interactor.ToggleIncognito
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.source.CatalogueSource
+import eu.kanade.tachiyomi.source.getIncognitoPackage
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -81,6 +84,10 @@ class BrowseSourceScreenModel(
     sourceManager: SourceManager = Injekt.get(),
     sourcePreferences: SourcePreferences = Injekt.get(),
     basePreferences: BasePreferences = Injekt.get(),
+    // ANZ -->
+    private val getIncognitoState: GetIncognitoState = Injekt.get(),
+    private val toggleIncognito: ToggleIncognito = Injekt.get(),
+    // ANZ <--
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
     private val coverCache: CoverCache = Injekt.get(),
     private val getRemoteAnime: GetRemoteAnime = Injekt.get(),
@@ -158,9 +165,11 @@ class BrowseSourceScreenModel(
                 }
         }
 
-        if (!basePreferences.incognitoMode().get()) {
+        // ANZ -->
+        if (!getIncognitoState.await(source.id)) {
             sourcePreferences.lastUsedSource().set(source.id)
         }
+        // ANZ <--
 
         getSavedSearchBySourceId.subscribe(sourceId)
             .onEach { savedSearches ->
@@ -537,6 +546,14 @@ class BrowseSourceScreenModel(
     fun clearSelection() {
         mutableState.update { it.copy(selection = persistentListOf(), isSelectAllMode = false, targetCount = 0, lastSelectedIndex = null) }
     }
+
+    // ANZ -->
+    fun toggleIncognito() {
+        val pkg = source.getIncognitoPackage() ?: return
+        val currentlyEnabled = getIncognitoState.await(sourceId)
+        toggleIncognito.await(pkg, !currentlyEnabled)
+    }
+    // ANZ <--
 
     fun addSelectionToLibrary() {
         val selection = state.value.selection

@@ -44,6 +44,9 @@ data class ExtensionDetailsScreen(
             onClickClearCookies = screenModel::clearCookies,
             onClickUninstall = screenModel::uninstallExtension,
             onClickSource = screenModel::toggleSource,
+            // ANZ -->
+            onClickIncognito = screenModel::toggleIncognitoMode,
+            // ANZ <--
         )
 
         LaunchedEffect(Unit) {

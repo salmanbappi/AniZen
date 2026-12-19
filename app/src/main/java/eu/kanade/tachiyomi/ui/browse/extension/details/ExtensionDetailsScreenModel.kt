@@ -6,7 +6,9 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.extension.interactor.ExtensionSourceItem
 import eu.kanade.domain.extension.interactor.GetExtensionSources
+import eu.kanade.domain.source.interactor.ToggleIncognito
 import eu.kanade.domain.source.interactor.ToggleSource
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -36,6 +38,10 @@ class ExtensionDetailsScreenModel(
     private val extensionManager: ExtensionManager = Injekt.get(),
     private val getExtensionSources: GetExtensionSources = Injekt.get(),
     private val toggleSource: ToggleSource = Injekt.get(),
+    // ANZ -->
+    private val sourcePreferences: SourcePreferences = Injekt.get(),
+    private val toggleIncognito: ToggleIncognito = Injekt.get(),
+    // ANZ <--
 ) : StateScreenModel<ExtensionDetailsScreenModel.State>(State()) {
 
     private val _events: Channel<ExtensionDetailsEvent> = Channel()
@@ -43,6 +49,16 @@ class ExtensionDetailsScreenModel(
 
     init {
         screenModelScope.launch {
+            // ANZ -->
+            launch {
+                sourcePreferences.incognitoExtensions().changes()
+                    .collectLatest { incognitoExtensions ->
+                        mutableState.update { state ->
+                            state.copy(isIncognito = pkgName in incognitoExtensions)
+                        }
+                    }
+            }
+            // ANZ <--
             launch {
                 extensionManager.installedExtensionsFlow
                     .map { it: List<eu.kanade.tachiyomi.extension.model.Extension.Installed> -> it.firstOrNull { extension -> extension.pkgName == pkgName } }
@@ -121,10 +137,20 @@ class ExtensionDetailsScreenModel(
             ?.let { toggleSource.await(it, enable) }
     }
 
+    // ANZ -->
+    fun toggleIncognitoMode(enable: Boolean) {
+        val extension = state.value.extension ?: return
+        toggleIncognito.await(extension.pkgName, enable)
+    }
+    // ANZ <--
+
     @Immutable
     data class State(
         val extension: Extension.Installed? = null,
         private val _sources: ImmutableList<ExtensionSourceItem>? = null,
+        // ANZ -->
+        val isIncognito: Boolean = false,
+        // ANZ <--
     ) {
 
         val sources: ImmutableList<ExtensionSourceItem>

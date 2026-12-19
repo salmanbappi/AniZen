@@ -52,6 +52,9 @@ actual class LocalAnimeSource(
     private val fileSystem: LocalAnimeSourceFileSystem,
     private val coverManager: LocalAnimeSourceCoverManager,
     private val thumbnailManager: LocalAnimeSourceEpisodeThumbnailManager,
+    // ANZ -->
+    private val allowHiddenFiles: () -> Boolean = { false },
+    // ANZ <--
 ) : CatalogueSource, UnmeteredSource {
 
     private val json: Json by injectLazy()
@@ -90,9 +93,12 @@ actual class LocalAnimeSource(
             0L
         }
 
+        // ANZ -->
+        val allowHidden = allowHiddenFiles()
         var animeDirs = fileSystem.getFilesInBaseDirectory()
             // Filter out files that are hidden and is not a folder
-            .filter { it.isDirectory && !it.name.orEmpty().startsWith('.') }
+            .filter { it.isDirectory && (allowHidden || !it.name.orEmpty().startsWith('.')) }
+            // ANZ <--
             .distinctBy { it.name }
             .filter {
                 if (lastModifiedLimit == 0L && query.isBlank()) {

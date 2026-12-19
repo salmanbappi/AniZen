@@ -303,4 +303,39 @@
     <string name="ext_content_warning_mixed_description">Sources from this extension might contain both safe and 18+ content.</string>
     <string name="ext_content_warning_nsfw_description">Sources from this extension are primarily focused on 18+ content.</string>
     <string name="pref_filter_update_categories_details">Updates in excluded categories will not be shown even if they are also in any included categories.</string>
+
+    <!-- Downloads -->
+    <string name="download_wifi_only_queued_toast">Downloads are set to Wi-Fi only. Queued until Wi-Fi is connected.</string>
+
+    <!-- Appearance -->
+    <string name="pref_render_images_description">Render images in anime descriptions</string>
+
+    <!-- Advanced -->
+    <string name="pref_disallow_non_ascii_filenames">Disallow non-ASCII filenames</string>
+    <string name="pref_disallow_non_ascii_filenames_details">Ensures compatibility with certain storage media that don\'t support Unicode. When this is enabled, you\'ll need to manually rename source and anime folders by replacing non-ASCII characters with their lowercase UTF-8 hexadecimal representations. Episode files don\'t need to be renamed.</string>
+    <string name="pref_enable_episode_name_hash">Enable episode name hash suffix</string>
+    <string name="pref_enable_episode_name_hash_details">Ensures a unique hash suffix is added to episode names to prevent naming conflicts. If disabled, episodes with identical names cannot be downloaded.</string>
+
+    <!-- Tracking -->
+    <string name="pref_category_local_tracker">Local tracker</string>
+    <string name="pref_local_tracker_enabled">Enable local tracker</string>
+    <string name="pref_local_tracker_enabled_summary">Track progress, status, and ratings locally without an external service</string>
+    <string name="pref_tracking_sync_enhanced">Sync enhanced trackers</string>
+    <string name="pref_smart_sync_tracker">Smart tracker sync</string>
+    <string name="pref_smart_sync_tracker_summary">Skip refreshing trackers that are already marked as completed</string>
+
+    <!-- Browse -->
+    <string name="pref_allow_local_source_hidden_folders">Allow hidden folders in local source</string>
+    <string name="pref_allow_local_source_hidden_folders_summary">Show folders whose names start with a dot in the local source</string>
+
+    <!-- Downloads -->
+    <string name="pref_download_fillermarked_episodes">Download filler-marked episodes</string>
+    <string name="pref_download_fillermarked_episodes_summary">Include episodes marked as filler when downloading</string>
+
+    <!-- Incognito -->
+    <string name="pref_incognito_mode_extension_summary">Pauses watch history for this extension</string>
+
+    <!-- Torrent Server -->
+    <string name="pref_torrentserver_enable">Enable TorrServer</string>
+    <string name="pref_torrentserver_enable_summary">Allow streaming and downloading from torrent sources</string>
 </resources>

@@ -121,8 +121,8 @@ class CommentsSessionController(
         val switchingAnime = currentAnime?.id != anime.id
         if (switchingAnime) {
             exhaustedEpisodeTags = emptySet()
-            hasExplicitComposerTag = false
         }
+        hasExplicitComposerTag = false
         // ANZ <--
         currentAnime = anime
         currentTrackItems = trackItems
@@ -153,6 +153,7 @@ class CommentsSessionController(
                 mediaResolveFailed = false,
                 episodeOptions = episodeOptions.toImmutableList(),
                 currentWatchingEpisode = currentEpisode,
+                composerEpisodeTag = base.filter.selectedEpisodes.singleOrNull() ?: currentEpisode,
                 filter = it.filter.copy(blurProfanity = prefs.blurProfanity().get()),
             )
             // ANZ <--
@@ -574,7 +575,11 @@ class CommentsSessionController(
         // ANZ -->
         // Keep 2-level YouTube threading: replies to a nested reply anchor to its root parent
         val rootParentId = prevReplyingTo?.let { it.parentCommentId ?: it.commentId }
-        val activeTag = prevTag ?: CommentThreadMutations.extractEpisodeTag(combinedContent)
+        val activeTag = if (prevReplyingTo != null) {
+            null
+        } else {
+            prevTag ?: CommentThreadMutations.extractEpisodeTag(combinedContent)
+        }
         val optimisticId = nextOptimisticId.getAndDecrement()
         val optimisticComment = DantotsuComment(
             commentId = optimisticId,
@@ -605,7 +610,7 @@ class CommentsSessionController(
             state.copy(
                 replyingTo = null,
                 attachments = persistentListOf(),
-                composerEpisodeTag = state.filter.selectedEpisodes.singleOrNull(),
+                composerEpisodeTag = prevTag ?: state.filter.selectedEpisodes.singleOrNull(),
                 pendingWarning = null,
                 pendingSubmitText = null,
                 composerClearNonce = state.composerClearNonce + 1,

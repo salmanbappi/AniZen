@@ -19,6 +19,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkerParameters
+import anizen.core.downloader.DownloadEngine
+import anizen.core.downloader.model.DownloadRequest
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -162,13 +164,26 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             // File where the apk will be saved.
             val apkFile = File(context.externalCacheDir, "update.apk")
 
-            // KMK -->
-            network.downloadFile(url, apkFile, progressListener)
+            // ANZ -->
+            DownloadEngine(network.client, context).download(
+                DownloadRequest(
+                    id = "app_update",
+                    url = url,
+                    destinationFile = apkFile,
+                    maxConnections = 4,
+                ),
+            ) { progress ->
+                progressListener.update(
+                    bytesRead = progress.bytesDownloaded,
+                    contentLength = progress.totalBytes,
+                    done = progress.state == anizen.core.downloader.model.DownloadState.COMPLETED,
+                )
+            }
             if (isStopped) {
                 cancel()
                 return@coroutineScope
             }
-            // KMK <--
+            // ANZ <--
             notifier.cancel()
             // KMK -->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

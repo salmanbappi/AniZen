@@ -129,6 +129,9 @@ class SyncEpisodesWithSource(
                             anime.ogTitle,
                             // SY <--
                             anime.source,
+                            // ANZ -->
+                            episodeUrl = dbEpisode.url,
+                            // ANZ <--
                         )
 
                     if (shouldRenameEpisode) {
