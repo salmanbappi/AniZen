@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +51,7 @@ private const val SPEED_DRAG_ANIM_MS = 100
 private const val FULL_BAR_AUTO_COLLAPSE_MS = 1500L
 private const val STOP_HIGHLIGHT_TOLERANCE = 0.1f
 private const val PILL_CORNER_RADIUS_DP = 36
-private const val PILL_BG_ALPHA = 0.4f
+private const val PILL_BG_ALPHA = 0.6f
 private const val TRACK_WIDTH_DP = 240
 private const val TRACK_HEIGHT_DP = 3
 private const val DOT_RADIUS_DP = 3
@@ -60,7 +61,6 @@ private const val LABEL_HALF_WIDTH_DP = 12
 private const val LABEL_FONT_SIZE_SP = 10
 private const val STATUS_FONT_SIZE_SP = 12
 private const val COMPACT_FONT_SIZE_SP = 14
-private const val ACCENT_COLOR_HEX = 0xFF4A90E2
 private const val TRACK_BG_ALPHA = 0.3f
 private const val DOT_INACTIVE_ALPHA = 0.7f
 private const val BAR_PADDING_H_DP = 20
@@ -74,7 +74,6 @@ private const val COMPACT_PADDING_V_DP = 8
 
 private val speedStops = listOf(0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f)
 private val speedStopLabels = speedStops.map { String.format(Locale.US, "%.1fx", it) }
-private val accentColor = Color(ACCENT_COLOR_HEX)
 
 @Composable
 fun DoubleSpeedIndicator(
@@ -83,6 +82,9 @@ fun DoubleSpeedIndicator(
     modifier: Modifier = Modifier,
     fromSpeed: Float = speed,
 ) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    val contentColor = MaterialTheme.colorScheme.onBackground
+    val containerColor = MaterialTheme.colorScheme.background.copy(alpha = PILL_BG_ALPHA)
     var showFullBar by remember { mutableStateOf(false) }
     val animatedSpeed = remember { Animatable(fromSpeed) }
 
@@ -109,7 +111,7 @@ fun DoubleSpeedIndicator(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(PILL_CORNER_RADIUS_DP.dp))
-            .background(Color.Black.copy(PILL_BG_ALPHA))
+            .background(containerColor)
             .animateContentSize(),
         contentAlignment = Alignment.Center,
     ) {
@@ -135,7 +137,7 @@ fun DoubleSpeedIndicator(
                         val labelProgress = ((stopVal - SPEED_MIN) / SPEED_RANGE).coerceIn(0f, 1f)
                         Text(
                             text = speedStopLabels[index],
-                            color = if (index == activeStopIndex) accentColor else Color.White,
+                            color = if (index == activeStopIndex) accentColor else contentColor,
                             fontSize = LABEL_FONT_SIZE_SP.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.offset(x = trackWidth * labelProgress - LABEL_HALF_WIDTH_DP.dp),
@@ -158,7 +160,7 @@ fun DoubleSpeedIndicator(
                     val activeEndX = size.width * progress
 
                     drawLine(
-                        color = Color.White.copy(alpha = TRACK_BG_ALPHA),
+                        color = contentColor.copy(alpha = TRACK_BG_ALPHA),
                         start = Offset(0f, centerY),
                         end = Offset(size.width, centerY),
                         strokeWidth = trackHeightPx,
@@ -175,7 +177,7 @@ fun DoubleSpeedIndicator(
                         )
                     }
 
-                    val inactiveDotColor = Color.White.copy(alpha = DOT_INACTIVE_ALPHA)
+                    val inactiveDotColor = contentColor.copy(alpha = DOT_INACTIVE_ALPHA)
                     for (stopVal in speedStops) {
                         val dotProgress = ((stopVal - SPEED_MIN) / SPEED_RANGE).coerceIn(0f, 1f)
                         val dotX = (size.width * dotProgress).coerceIn(dotRadiusPx, size.width - dotRadiusPx)
@@ -201,7 +203,7 @@ fun DoubleSpeedIndicator(
                     Icon(
                         imageVector = MaterialSymbols.RoundedFilled.FastForward,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = contentColor,
                         modifier = Modifier.size(STATUS_ICON_SIZE_DP.dp),
                     )
                     Spacer(modifier = Modifier.width(STATUS_ICON_SPACER_DP.dp))
@@ -209,6 +211,7 @@ fun DoubleSpeedIndicator(
                         speedProvider = { animatedSpeed.value },
                         suffix = " Speed Playing",
                         fontSizeSp = STATUS_FONT_SIZE_SP,
+                        color = contentColor,
                     )
                 }
             }
@@ -223,6 +226,7 @@ fun DoubleSpeedIndicator(
                     speedProvider = { animatedSpeed.value },
                     suffix = "",
                     fontSizeSp = COMPACT_FONT_SIZE_SP,
+                    color = contentColor,
                 )
             }
         }
@@ -234,11 +238,12 @@ private fun SpeedValueText(
     speedProvider: () -> Float,
     suffix: String,
     fontSizeSp: Int,
+    color: Color,
 ) {
     val formatted = String.format(Locale.US, "%.2fx", speedProvider())
     Text(
         text = if (suffix.isEmpty()) formatted else "$formatted$suffix",
-        color = Color.White,
+        color = color,
         fontSize = fontSizeSp.sp,
         fontWeight = FontWeight.Bold,
         style = TextStyle(fontFeatureSettings = "tnum"),
