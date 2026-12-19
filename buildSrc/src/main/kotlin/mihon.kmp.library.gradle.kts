@@ -18,7 +18,11 @@ plugins {
 extensions.configure<KotlinMultiplatformExtension>("kotlin") {
     targets.withType<KotlinMultiplatformAndroidLibraryTarget>().configureEach {
         minSdk = AndroidConfig.MIN_SDK
-        compileSdk = AndroidConfig.COMPILE_SDK
+        compileSdk {
+            version = release(AndroidConfig.COMPILE_SDK) {
+                minorApiLevel = AndroidConfig.COMPILE_SDK_MINOR
+            }
+        }
         enableCoreLibraryDesugaring = true
         androidResources.enable = true
     }
