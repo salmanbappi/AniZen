@@ -64,6 +64,7 @@ import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.TimeStamp
+import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.database.models.Episode
 import eu.kanade.tachiyomi.data.database.models.toDomainEpisode
@@ -461,31 +462,74 @@ class PlayerViewModel @JvmOverloads constructor(
         .collectAsState(viewModelScope, initialValue = audioPreferences.volumeBoostCap().get()) // ANZ
     // ANZ <--
 
-    val subtitleTracks = mpv.propFlow<MPVNode>("track-list")
-        .map { node ->
-            (
-                node?.toObject<List<TrackNode>>(json)
-                    ?.filter { it.isSubtitle }
-                    ?.filterNot { it.title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true }
-                    ?: persistentListOf()
-                ).toImmutableList()
+    // ANZ -->
+    private fun videoTrackUrls(tracks: List<Track>): Set<String> =
+        buildSet {
+            tracks.forEach { track ->
+                add(track.url)
+                track.url.toUri().resolveUri(context)?.let(::add)
+            }
         }
-        // ANZ -->
-        .flowOn(Dispatchers.Default)
-        // ANZ <--
 
-    val audioTracks = mpv.propFlow<MPVNode>("track-list")
-        .map { node ->
-            (
-                node?.toObject<List<TrackNode>>(json)
-                    ?.filter { it.isAudio }
-                    ?.filterNot { it.title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true }
-                    ?: persistentListOf()
-                ).toImmutableList()
-        }
-        // ANZ -->
+    private fun TrackNode.isManagedExternalTrack(knownUrls: Set<String>): Boolean {
+        if (title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true) return true
+        return external == true && externalFilename != null && externalFilename in knownUrls
+    }
+
+    private fun buildExternalTracks(
+        tracks: List<Track>,
+        externalNodes: List<TrackNode>,
+    ): List<VideoTrack.External> =
+        tracks.distinctBy { it.url }
+            .mapIndexed { idx, track ->
+                val resolvedUrl = track.url.toUri().resolveUri(context) ?: track.url
+                val matched = externalNodes.firstOrNull {
+                    it.externalFilename == resolvedUrl || it.externalFilename == track.url
+                }
+                VideoTrack.External(
+                    track,
+                    idx,
+                    id = matched?.id,
+                    state = if (matched != null) TrackState.Loaded else TrackState.Idle,
+                )
+            }
+
+    val subtitleTracks = combine(
+        mpv.propFlow<MPVNode>("track-list"),
+        _currentVideo,
+        _handoffState,
+    ) { node, video, handoff ->
+        val switchingVideo = (handoff as? EpisodeHandoff.Switching)?.preload?.video
+        val knownUrls = videoTrackUrls(
+            video?.subtitleTracks.orEmpty() + switchingVideo?.subtitleTracks.orEmpty(),
+        )
+        (
+            node?.toObject<List<TrackNode>>(json)
+                ?.filter { it.isSubtitle }
+                ?.filterNot { it.isManagedExternalTrack(knownUrls) }
+                ?: persistentListOf()
+            ).toImmutableList()
+    }
         .flowOn(Dispatchers.Default)
-        // ANZ <--
+
+    val audioTracks = combine(
+        mpv.propFlow<MPVNode>("track-list"),
+        _currentVideo,
+        _handoffState,
+    ) { node, video, handoff ->
+        val switchingVideo = (handoff as? EpisodeHandoff.Switching)?.preload?.video
+        val knownUrls = videoTrackUrls(
+            video?.audioTracks.orEmpty() + switchingVideo?.audioTracks.orEmpty(),
+        )
+        (
+            node?.toObject<List<TrackNode>>(json)
+                ?.filter { it.isAudio }
+                ?.filterNot { it.isManagedExternalTrack(knownUrls) }
+                ?: persistentListOf()
+            ).toImmutableList()
+    }
+        .flowOn(Dispatchers.Default)
+    // ANZ <--
 
     private val _skipIntroText = MutableStateFlow<String?>(null)
     val skipIntroText = _skipIntroText.asStateFlow()
@@ -788,16 +832,19 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun onTrackAdded(tracks: List<TrackNode>) {
-        val externalSubtitle = tracks.filter {
-            it.isSubtitle && it.title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true
-        }
-        val externalAudio = tracks.filter {
-            it.isAudio && it.title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true
-        }
-
-        externalSubtitle.forEach { track ->
-            val idx = track.title!!.split("=")[1].toInt()
-            val external = externalSubtitleTracks.value
+        // ANZ -->
+        tracks.filter { it.isSubtitle && it.external == true }.forEach { track ->
+            val tagIdx = if (track.title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true) {
+                track.title.split("=").getOrNull(1)?.toIntOrNull()
+            } else {
+                null
+            }
+            val currentList = externalSubtitleTracks.value
+            val idx = tagIdx ?: currentList.indexOfFirst { ext ->
+                val resolvedUrl = ext.data.url.toUri().resolveUri(context) ?: ext.data.url
+                track.externalFilename == resolvedUrl || track.externalFilename == ext.data.url
+            }
+            val external = currentList
                 // ANK -->
                 .getOrNull(idx) ?: return@forEach
             // ANK <--
@@ -810,16 +857,25 @@ class PlayerViewModel @JvmOverloads constructor(
             updateSubtitleTrackAt(idx) {
                 it.copy(id = track.id, state = TrackState.Loaded)
             }
-            // ANZ -->
-            selectSubById(track.id)
-            hasLoadedSubs.update { _ -> true }
-            checkFileLoaded()
-            // ANZ <--
+            if (tagIdx != null) {
+                selectSubById(track.id)
+                hasLoadedSubs.update { _ -> true }
+                checkFileLoaded()
+            }
         }
 
-        externalAudio.forEach { track ->
-            val idx = track.title!!.split("=")[1].toInt()
-            val external = externalAudioTracks.value
+        tracks.filter { it.isAudio && it.external == true }.forEach { track ->
+            val tagIdx = if (track.title?.startsWith(VideoTrack.TRACK_TITLE_TAG) == true) {
+                track.title.split("=").getOrNull(1)?.toIntOrNull()
+            } else {
+                null
+            }
+            val currentList = externalAudioTracks.value
+            val idx = tagIdx ?: currentList.indexOfFirst { ext ->
+                val resolvedUrl = ext.data.url.toUri().resolveUri(context) ?: ext.data.url
+                track.externalFilename == resolvedUrl || track.externalFilename == ext.data.url
+            }
+            val external = currentList
                 // ANK -->
                 .getOrNull(idx) ?: return@forEach
             // ANK <--
@@ -832,12 +888,13 @@ class PlayerViewModel @JvmOverloads constructor(
             updateAudioTrackAt(idx) {
                 it.copy(id = track.id, state = TrackState.Loaded)
             }
-            // ANZ -->
-            selectAudioById(track.id)
-            hasLoadedAudio.update { _ -> true }
-            checkFileLoaded()
-            // ANZ <--
+            if (tagIdx != null) {
+                selectAudioById(track.id)
+                hasLoadedAudio.update { _ -> true }
+                checkFileLoaded()
+            }
         }
+        // ANZ <--
     }
 
     /**
@@ -863,32 +920,14 @@ class PlayerViewModel @JvmOverloads constructor(
         // ANZ -->
         val externalSubNodes = tracks.filter { it.isSubtitle && it.external == true }
         val externalAudioNodes = tracks.filter { it.isAudio && it.external == true }
-        val externalSubs = currentVideo.value?.subtitleTracks.orEmpty().distinctBy { it.url }
-            .mapIndexed { idx, track ->
-                val resolvedSubUrl = track.url.toUri().resolveUri(context) ?: track.url
-                val matched = externalSubNodes.firstOrNull {
-                    it.externalFilename == resolvedSubUrl || it.externalFilename == track.url
-                }
-                VideoTrack.External(
-                    track,
-                    idx,
-                    id = matched?.id,
-                    state = if (matched != null) TrackState.Loaded else TrackState.Idle,
-                )
-            }
-        val externalAudio = currentVideo.value?.audioTracks.orEmpty().distinctBy { it.url }
-            .mapIndexed { idx, track ->
-                val resolvedAudUrl = track.url.toUri().resolveUri(context) ?: track.url
-                val matched = externalAudioNodes.firstOrNull {
-                    it.externalFilename == resolvedAudUrl || it.externalFilename == track.url
-                }
-                VideoTrack.External(
-                    track,
-                    idx,
-                    id = matched?.id,
-                    state = if (matched != null) TrackState.Loaded else TrackState.Idle,
-                )
-            }
+        val externalSubs = buildExternalTracks(
+            currentVideo.value?.subtitleTracks.orEmpty(),
+            externalSubNodes,
+        )
+        val externalAudio = buildExternalTracks(
+            currentVideo.value?.audioTracks.orEmpty(),
+            externalAudioNodes,
+        )
         // ANZ <--
 
         _externalSubtitleTracks.update { _ -> externalSubs }
@@ -2805,12 +2844,21 @@ class PlayerViewModel @JvmOverloads constructor(
         _currentVideo.update { _ -> preload.video }
         this.episodeId = switching.episodeId
 
-        val externalSubs = preload.video?.subtitleTracks.orEmpty().distinctBy { it.url }
-            .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
-        val externalAudio = preload.video?.audioTracks.orEmpty().distinctBy { it.url }
-            .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
+        // ANZ -->
+        val currentTrackList = mpv.propFlow<MPVNode>("track-list").value
+            ?.toObject<List<TrackNode>>(json)
+            .orEmpty()
+        val externalSubs = buildExternalTracks(
+            preload.video?.subtitleTracks.orEmpty(),
+            currentTrackList.filter { it.isSubtitle && it.external == true },
+        )
+        val externalAudio = buildExternalTracks(
+            preload.video?.audioTracks.orEmpty(),
+            currentTrackList.filter { it.isAudio && it.external == true },
+        )
         _externalSubtitleTracks.update { _ -> externalSubs }
         _externalAudioTracks.update { _ -> externalAudio }
+        // ANZ <--
 
         viewModelScope.launchIO {
             preload.video?.let { loadThumbnails(it, source) }
