@@ -173,7 +173,9 @@ class AnimeRepositoryImpl(
                     artist = value.artist,
                     author = value.author,
                     description = value.description,
-                    genre = value.genre?.let(StringListColumnAdapter::encode),
+                    // ANZ -->
+                    genre = value.genre,
+                    // ANZ <--
                     title = value.title,
                     status = value.status,
                     thumbnailUrl = value.thumbnailUrl,
@@ -187,10 +189,14 @@ class AnimeRepositoryImpl(
                     coverLastModified = value.coverLastModified,
                     dateAdded = value.dateAdded,
                     animeId = value.id,
-                    updateStrategy = value.updateStrategy?.let(UpdateStrategyColumnAdapter::encode),
+                    // ANZ -->
+                    updateStrategy = value.updateStrategy,
+                    // ANZ <--
                     version = value.version,
                     isSyncing = 0,
-                    fetchType = value.fetchType?.let(FetchTypeColumnAdapter::encode),
+                    // ANZ -->
+                    fetchType = value.fetchType,
+                    // ANZ <--
                     parentId = value.parentId,
                     seasonFlags = value.seasonFlags,
                     seasonNumber = value.seasonNumber,
@@ -199,7 +205,7 @@ class AnimeRepositoryImpl(
                     backgroundLastModified = value.backgroundLastModified,
                     castMembers = value.cast?.let(tachiyomi.data.CreditListColumnAdapter::encode),
                     // ANZ -->
-                    memo = value.memo?.let(JsonObjectColumnAdapter::encode),
+                    memo = value.memo,
                     // ANZ <--
                 )
             }

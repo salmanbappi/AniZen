@@ -84,7 +84,7 @@ class EpisodeRepositoryImpl(
                     version = episodeUpdate.version,
                     isSyncing = 0,
                     // ANZ -->
-                    memo = episodeUpdate.memo?.let(JsonObjectColumnAdapter::encode),
+                    memo = episodeUpdate.memo,
                     // ANZ <--
                 )
             }
