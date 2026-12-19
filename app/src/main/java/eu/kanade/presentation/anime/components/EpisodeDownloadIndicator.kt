@@ -321,6 +321,7 @@ internal fun Modifier.commonClickable(
 )
 
 internal val IndicatorSize = 26.dp
+
 // ANZ -->
 internal val IndicatorPadding = 1.dp
 private val IndicatorWavelength = 7.dp
