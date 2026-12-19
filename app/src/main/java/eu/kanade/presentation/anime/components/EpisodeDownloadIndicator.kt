@@ -6,12 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -119,6 +122,8 @@ private fun NotDownloadedIndicator(
     }
 }
 
+// ANZ -->
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DownloadingIndicator(
     enabled: Boolean,
@@ -139,50 +144,39 @@ private fun DownloadingIndicator(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        val strokeColor = MaterialTheme.colorScheme.onSurfaceVariant
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        val trackColor = color.copy(alpha = TRACK_ALPHA)
+        val stroke = Stroke(width = with(LocalDensity.current) { IndicatorStrokeWidth.toPx() }, cap = StrokeCap.Round)
         val downloadProgress = downloadProgressProvider()
         val indeterminate = downloadState == Download.State.QUEUE ||
             (downloadState == Download.State.DOWNLOADING && downloadProgress == 0)
         if (indeterminate) {
-            CircularProgressIndicator(
+            CircularWavyProgressIndicator(
                 modifier = IndicatorModifier,
-                color = strokeColor,
-                strokeWidth = IndicatorStrokeWidth,
+                color = color,
                 trackColor = Color.Transparent,
-                strokeCap = StrokeCap.Butt,
+                stroke = stroke,
+                trackStroke = stroke,
+                // Only an active download waves, so a queued one reads as waiting
+                amplitude = if (downloadState == Download.State.DOWNLOADING) INDICATOR_AMPLITUDE else 0f,
+                wavelength = IndicatorWavelength,
             )
-            // ANZ -->
-            Icon(
-                imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
-                contentDescription = null,
-                modifier = ArrowModifier,
-                tint = strokeColor,
-            )
-            // ANZ <--
         } else {
             val animatedProgress by animateFloatAsState(
                 targetValue = downloadProgress / 100f,
-                animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
                 label = "progress",
             )
-            val backgroundColor = MaterialTheme.colorScheme.background
-            CircularProgressIndicator(
+            CircularWavyProgressIndicator(
                 progress = { animatedProgress },
                 modifier = IndicatorModifier,
-                color = strokeColor,
-                strokeWidth = IndicatorSize / 2,
-                trackColor = Color.Transparent,
-                strokeCap = StrokeCap.Butt,
-                gapSize = 0.dp,
+                color = color,
+                trackColor = trackColor,
+                stroke = stroke,
+                trackStroke = stroke,
+                amplitude = { WavyProgressIndicatorDefaults.indicatorAmplitude(it) * INDICATOR_AMPLITUDE },
+                wavelength = IndicatorWavelength,
             )
-            // ANZ -->
-            Icon(
-                imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
-                contentDescription = null,
-                modifier = ArrowModifier,
-                tint = if (animatedProgress < 0.5f) strokeColor else backgroundColor,
-            )
-            // ANZ <--
         }
         DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
             DropdownMenuItem(
@@ -200,8 +194,15 @@ private fun DownloadingIndicator(
                 },
             )
         }
+        Icon(
+            imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
+            contentDescription = null,
+            modifier = ArrowModifier,
+            tint = color,
+        )
     }
 }
+// ANZ <--
 
 @Composable
 private fun DownloadedIndicator(
@@ -320,12 +321,17 @@ internal fun Modifier.commonClickable(
 )
 
 internal val IndicatorSize = 26.dp
-internal val IndicatorPadding = 2.dp
+// ANZ -->
+internal val IndicatorPadding = 1.dp
+private val IndicatorWavelength = 7.dp
+private const val INDICATOR_AMPLITUDE = 0.6f
+private const val TRACK_ALPHA = 0.25f
 
 // To match composable parameter name when used later
-internal val IndicatorStrokeWidth = IndicatorPadding
+internal val IndicatorStrokeWidth = 2.dp
 internal val IndicatorModifier = Modifier
     .size(IndicatorSize)
     .padding(IndicatorPadding)
 internal val ArrowModifier = Modifier
-    .size(IndicatorSize - 7.dp)
+    .size(IndicatorSize)
+// ANZ <--

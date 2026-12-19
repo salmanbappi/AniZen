@@ -341,4 +341,6 @@
 
     <!-- Player -->
     <string name="pref_player_subtitle_invalid_lang">Invalid code: \"%s\"</string>
+    <string name="player_sheets_chapter_title_substitute_audio">Audio #%d</string>
+    <string name="player_sheets_chapter_title_substitute_subtitle">Subtitle #%d</string>
 </resources>
