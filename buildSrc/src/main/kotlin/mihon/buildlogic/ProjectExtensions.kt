@@ -63,7 +63,9 @@ internal fun Project.configureAndroid(commonExtension: CommonExtension) {
         compilerOptions {
             jvmTarget.set(AndroidConfig.JvmTarget)
             freeCompilerArgs.addAll(
-                "-Xcontext-parameters",
+                // ANZ -->
+                // -Xcontext-parameters is enabled by default in Kotlin 2.5.0
+                // ANZ <--
                 "-opt-in=kotlin.RequiresOptIn",
             )
 

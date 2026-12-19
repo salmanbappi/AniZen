@@ -32,7 +32,6 @@ tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         jvmTarget.set(AndroidConfig.JvmTarget)
         freeCompilerArgs.addAll(
-            "-Xcontext-parameters",
             "-opt-in=kotlin.RequiresOptIn",
         )
     }

@@ -7,7 +7,7 @@
         android:shortcutLongLabel="@string/label_library"
         android:shortcutShortLabel="@string/label_library">
         <intent
-            android:action="eu.kanade.tachiyomi.SHOW_LIBRARY"
+            android:action="eu.kanade.tachiyomi.SHOW_ANIMELIB"
             android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity" />
     </shortcut>
     <shortcut
@@ -29,7 +29,7 @@
         android:shortcutLongLabel="@string/label_recent_manga"
         android:shortcutShortLabel="@string/label_recent_manga">
         <intent
-            android:action="eu.kanade.tachiyomi.SHOW_RECENTLY_WATCH"
+            android:action="eu.kanade.tachiyomi.SHOW_RECENTLY_READ"
             android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity" />
     </shortcut>
     <shortcut

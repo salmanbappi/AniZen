@@ -174,7 +174,9 @@ private fun DownloadingIndicator(
                 trackColor = trackColor,
                 stroke = stroke,
                 trackStroke = stroke,
-                amplitude = { WavyProgressIndicatorDefaults.indicatorAmplitude(it) * INDICATOR_AMPLITUDE },
+                amplitude = { progress ->
+                    if (progress > 0f && progress < 1f) INDICATOR_AMPLITUDE else 0f
+                },
                 wavelength = IndicatorWavelength,
             )
         }
