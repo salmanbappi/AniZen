@@ -1,5 +1,5 @@
 [versions]
-aboutlib_version = "12.2.4"
+aboutlib_version = "15.3.0"
 leakcanary = "2.14"
 moko = "0.26.4"
 okhttp_version = "5.3.2"
@@ -118,7 +118,7 @@ markdown-coil = { module = "com.mikepenz:multiplatform-markdown-renderer-coil3",
 
 [plugins]
 google-services = { id = "com.google.gms.google-services", version = "4.4.3" }
-aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlib_version" }
+aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlib_version" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 moko = { id = "dev.icerock.mobile.multiplatform-resources", version.ref = "moko" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
