@@ -33,11 +33,10 @@ fun Slider(
         SliderDefaults.Track(colors = colors, enabled = enabled, sliderState = sliderState)
     },
 ) {
-    Slider(
+    // ANZ -->
+    androidx.compose.material3.Slider(
         value = value.toFloat(),
-        // ANZ -->
-        onValueChange = { onValueChange(it.roundToInt()) }, // ANZ
-        // ANZ <--
+        onValueChange = { onValueChange(it.roundToInt()) },
         modifier = modifier,
         enabled = enabled,
         valueRange = with(valueRange) { start.toFloat()..endInclusive.toFloat() },
@@ -48,4 +47,5 @@ fun Slider(
         thumb = thumb,
         track = track,
     )
+    // ANZ <--
 }
