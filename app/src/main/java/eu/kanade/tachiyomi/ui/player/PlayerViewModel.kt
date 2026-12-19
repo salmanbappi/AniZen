@@ -975,14 +975,12 @@ class PlayerViewModel @JvmOverloads constructor(
                 mpv.setPropertyBoolean("secondary-sid", false)
             }
             hasLoadedSubs.update { _ -> true }
-        } else {
+        } else if (preferredSubtitle != null) {
             mpv.setPropertyBoolean("sid", false)
             mpv.setPropertyBoolean("secondary-sid", false)
-            if (preferredSubtitle == null) {
-                hasLoadedSubs.update { _ -> true }
-            } else {
-                selectSub(preferredSubtitle)
-            }
+            selectSub(preferredSubtitle)
+        } else {
+            hasLoadedSubs.update { _ -> true }
         }
         onSubtitleTrackSelectChange()
 
@@ -998,13 +996,11 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         if (preferredAudioId != null && currentAid == preferredAudioId) {
             hasLoadedAudio.update { _ -> true }
-        } else {
+        } else if (preferredAudio != null) {
             mpv.setPropertyBoolean("aid", false)
-            if (preferredAudio == null) {
-                hasLoadedAudio.update { _ -> true }
-            } else {
-                selectAudio(preferredAudio)
-            }
+            selectAudio(preferredAudio)
+        } else {
+            hasLoadedAudio.update { _ -> true }
         }
         onAudioTrackSelectChange()
     }
@@ -2873,7 +2869,7 @@ class PlayerViewModel @JvmOverloads constructor(
         this.episodeId = switching.episodeId
 
         // ANZ -->
-        val currentTrackList = mpv.propFlow<MPVNode>("track-list").value
+        val currentTrackList = (mpv.getPropertyNode("track-list") ?: mpv.propFlow<MPVNode>("track-list").value)
             ?.toObject<List<TrackNode>>(json)
             .orEmpty()
         val embeddedSubs = currentTrackList.filter { it.isSubtitle && it.external != true }
@@ -2888,12 +2884,16 @@ class PlayerViewModel @JvmOverloads constructor(
         )
         _externalSubtitleTracks.update { _ -> externalSubs }
         _externalAudioTracks.update { _ -> externalAudio }
-        selectPreferredTracks(
-            embeddedSubs = embeddedSubs,
-            externalSubs = externalSubs,
-            embeddedAudio = embeddedAudio,
-            externalAudio = externalAudio,
-        )
+        if (currentTrackList.isNotEmpty()) {
+            selectPreferredTracks(
+                embeddedSubs = embeddedSubs,
+                externalSubs = externalSubs,
+                embeddedAudio = embeddedAudio,
+                externalAudio = externalAudio,
+            )
+        } else {
+            hasLoadedTracks.update { _ -> false }
+        }
         // ANZ <--
 
         viewModelScope.launchIO {
