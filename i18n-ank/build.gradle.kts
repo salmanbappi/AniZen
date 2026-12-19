@@ -1,11 +1,17 @@
+// ANZ -->
 plugins {
-    id("mihon.library")
-    kotlin("multiplatform")
+    id("mihon.kmp.library")
     alias(libs.plugins.moko)
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "tachiyomi.i18n.ank"
+        withHostTest { }
+        lint {
+            disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
+        }
+    }
 
     applyDefaultHierarchyTemplate()
 
@@ -22,21 +28,8 @@ kotlin {
     }
 }
 
-android {
-    namespace = "tachiyomi.i18n.ank"
-
-    sourceSets {
-        named("main") {
-            res.srcDir("src/commonMain/resources")
-        }
-    }
-
-    lint {
-        disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
-    }
-}
-
 multiplatformResources {
     resourcesClassName.set("AMR")
     resourcesPackage.set("tachiyomi.i18n.ank")
 }
+// ANZ <--

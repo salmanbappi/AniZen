@@ -1,7 +1,6 @@
 // ANZ -->
 plugins {
     id("mihon.library")
-    kotlin("android")
     kotlin("plugin.serialization")
 }
 

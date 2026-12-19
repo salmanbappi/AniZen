@@ -23,25 +23,23 @@ val Project.compose get() = the<LibrariesForCompose>()
 val Project.kotlinx get() = the<LibrariesForKotlinx>()
 val Project.libs get() = the<LibrariesForLibs>()
 
-internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, *, *, *>) {
+// ANZ -->
+internal fun Project.configureAndroid(commonExtension: CommonExtension) {
     commonExtension.apply {
         compileSdk = AndroidConfig.COMPILE_SDK
-        buildToolsVersion = AndroidConfig.BUILD_TOOLS
 
-        defaultConfig {
+        defaultConfig.apply {
             minSdk = AndroidConfig.MIN_SDK
-            ndk {
-                version = AndroidConfig.NDK
-            }
+            ndkVersion = AndroidConfig.NDK
         }
 
-        compileOptions {
+        compileOptions.apply {
             sourceCompatibility = AndroidConfig.JavaVersion
             targetCompatibility = AndroidConfig.JavaVersion
             isCoreLibraryDesugaringEnabled = true
         }
 
-        buildTypes {
+        buildTypes.apply {
             maybeCreate("debug").apply {
                 matchingFallbacks += listOf("debug", "release")
             }
@@ -56,6 +54,7 @@ internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, 
             }
         }
     }
+// ANZ <--
 
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
@@ -78,11 +77,12 @@ internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, 
     }
 }
 
-internal fun Project.configureCompose(commonExtension: CommonExtension<*, *, *, *, *, *>) {
+// ANZ -->
+internal fun Project.configureCompose(commonExtension: CommonExtension) {
     pluginManager.apply(kotlinx.plugins.compose.compiler.get().pluginId)
 
     commonExtension.apply {
-        buildFeatures {
+        buildFeatures.apply {
             compose = true
         }
 
@@ -90,6 +90,7 @@ internal fun Project.configureCompose(commonExtension: CommonExtension<*, *, *, 
             "implementation"(platform(compose.bom))
         }
     }
+// ANZ <--
 
     extensions.configure<ComposeCompilerGradlePluginExtension> {
         // ANZ -->

@@ -1,15 +1,19 @@
-import mihon.buildlogic.generatedBuildDir
-import mihon.buildlogic.tasks.getLocalesConfigTask
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+// ANZ -->
+import mihon.buildlogic.tasks.GenerateLocalesConfigTask
 
 plugins {
-    id("mihon.library")
-    kotlin("multiplatform")
+    id("mihon.kmp.library")
     alias(libs.plugins.moko)
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "tachiyomi.i18n"
+        withHostTest { }
+        lint {
+            disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
+        }
+    }
 
     applyDefaultHierarchyTemplate()
 
@@ -20,41 +24,28 @@ kotlin {
             }
         }
     }
+
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
 }
 
-val generatedAndroidResourceDir = generatedBuildDir.resolve("android/res")
-
-android {
-    namespace = "tachiyomi.i18n"
-
-    sourceSets {
-        val main by getting
-        main.res.srcDirs(
-            "src/commonMain/resources",
-            generatedAndroidResourceDir,
-        )
-    }
-
-    lint {
-        disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
+androidComponents {
+    onVariants { variant ->
+        val resSource = variant.sources.res ?: return@onVariants
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val task = tasks.register<GenerateLocalesConfigTask>("generate${variantName}LocalesConfig") {
+            localeFiles.from(
+                layout.projectDirectory.dir("src/commonMain/moko-resources").asFileTree.matching {
+                    include("**/strings.xml", "**/plurals.xml")
+                },
+            )
+        }
+        resSource.addGeneratedSourceDirectory(task) { it.outputDir }
     }
 }
 
 multiplatformResources {
     resourcesPackage.set("tachiyomi.i18n")
 }
-
-tasks {
-    val localesConfigTask = project.getLocalesConfigTask(generatedAndroidResourceDir)
-    preBuild {
-        dependsOn(localesConfigTask)
-    }
-
-    withType<KotlinCompile> {
-        compilerOptions.freeCompilerArgs.addAll(
-            listOf(
-                "-Xexpect-actual-classes",
-            ),
-        )
-    }
-}
+// ANZ <--

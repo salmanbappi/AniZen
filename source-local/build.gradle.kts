@@ -1,10 +1,18 @@
+// ANZ -->
 plugins {
-    id("mihon.library")
-    kotlin("multiplatform")
+    id("mihon.kmp.library")
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "tachiyomi.source.localanime"
+        withHostTest { }
+        optimization {
+            consumerKeepRules.publish = true
+            consumerKeepRules.files.add(file("consumer-rules.pro"))
+        }
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -27,6 +35,8 @@ kotlin {
                 implementation(projects.domain)
 
                 implementation(kotlinx.bundles.serialization)
+                // FFmpeg-kit
+                implementation(aniyomilibs.ffmpeg.kit)
             }
         }
     }
@@ -38,17 +48,4 @@ kotlin {
         )
     }
 }
-
-android {
-    namespace = "tachiyomi.source.localanime"
-
-    defaultConfig {
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles("consumer-rules.pro")
-    }
-
-    dependencies {
-        // FFmpeg-kit
-        implementation(aniyomilibs.ffmpeg.kit)
-    }
-}
+// ANZ <--

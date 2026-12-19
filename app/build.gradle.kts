@@ -45,7 +45,9 @@ android {
         }
     }
 
-    compileSdk = 36
+    // ANZ -->
+    compileSdk = 37
+    // ANZ <--
 
     defaultConfig {
         applicationId = "app.anizen"
@@ -235,14 +237,9 @@ android {
         checkReleaseBuilds = false
     }
 
-    applicationVariants.all {
-        if (buildType.name == "preview") {
-            outputs.all {
-                val output = this as? com.android.build.gradle.api.ApkVariantOutput
-                output?.versionNameOverride = "r-${getCommitCount()}"
-            }
-        }
-    }
+    // ANZ -->
+    // versionNameOverride for preview builds is configured via androidComponents.onVariants below
+    // ANZ <--
 }
 
 kotlin {
@@ -452,6 +449,13 @@ dependencies {
 }
 
 androidComponents {
+    // ANZ -->
+    onVariants(selector().withBuildType("preview")) { variant ->
+        variant.outputs.forEach { output ->
+            output.versionName.set("r-${getCommitCount()}")
+        }
+    }
+    // ANZ <--
     onVariants(selector().withFlavor("default" to "standard")) {
         // Only excluding in standard flavor because this breaks
         // Layout Inspector's Compose tree

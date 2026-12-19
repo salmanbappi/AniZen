@@ -1,12 +1,18 @@
+// ANZ -->
 plugins {
-    id("mihon.library")
-    kotlin("multiplatform")
+    id("mihon.kmp.library")
     alias(libs.plugins.moko)
     id("com.github.ben-manes.versions")
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "tachiyomi.i18n.sy"
+        withHostTest { }
+        lint {
+            disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
+        }
+    }
 
     applyDefaultHierarchyTemplate()
 
@@ -17,19 +23,9 @@ kotlin {
             }
         }
     }
-}
 
-android {
-    namespace = "tachiyomi.i18n.sy"
-
-    sourceSets {
-        named("main") {
-            res.srcDir("src/commonMain/resources")
-        }
-    }
-
-    lint {
-        disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 }
 
@@ -37,9 +33,4 @@ multiplatformResources {
     resourcesClassName.set("SYMR")
     resourcesPackage.set("tachiyomi.i18n.sy")
 }
-
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
-    compilerOptions.freeCompilerArgs.addAll(
-        "-Xexpect-actual-classes",
-    )
-}
+// ANZ <--

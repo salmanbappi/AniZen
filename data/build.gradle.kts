@@ -1,6 +1,5 @@
 plugins {
     id("mihon.library")
-    kotlin("android")
     kotlin("plugin.serialization")
     alias(libs.plugins.sqldelight)
 }
@@ -11,18 +10,20 @@ android {
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
     }
+}
 
-    sqldelight {
-        databases {
-            create("Database") {
-                packageName.set("tachiyomi.data")
-                dialect(libs.sqldelight.dialects.sql)
-                schemaOutputDirectory.set(project.file("./src/main/sqldelight"))
-                srcDirs.setFrom("src/main/sqldelight")
-            }
+// ANZ -->
+sqldelight {
+    databases {
+        create("Database") {
+            packageName.set("tachiyomi.data")
+            dialect(libs.sqldelight.dialects.sql)
+            schemaOutputDirectory.set(project.file("./src/main/sqldelight"))
+            srcDirs.setFrom("src/main/sqldelight")
         }
     }
 }
+// ANZ <--
 
 kotlin {
     compilerOptions {
