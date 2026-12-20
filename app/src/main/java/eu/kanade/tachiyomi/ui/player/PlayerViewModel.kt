@@ -283,6 +283,7 @@ class PlayerViewModel @JvmOverloads constructor(
     val hasLoadedAudio = MutableStateFlow(false)
     // ANZ -->
     private val trackLifecycleLock = Any()
+    private val pendingPreparedFileLoadedEntryId = AtomicReference<Long?>(null)
 
     @Volatile
     private var pendingPreferredSubIndex: Int? = null
@@ -2829,7 +2830,6 @@ class PlayerViewModel @JvmOverloads constructor(
     private var lastPreloadFailAtMs: Long = 0L
 
     private var playlistNextFailedRecoveryUsed: Boolean = false
-    private val pendingPreparedFileLoadedEntryId = AtomicReference<Long?>(null)
     private var pendingPostTransitionSwitching: EpisodeHandoff.Switching? = null
 
     private var preloadHttpServer: HttpServer? = null
