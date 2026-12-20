@@ -4,11 +4,9 @@ import android.app.Activity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -43,13 +41,11 @@ class AppCustomThemeColorPickerScreen : Screen() {
 
         val appThemePref = uiPreferences.appTheme()
 
+        // ANZ -->
         val currentColor by remember {
             mutableIntStateOf(customColor)
         }
-
-        LaunchedEffect(customColorPref) {
-            customColorPref.set(currentColor)
-        }
+        // ANZ <--
 
         Scaffold(
             topBar = { scrollBehavior ->

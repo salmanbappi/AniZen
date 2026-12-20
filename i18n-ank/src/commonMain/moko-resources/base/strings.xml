@@ -294,6 +294,7 @@
 
     <!-- Themes -->
     <string name="theme_taison" translatable="false">Taison</string>
+    <string name="theme_tokyonight">Tokyo Night</string>
 
     <!-- Mihon Imports (Extensions & Updates) -->
     <string name="ext_orphaned">Orphaned</string>
