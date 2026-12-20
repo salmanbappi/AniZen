@@ -1705,6 +1705,9 @@ class PlayerActivity : BaseActivity() {
 
         // ANZ -->
         val isPreparedHandoff = viewModel.consumePreparedHandoffFileLoaded()
+        if (isPreparedHandoff) {
+            viewModel.ensureTracksLoadedIfNeeded()
+        }
         // ANZ <--
         if (!isPreparedHandoff) {
             setMpvOptions()

@@ -61,6 +61,22 @@ class TrackSelect(
         return filtered.firstOrNull()
     }
 
+    fun toMpvLangCodes(raw: String): String? =
+        raw.parseCommaSeparatedList()
+            .flatMap { token ->
+                val locale = resolveLocale(token)
+                val iso3 = try {
+                    locale.isO3Language.takeIf { it.isNotBlank() }
+                } catch (_: MissingResourceException) {
+                    null
+                }
+                val iso2 = locale.language.takeIf { it.isNotBlank() }
+                listOfNotNull(iso3, iso2).ifEmpty { listOf(token) }
+            }
+            .distinct()
+            .joinToString(",")
+            .takeIf { it.isNotEmpty() }
+
     private fun resolveLocale(raw: String): Locale {
         val candidate = Locale(raw)
         val isRecognizedCode = try {
