@@ -13,7 +13,9 @@ import tachiyomi.source.localanime.isLocal
  * Applies the view filters to the list of episodes obtained from the database.
  * @return an observable of the list of episodes filtered and sorted.
  */
-fun List<Episode>.applyFilters(anime: Anime, downloadManager: DownloadManager, skipDupeEpisodes: Boolean): List<Episode> {
+// ANZ -->
+fun List<Episode>.applyFilters(anime: Anime, downloadManager: DownloadManager): List<Episode> {
+// ANZ <--
     val isLocalAnime = anime.isLocal()
     val unseenFilter = anime.unseenFilter
     val downloadedFilter = anime.downloadedFilter
@@ -22,21 +24,9 @@ fun List<Episode>.applyFilters(anime: Anime, downloadManager: DownloadManager, s
     val fillermarkedFilter = anime.fillermarkedFilter
     // <-- AM (FILLERMARK)
 
-    val episodes = if (skipDupeEpisodes) {
-        groupBy { if (it.isRecognizedNumber) it.episodeNumber to it.scanlator else it.id }
-            .map { (_, episodes) ->
-                episodes.maxWithOrNull(
-                    compareBy<Episode> { it.bookmark }
-                        .thenBy { it.seen }
-                        .thenBy { it.lastSecondSeen }
-                        .thenBy { it.dateFetch },
-                )!!
-            }
-    } else {
-        this
-    }
-
-    return episodes.filter { episode -> applyFilter(unseenFilter) { !episode.seen } }
+    // ANZ -->
+    return filter { episode -> applyFilter(unseenFilter) { !episode.seen } }
+    // ANZ <--
         .filter { episode -> applyFilter(bookmarkedFilter) { episode.bookmark } }
         // AM (FILLERMARK) -->
         .filter { episode -> applyFilter(fillermarkedFilter) { episode.fillermark } }
@@ -65,7 +55,9 @@ fun List<Episode>.applyFilters(anime: Anime, downloadManager: DownloadManager, s
  * Applies the view filters to the list of episodes obtained from the database.
  * @return an observable of the list of episodes filtered and sorted.
  */
-fun List<EpisodeList.Item>.applyFilters(anime: Anime, skipDupeEpisodes: Boolean): Sequence<EpisodeList.Item> {
+// ANZ -->
+fun List<EpisodeList.Item>.applyFilters(anime: Anime): Sequence<EpisodeList.Item> {
+// ANZ <--
     val isLocalAnime = anime.isLocal()
     val unseenFilter = anime.unseenFilter
     val downloadedFilter = anime.downloadedFilter
@@ -74,21 +66,9 @@ fun List<EpisodeList.Item>.applyFilters(anime: Anime, skipDupeEpisodes: Boolean)
     val fillermarkedFilter = anime.fillermarkedFilter
     // <-- AM (FILLERMARK)
 
-    val episodes = if (skipDupeEpisodes) {
-        groupBy { if (it.episode.isRecognizedNumber) it.episode.episodeNumber to it.episode.scanlator else it.episode.id }
-            .map { (_, episodes) ->
-                episodes.maxWithOrNull(
-                    compareBy<EpisodeList.Item> { it.episode.bookmark }
-                        .thenBy { it.episode.seen }
-                        .thenBy { it.episode.lastSecondSeen }
-                        .thenBy { it.episode.dateFetch },
-                )!!
-            }
-    } else {
-        this
-    }
-
-    return episodes.asSequence()
+    // ANZ -->
+    return asSequence()
+    // ANZ <--
         .filter { (episode) -> applyFilter(unseenFilter) { !episode.seen } }
         .filter { (episode) -> applyFilter(bookmarkedFilter) { episode.bookmark } }
         // AM (FILLERMARK) -->

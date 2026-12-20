@@ -194,7 +194,9 @@ class DomainModule : InjektModule {
         addFactory { tachiyomi.domain.season.interactor.GetAnimeSeasonsById(get()) }
         addFactory { tachiyomi.domain.season.interactor.ShouldUpdateDbSeason() }
         addFactory { tachiyomi.domain.season.interactor.SetAnimeDefaultSeasonFlags(get(), get(), get()) }
-        addFactory { SyncEpisodesWithSource(get(), get(), get(), get(), get(), get(), get()) }
+        // ANZ -->
+        addFactory { SyncEpisodesWithSource(get(), get(), get(), get(), get(), get(), get(), get()) }
+        // ANZ <--
         addFactory { GetAvailableScanlators(get()) }
         addFactory { FilterEpisodesForDownload(get(), get(), get(), get()) }
 

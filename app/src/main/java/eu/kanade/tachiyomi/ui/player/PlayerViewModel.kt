@@ -3181,6 +3181,31 @@ class PlayerViewModel @JvmOverloads constructor(
         currentEp.seen = true
         updateTrackEpisodeSeen(currentEp)
         deleteEpisodeIfNeeded(currentEp)
+
+        // ANZ -->
+        val markDuplicateAsSeen = libraryPreferences.markDuplicateSeenEpisodeAsSeen().get()
+            .contains(LibraryPreferences.MARK_DUPLICATE_EPISODE_SEEN_EXISTING)
+        if (!markDuplicateAsSeen) return
+
+        val anime = currentAnime.value ?: return
+        viewModelScope.launchNonCancellable {
+            val duplicateUnseenEpisodes = getEpisodesByAnimeId.await(anime.id)
+                .mapNotNull { episode ->
+                    if (
+                        !episode.seen &&
+                        episode.isRecognizedNumber &&
+                        episode.episodeNumber.toFloat() == currentEp.episode_number
+                    ) {
+                        EpisodeUpdate(id = episode.id, seen = true)
+                    } else {
+                        null
+                    }
+                }
+            if (duplicateUnseenEpisodes.isNotEmpty()) {
+                updateEpisode.awaitAll(duplicateUnseenEpisodes)
+            }
+        }
+        // ANZ <--
     }
 
     private fun downloadNextEpisodes() {

@@ -150,8 +150,13 @@
     <string name="pref_incognito_watching_mode_extension_summary">Pause watching history for extension</string>
     <string name="pref_library_update_show_tab_badge_unseen">Show unseen count on Updates icon</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Mark duplicate seen episode as seen</string>
-    <string name="pref_mark_duplicate_seen_episode_seen_existing">After watching a episode</string>
+    <string name="pref_mark_duplicate_seen_episode_seen_existing">After watching an episode</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">After fetching new episode</string>
+    <string name="pref_library_season">Season</string>
+    <string name="pref_update_seasons_refresh">Update seasons with episodes on refresh</string>
+    <string name="pref_update_seasons_update">Update seasons with episodes on library update</string>
+    <string name="pref_sync_anime_on_add">Sync anime when adding to library</string>
+    <string name="pref_sync_anime_on_add_description">Automatically fetches the metadata and episode list of a new anime when adding it to the library</string>
     <string name="action_display_unseen_badge">Unseen episodes</string>
     <string name="pref_update_library_anime_titles">Update library anime titles to match source</string>
     <string name="pref_update_library_anime_titles_summary">Warning: if an anime is renamed, it will be removed from the download queue (if present).</string>
@@ -198,7 +203,6 @@
     <string name="pref_auto_update_anime_on_mark_seen">Update progress when marked as watched</string>
     <string name="pref_skip_seen_episodes">Skip episodes marked seen</string>
     <string name="pref_skip_filtered_episodes">Skip filtered episodes</string>
-    <string name="pref_skip_dupe_episodes">Skip duplicate episodes</string>
     <string name="pref_reset_player_flags">Reset per-series player settings</string>
     <string name="pref_reset_player_flags_summary">Resets skip intro length &amp; next episode airing of all series</string>
     <string name="pref_reset_player_flags_success">All player settings reset</string>

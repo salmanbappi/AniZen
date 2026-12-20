@@ -37,6 +37,8 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.ANIME_OUTSI
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_CHARGING
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_NETWORK_NOT_METERED
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_ONLY_ON_WIFI
+import tachiyomi.domain.library.service.LibraryPreferences.Companion.MARK_DUPLICATE_EPISODE_SEEN_EXISTING
+import tachiyomi.domain.library.service.LibraryPreferences.Companion.MARK_DUPLICATE_EPISODE_SEEN_NEW
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.i18n.sy.SYMR
@@ -65,6 +67,9 @@ object SettingsLibraryScreen : SearchableSettings {
                 libraryPreferences,
             ),
             getGlobalUpdateGroup(allAnimeCategories, libraryPreferences),
+            // ANZ -->
+            getSeasonBehaviorGroup(libraryPreferences),
+            // ANZ <--
             getBehaviorGroup(libraryPreferences),
             getEpisodeSwipeActionsGroup(libraryPreferences),
             // ANZ -->
@@ -259,6 +264,27 @@ object SettingsLibraryScreen : SearchableSettings {
         )
     }
 
+    // ANZ -->
+    @Composable
+    private fun getSeasonBehaviorGroup(
+        libraryPreferences: LibraryPreferences,
+    ): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(AMR.strings.pref_library_season),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = libraryPreferences.updateSeasonOnRefresh(),
+                    title = stringResource(AMR.strings.pref_update_seasons_refresh),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = libraryPreferences.updateSeasonOnLibraryUpdate(),
+                    title = stringResource(AMR.strings.pref_update_seasons_update),
+                ),
+            ),
+        )
+    }
+    // ANZ <--
+
     @Composable
     private fun getBehaviorGroup(
         libraryPreferences: LibraryPreferences,
@@ -270,25 +296,23 @@ object SettingsLibraryScreen : SearchableSettings {
                     pref = libraryPreferences.showEmptyCategoriesSearch(),
                     title = stringResource(MR.strings.pref_show_empty_categories_search),
                 ),
+                // ANZ -->
                 Preference.PreferenceItem.SwitchPreference(
                     pref = libraryPreferences.syncOnAdd(),
-                    title = stringResource(MR.strings.pref_sync_manga_on_add),
-                    subtitle = stringResource(MR.strings.pref_sync_manga_on_add_description),
+                    title = stringResource(AMR.strings.pref_sync_anime_on_add),
+                    subtitle = stringResource(AMR.strings.pref_sync_anime_on_add_description),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.showEpisodeSummary(),
-                    title = stringResource(MR.strings.pref_show_episode_summary),
+                Preference.PreferenceItem.MultiSelectListPreference(
+                    pref = libraryPreferences.markDuplicateSeenEpisodeAsSeen(),
+                    entries = persistentMapOf(
+                        MARK_DUPLICATE_EPISODE_SEEN_EXISTING to
+                            stringResource(AMR.strings.pref_mark_duplicate_seen_episode_seen_existing),
+                        MARK_DUPLICATE_EPISODE_SEEN_NEW to
+                            stringResource(AMR.strings.pref_mark_duplicate_seen_episode_seen_new),
+                    ),
+                    title = stringResource(AMR.strings.pref_mark_duplicate_seen_episode_seen),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.showEpisodeThumbnail(),
-                    title = stringResource(MR.strings.pref_show_episode_thumbnail),
-                ),
-                // SY -->
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.skipDupeEpisodes(),
-                    title = stringResource(AMR.strings.pref_skip_dupe_episodes),
-                ),
-                // SY <--
+                // ANZ <--
                 Preference.PreferenceItem.SwitchPreference(
                     pref = libraryPreferences.hideMissingEpisodes(),
                     title = stringResource(MR.strings.pref_hide_missing_episodes),
