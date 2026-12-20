@@ -189,8 +189,6 @@ class UiPreferences(
     // ANZ -->
     fun themeCoverBasedStyle() = preferenceStore.getEnum("pref_theme_cover_based_style_key", PaletteStyle.Vibrant)
 
-    fun usePanoramaCoverAnimeInfo() = preferenceStore.getBoolean("use_panorama_cover_manga_info", false)
-
     fun topAlignCover() = preferenceStore.getBoolean("top_align_cover", false)
     // ANZ <--
 

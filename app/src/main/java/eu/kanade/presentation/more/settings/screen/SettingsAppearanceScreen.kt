@@ -173,11 +173,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                     enabled = dynamicAnimeTheme,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.usePanoramaCoverAnimeInfo(),
-                    title = stringResource(AMR.strings.pref_panorama_cover_anime_info),
-                    subtitle = stringResource(AMR.strings.pref_panorama_cover_anime_info_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
                     pref = uiPreferences.topAlignCover(),
                     title = stringResource(KMR.strings.pref_top_align_cover),
                     subtitle = stringResource(AMR.strings.pref_top_align_cover_summary_anime),

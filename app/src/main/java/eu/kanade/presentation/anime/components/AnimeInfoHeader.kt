@@ -292,7 +292,6 @@ fun AnimeInfoBox(
 
         // Anime & source info
         // ANZ -->
-        val usePanoramaCoverAnimeInfo by uiPreferences.usePanoramaCoverAnimeInfo().collectAsState()
         val topAlignCover by uiPreferences.topAlignCover().collectAsState()
         // ANZ <--
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -308,7 +307,6 @@ fun AnimeInfoBox(
                     mergedSources = mergedSources,
                     isRefreshing = isRefreshing,
                     // ANZ -->
-                    usePanoramaCover = usePanoramaCoverAnimeInfo,
                     topAlignCover = topAlignCover,
                     // ANZ <--
                 )
@@ -324,7 +322,6 @@ fun AnimeInfoBox(
                     mergedSources = mergedSources,
                     isRefreshing = isRefreshing,
                     // ANZ -->
-                    usePanoramaCover = usePanoramaCoverAnimeInfo,
                     topAlignCover = topAlignCover,
                     // ANZ <--
                 )
@@ -614,7 +611,6 @@ private fun AnimeAndSourceTitlesLarge(
     mergedSources: ImmutableList<eu.kanade.tachiyomi.source.Source>,
     isRefreshing: Boolean,
     // ANZ -->
-    usePanoramaCover: Boolean,
     topAlignCover: Boolean,
     // ANZ <--
 ) {
@@ -627,9 +623,7 @@ private fun AnimeAndSourceTitlesLarge(
         verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
         // ANZ <--
     ) {
-        // ANZ -->
-        val (entry, ratio) = AnimeCover.getEntry(anime.id, usePanoramaOverride = usePanoramaCover)
-        // ANZ <--
+        val (entry, ratio) = AnimeCover.getEntry(anime.id)
         entry(
             modifier = Modifier
                 .width(if (entry == AnimeCover.Panorama) 200.dp else 160.dp)
@@ -643,9 +637,6 @@ private fun AnimeAndSourceTitlesLarge(
             onClick = onCoverClick,
             ratio = ratio,
             shouldExtractColor = true,
-            // ANZ -->
-            measureRatio = usePanoramaCover,
-            // ANZ <--
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -680,7 +671,6 @@ private fun AnimeAndSourceTitlesSmall(
     mergedSources: ImmutableList<eu.kanade.tachiyomi.source.Source>,
     isRefreshing: Boolean,
     // ANZ -->
-    usePanoramaCover: Boolean,
     topAlignCover: Boolean,
     // ANZ <--
 ) {
@@ -693,9 +683,7 @@ private fun AnimeAndSourceTitlesSmall(
         verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
         // ANZ <--
     ) {
-        // ANZ -->
-        val (entry, ratio) = AnimeCover.getEntry(anime.id, usePanoramaOverride = usePanoramaCover)
-        // ANZ <--
+        val (entry, ratio) = AnimeCover.getEntry(anime.id)
         entry(
             modifier = Modifier
                 .width(if (entry == AnimeCover.Panorama) 140.dp else 100.dp)
@@ -709,9 +697,6 @@ private fun AnimeAndSourceTitlesSmall(
             onClick = onCoverClick,
             ratio = ratio,
             shouldExtractColor = true,
-            // ANZ -->
-            measureRatio = usePanoramaCover,
-            // ANZ <--
         )
         Column(
             modifier = Modifier.weight(1f),
