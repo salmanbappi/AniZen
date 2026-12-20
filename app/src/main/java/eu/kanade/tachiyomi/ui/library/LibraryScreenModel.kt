@@ -18,6 +18,7 @@ import eu.kanade.core.util.fastPartition
 import eu.kanade.domain.anime.interactor.UpdateAnime
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.episode.interactor.SetSeenStatus
+import eu.kanade.domain.manga.interactor.GetSortTag
 import eu.kanade.domain.source.interactor.GetSourcesWithFavoriteCount
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.anime.DownloadAction
@@ -462,6 +463,9 @@ class LibraryScreenModel(
         loggedInTrackerIds: Set<Long>,
     ): AnimeLibraryMap {
         // ANZ -->
+        val listOfTags by lazy {
+            GetSortTag.mapSortTags(libraryPreferences.sortTagsForLibrary().get())
+        }
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { i1, i2 ->
             // Collator.PRIMARY is already case-insensitive; skip per-comparison lowercase() copies.
             i1.libraryAnime.anime.title.compareToWithCollator(i2.libraryAnime.anime.title)
@@ -534,6 +538,17 @@ class LibraryScreenModel(
                 LibrarySort.Type.Random -> {
                     error("Why Are We Still Here? Just To Suffer?")
                 }
+                // ANZ -->
+                LibrarySort.Type.TagList -> {
+                    val i1IndexOfTag = listOfTags.indexOfFirst {
+                        i1.libraryAnime.anime.genre?.contains(it) ?: false
+                    }
+                    val i2IndexOfTag = listOfTags.indexOfFirst {
+                        i2.libraryAnime.anime.genre?.contains(it) ?: false
+                    }
+                    i1IndexOfTag.compareTo(i2IndexOfTag)
+                }
+                // ANZ <--
                 else -> {
                     error("Why Are We Still Here? Just To Suffer?")
                 }

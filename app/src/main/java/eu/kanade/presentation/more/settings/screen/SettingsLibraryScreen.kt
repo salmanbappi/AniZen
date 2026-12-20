@@ -20,6 +20,7 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
+import eu.kanade.tachiyomi.ui.category.genre.SortTagScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -66,6 +67,9 @@ object SettingsLibraryScreen : SearchableSettings {
             getGlobalUpdateGroup(allAnimeCategories, libraryPreferences),
             getBehaviorGroup(libraryPreferences),
             getEpisodeSwipeActionsGroup(libraryPreferences),
+            // ANZ -->
+            getSortingCategory(LocalNavigator.currentOrThrow, libraryPreferences),
+            // ANZ <--
         )
     }
 
@@ -350,4 +354,26 @@ object SettingsLibraryScreen : SearchableSettings {
             ),
         )
     }
+
+    // ANZ -->
+    @Composable
+    private fun getSortingCategory(
+        navigator: Navigator,
+        libraryPreferences: LibraryPreferences,
+    ): Preference.PreferenceGroup {
+        val tagCount by libraryPreferences.sortTagsForLibrary().collectAsState()
+        return Preference.PreferenceGroup(
+            stringResource(SYMR.strings.pref_sorting_settings),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(SYMR.strings.pref_tag_sorting),
+                    subtitle = pluralStringResource(SYMR.plurals.pref_tag_sorting_desc, tagCount.size, tagCount.size),
+                    onClick = {
+                        navigator.push(SortTagScreen())
+                    },
+                ),
+            ),
+        )
+    }
+    // ANZ <--
 }

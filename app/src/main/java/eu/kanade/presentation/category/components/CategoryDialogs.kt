@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.core.preference.asToggleableState
 import eu.kanade.presentation.category.visualName
 import kotlinx.collections.immutable.ImmutableList
@@ -42,6 +43,11 @@ fun CategoryCreateDialog(
     onDismissRequest: () -> Unit,
     onCreate: (String) -> Unit,
     categories: ImmutableList<String>,
+    // ANZ -->
+    title: String = stringResource(MR.strings.action_add_category),
+    extraMessage: String? = null,
+    alreadyExistsError: StringResource = MR.strings.error_category_exists,
+    // ANZ <--
 ) {
     var name by remember { mutableStateOf("") }
 
@@ -67,28 +73,39 @@ fun CategoryCreateDialog(
             }
         },
         title = {
-            Text(text = stringResource(MR.strings.action_add_category))
+            // ANZ -->
+            Text(text = title)
+            // ANZ <--
         },
         text = {
-            OutlinedTextField(
-                modifier = Modifier
-                    .focusRequester(focusRequester),
-                value = name,
-                onValueChange = { name = it },
-                label = {
-                    Text(text = stringResource(MR.strings.name))
-                },
-                supportingText = {
-                    val msgRes = if (name.isNotEmpty() && nameAlreadyExists) {
-                        MR.strings.error_category_exists
-                    } else {
-                        MR.strings.information_required_plain
-                    }
-                    Text(text = stringResource(msgRes))
-                },
-                isError = name.isNotEmpty() && nameAlreadyExists,
-                singleLine = true,
-            )
+            // ANZ -->
+            Column {
+                extraMessage?.let { Text(it) }
+                // ANZ <--
+                OutlinedTextField(
+                    modifier = Modifier
+                        .focusRequester(focusRequester),
+                    value = name,
+                    onValueChange = { name = it },
+                    label = {
+                        Text(text = stringResource(MR.strings.name))
+                    },
+                    supportingText = {
+                        val msgRes = if (name.isNotEmpty() && nameAlreadyExists) {
+                            // ANZ -->
+                            alreadyExistsError
+                            // ANZ <--
+                        } else {
+                            MR.strings.information_required_plain
+                        }
+                        Text(text = stringResource(msgRes))
+                    },
+                    isError = name.isNotEmpty() && nameAlreadyExists,
+                    singleLine = true,
+                )
+                // ANZ -->
+            }
+            // ANZ <--
         },
     )
 
@@ -167,7 +184,11 @@ fun CategoryRenameDialog(
 fun CategoryDeleteDialog(
     onDismissRequest: () -> Unit,
     onDelete: () -> Unit,
-    category: String,
+    // ANZ -->
+    category: String = "",
+    title: String = stringResource(MR.strings.delete_category),
+    text: String = stringResource(MR.strings.delete_category_confirmation, category),
+    // ANZ <--
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -185,10 +206,14 @@ fun CategoryDeleteDialog(
             }
         },
         title = {
-            Text(text = stringResource(MR.strings.delete_category))
+            // ANZ -->
+            Text(text = title)
+            // ANZ <--
         },
         text = {
-            Text(text = stringResource(MR.strings.delete_category_confirmation, category))
+            // ANZ -->
+            Text(text = text)
+            // ANZ <--
         },
     )
 }
