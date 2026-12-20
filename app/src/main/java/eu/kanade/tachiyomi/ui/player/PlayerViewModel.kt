@@ -858,7 +858,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 it.copy(id = track.id, state = TrackState.Loaded)
             }
             if (tagIdx != null) {
-                selectSubById(track.id)
+                setSubTrackId(track.id)
                 hasLoadedSubs.update { _ -> true }
                 checkFileLoaded()
             } else {
@@ -891,7 +891,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 it.copy(id = track.id, state = TrackState.Loaded)
             }
             if (tagIdx != null) {
-                selectAudioById(track.id)
+                setAudioTrackId(track.id)
                 hasLoadedAudio.update { _ -> true }
                 checkFileLoaded()
             } else {
@@ -976,9 +976,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             hasLoadedSubs.update { _ -> true }
         } else if (preferredSubtitle != null) {
-            mpv.setPropertyBoolean("sid", false)
-            mpv.setPropertyBoolean("secondary-sid", false)
-            selectSub(preferredSubtitle)
+            selectSubInternal(preferredSubtitle, toggle = false)
         } else {
             hasLoadedSubs.update { _ -> true }
         }
@@ -997,8 +995,7 @@ class PlayerViewModel @JvmOverloads constructor(
         if (preferredAudioId != null && currentAid == preferredAudioId) {
             hasLoadedAudio.update { _ -> true }
         } else if (preferredAudio != null) {
-            mpv.setPropertyBoolean("aid", false)
-            selectAudio(preferredAudio)
+            selectAudioInternal(preferredAudio, toggle = false)
         } else {
             hasLoadedAudio.update { _ -> true }
         }
@@ -1033,6 +1030,13 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun selectSub(track: VideoTrack) {
+        // ANZ -->
+        selectSubInternal(track, toggle = true)
+        // ANZ <--
+    }
+
+    // ANZ -->
+    private fun selectSubInternal(track: VideoTrack, toggle: Boolean) {
         when (track) {
             is VideoTrack.External -> {
                 if (track.id == null) {
@@ -1050,18 +1054,34 @@ class PlayerViewModel @JvmOverloads constructor(
                 } else {
                     hasLoadedSubs.update { _ -> true }
                     checkFileLoaded()
-                    selectSubById(track.id)
+                    if (toggle) {
+                        selectSubById(track.id)
+                    } else {
+                        setSubTrackId(track.id)
+                    }
                 }
             }
             is VideoTrack.Internal -> {
                 hasLoadedSubs.update { _ -> true }
                 checkFileLoaded()
-                selectSubById(track.data.id)
+                if (toggle) {
+                    selectSubById(track.data.id)
+                } else {
+                    setSubTrackId(track.data.id)
+                }
             }
         }
     }
+    // ANZ <--
 
     fun selectAudio(track: VideoTrack) {
+        // ANZ -->
+        selectAudioInternal(track, toggle = true)
+        // ANZ <--
+    }
+
+    // ANZ -->
+    private fun selectAudioInternal(track: VideoTrack, toggle: Boolean) {
         when (track) {
             is VideoTrack.External -> {
                 if (track.id == null) {
@@ -1079,16 +1099,25 @@ class PlayerViewModel @JvmOverloads constructor(
                 } else {
                     hasLoadedAudio.update { _ -> true }
                     checkFileLoaded()
-                    selectAudioById(track.id)
+                    if (toggle) {
+                        selectAudioById(track.id)
+                    } else {
+                        setAudioTrackId(track.id)
+                    }
                 }
             }
             is VideoTrack.Internal -> {
                 hasLoadedAudio.update { _ -> true }
                 checkFileLoaded()
-                selectAudioById(track.data.id)
+                if (toggle) {
+                    selectAudioById(track.data.id)
+                } else {
+                    setAudioTrackId(track.data.id)
+                }
             }
         }
     }
+    // ANZ <--
 
     fun onTrackLoadedFailure(url: String) {
         val subtitleIdx = externalSubtitleTracks.value.indexOfFirst {
@@ -1157,6 +1186,23 @@ class PlayerViewModel @JvmOverloads constructor(
             it.first?.let { mpv.setPropertyInt("sid", it) } ?: mpv.setPropertyBoolean("sid", false)
         }
     }
+
+    // ANZ -->
+    private fun setSubTrackId(id: Int) {
+        mpv.setPropertyBoolean("secondary-sid", false)
+        mpv.setPropertyInt("sid", id)
+    }
+
+    private fun setAudioTrackId(id: Int) {
+        mpv.setPropertyInt("aid", id)
+    }
+
+    fun ensureTracksLoadedIfNeeded() {
+        if (hasLoadedTracks.value || !isMpvActive()) return
+        val liveTrackList = mpv.getPropertyNode("track-list") ?: return
+        onTrackListChanged(liveTrackList)
+    }
+    // ANZ <--
 
     private fun selectAudioById(id: Int) {
         // ANK: `force` was removed since we reset audio ID in `onTracksLoaded()`
@@ -2869,31 +2915,9 @@ class PlayerViewModel @JvmOverloads constructor(
         this.episodeId = switching.episodeId
 
         // ANZ -->
-        val currentTrackList = (mpv.getPropertyNode("track-list") ?: mpv.propFlow<MPVNode>("track-list").value)
-            ?.toObject<List<TrackNode>>(json)
-            .orEmpty()
-        val embeddedSubs = currentTrackList.filter { it.isSubtitle && it.external != true }
-        val embeddedAudio = currentTrackList.filter { it.isAudio && it.external != true }
-        val externalSubs = buildExternalTracks(
-            preload.video?.subtitleTracks.orEmpty(),
-            currentTrackList.filter { it.isSubtitle && it.external == true },
-        )
-        val externalAudio = buildExternalTracks(
-            preload.video?.audioTracks.orEmpty(),
-            currentTrackList.filter { it.isAudio && it.external == true },
-        )
-        _externalSubtitleTracks.update { _ -> externalSubs }
-        _externalAudioTracks.update { _ -> externalAudio }
-        if (currentTrackList.isNotEmpty()) {
-            selectPreferredTracks(
-                embeddedSubs = embeddedSubs,
-                externalSubs = externalSubs,
-                embeddedAudio = embeddedAudio,
-                externalAudio = externalAudio,
-            )
-        } else {
-            hasLoadedTracks.update { _ -> false }
-        }
+        // Reset track state so the incoming episode follows the same onTracksLoaded() contract
+        // as normal loadFile() instead of selecting against a stale outgoing track-list at START_FILE.
+        clearTracks()
         // ANZ <--
 
         viewModelScope.launchIO {
@@ -3121,7 +3145,8 @@ class PlayerViewModel @JvmOverloads constructor(
                             video = resolvedVideo,
                             source = source,
                             startSeconds = startMs / MS_PER_SECOND,
-                            sid = if (resolvedVideo.subtitleTracks.isNotEmpty()) "no" else "auto",
+                            sid = "no",
+                            aid = "no",
                         )
                         val resultNode = safeMpvCommandNode("loadfile", resolvedUrl, "append", "-1", appendOptions)
                         playlistEntryId = resultNode?.get("playlist_entry_id")?.asInt()?.takeIf { it > 0L }

@@ -1722,6 +1722,10 @@ class PlayerActivity : BaseActivity() {
             viewModel.restoreAspectRatio()
             updateDiscordRPC(exitingPlayer = false)
             // ANZ <--
+        } else {
+            // ANZ -->
+            viewModel.ensureTracksLoadedIfNeeded()
+            // ANZ <--
         }
 
         // aniSkip stuff
