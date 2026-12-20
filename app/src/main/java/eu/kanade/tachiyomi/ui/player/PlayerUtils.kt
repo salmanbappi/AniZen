@@ -144,6 +144,10 @@ internal fun buildAppendMpvOptions(
     startSeconds: Float,
     sid: String = "auto",
     aid: String = "auto",
+    alang: String? = null,
+    slang: String? = null,
+    preferredSubtitleUrl: String? = null,
+    preferredAudioUrl: String? = null,
 ): String {
     val options = mutableListOf<Pair<String, String>>()
     options += withDashDemuxerIfNeeded(resolvedUrl, video.mpvArgs)
@@ -165,17 +169,35 @@ internal fun buildAppendMpvOptions(
         }
     }
 
-    video.subtitleTracks.distinctBy { it.url }.forEach { sub ->
-        val subUrl = sub.url.toUri().resolveUri(context) ?: sub.url
+    val subtitlesToAppend = if (preferredSubtitleUrl != null) {
+        listOf(preferredSubtitleUrl)
+    } else {
+        video.subtitleTracks.distinctBy { it.url }.map { it.url }
+    }
+    subtitlesToAppend.forEach { rawUrl ->
+        val subUrl = rawUrl.toUri().resolveUri(context) ?: rawUrl
         if (subUrl.isNotBlank()) {
             options += "sub-files-append" to subUrl
         }
     }
-    video.audioTracks.distinctBy { it.url }.forEach { aud ->
-        val audUrl = aud.url.toUri().resolveUri(context) ?: aud.url
+
+    val audiosToAppend = if (preferredAudioUrl != null) {
+        listOf(preferredAudioUrl)
+    } else {
+        video.audioTracks.distinctBy { it.url }.map { it.url }
+    }
+    audiosToAppend.forEach { rawUrl ->
+        val audUrl = rawUrl.toUri().resolveUri(context) ?: rawUrl
         if (audUrl.isNotBlank()) {
             options += "audio-files-append" to audUrl
         }
+    }
+
+    if (!alang.isNullOrBlank()) {
+        options += "alang" to alang
+    }
+    if (!slang.isNullOrBlank()) {
+        options += "slang" to slang
     }
 
     options += "sid" to sid

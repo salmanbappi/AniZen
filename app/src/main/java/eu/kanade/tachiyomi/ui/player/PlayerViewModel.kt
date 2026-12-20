@@ -2785,6 +2785,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private var playlistNextFailedRecoveryUsed: Boolean = false
     private var pendingPreparedFileLoadedEntryId: Long? = null
+    private var pendingPostTransitionSwitching: EpisodeHandoff.Switching? = null
 
     private var preloadHttpServer: HttpServer? = null
     private var activePreloadHttpServer: HttpServer? = null
@@ -2845,6 +2846,7 @@ class PlayerViewModel @JvmOverloads constructor(
         _handoffState.value = EpisodeHandoff.Idle
         prefetchedEpisodeId = null
         pendingPreparedFileLoadedEntryId = null
+        pendingPostTransitionSwitching = null
         _nextEpisodeState.value = PreloadState.None
         stopPreloadHttpServer()
         if (clearMpvPlaylist && wasAppended) {
@@ -2870,9 +2872,13 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun onMpvPlaybackRestart() {
-        val switching = _handoffState.value as? EpisodeHandoff.Switching ?: return
+        val switching = (_handoffState.value as? EpisodeHandoff.Switching)
+            ?: pendingPostTransitionSwitching
+            ?: return
         commitSwitchingEpisode(switching)
         _handoffState.value = EpisodeHandoff.Idle
+        pendingPostTransitionSwitching = null
+        runPostTransitionWork(switching)
     }
 
     private fun commitSwitchingEpisode(switching: EpisodeHandoff.Switching) {
@@ -2916,12 +2922,64 @@ class PlayerViewModel @JvmOverloads constructor(
 
         // ANZ -->
         // Reset track state so the incoming episode follows the same onTracksLoaded() contract
-        // as normal loadFile() instead of selecting against a stale outgoing track-list at START_FILE.
+        // as normal loadFile() without selecting against a stale outgoing track-list at START_FILE.
+        // Heavy background work (remaining external tracks, thumbnails, remaining hosters) is
+        // deferred until playback restarts after the transition completes.
         clearTracks()
+        pendingPostTransitionSwitching = switching
         // ANZ <--
+    }
 
-        viewModelScope.launchIO {
-            preload.video?.let { loadThumbnails(it, source) }
+    // ANZ -->
+    private fun runPostTransitionWork(switching: EpisodeHandoff.Switching) {
+        val preload = switching.preload
+        val source = switching.source
+        val video = preload.video
+
+        if (video != null) {
+            viewModelScope.launchIO {
+                loadThumbnails(video, source)
+            }
+            viewModelScope.launchIO {
+                val liveExternalFilenames = mpv.getPropertyNode("track-list")
+                    ?.toObject<List<TrackNode>>(json)
+                    ?.filter { it.external == true }
+                    ?.mapNotNull { it.externalFilename }
+                    ?.toSet()
+                    .orEmpty()
+
+                val loadedSubUrls = externalSubtitleTracks.value
+                    .filter { it.id != null || it.state != TrackState.Idle }
+                    .mapTo(mutableSetOf()) { it.data.url }
+                video.subtitleTracks
+                    .distinctBy { it.url }
+                    .forEach { sub ->
+                        val subUrl = sub.url.toUri().resolveUri(context) ?: sub.url
+                        val alreadyPresent = sub.url in loadedSubUrls ||
+                            sub.url in liveExternalFilenames ||
+                            subUrl in liveExternalFilenames
+                        if (!alreadyPresent && subUrl.isNotBlank()) {
+                            // No TRACK_TITLE_TAG: matches 3e7418243d so onTrackAdded() marks it Loaded
+                            // via externalFilename without force-switching away from the active track.
+                            safeMpvCommand("sub-add", subUrl, "cached")
+                        }
+                    }
+
+                val loadedAudioUrls = externalAudioTracks.value
+                    .filter { it.id != null || it.state != TrackState.Idle }
+                    .mapTo(mutableSetOf()) { it.data.url }
+                video.audioTracks
+                    .distinctBy { it.url }
+                    .forEach { aud ->
+                        val audUrl = aud.url.toUri().resolveUri(context) ?: aud.url
+                        val alreadyPresent = aud.url in loadedAudioUrls ||
+                            aud.url in liveExternalFilenames ||
+                            audUrl in liveExternalFilenames
+                        if (!alreadyPresent && audUrl.isNotBlank()) {
+                            safeMpvCommand("audio-add", audUrl, "cached")
+                        }
+                    }
+            }
         }
 
         val states = preload.hosterStates
@@ -2943,6 +3001,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
         }
     }
+    // ANZ <--
 
     fun tryRecoverPlaylistNextError(playlistEntryId: Long? = null): Boolean {
         val state = _handoffState.value
@@ -2994,6 +3053,7 @@ class PlayerViewModel @JvmOverloads constructor(
         pendingPreloadForReplace = null
         prefetchedEpisodeId = null
         pendingPreparedFileLoadedEntryId = null
+        pendingPostTransitionSwitching = null
         _nextEpisodeState.value = PreloadState.None
         playlistNextFailedRecoveryUsed = false
 
@@ -3139,14 +3199,29 @@ class PlayerViewModel @JvmOverloads constructor(
                     val startMs = if (nextEpisode.seen && !preservePos) 0L else nextEpisode.last_second_seen
                     val resolvedUrl = resolvedVideo.videoUrl.toUri().resolveUri(context) ?: resolvedVideo.videoUrl
                     if (canAppendToMpv(resolvedVideo)) {
+                        val preferredExternalSub = resolvedVideo.subtitleTracks
+                            .distinctBy { it.url }
+                            .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { trackSelect.getPreferredTrackIndex(it, subtitle = true) as? VideoTrack.External }
+                        val preferredExternalAudio = resolvedVideo.audioTracks
+                            .distinctBy { it.url }
+                            .mapIndexed { idx, track -> VideoTrack.External(track, idx) }
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { trackSelect.getPreferredTrackIndex(it, subtitle = false) as? VideoTrack.External }
+
                         val appendOptions = buildAppendMpvOptions(
                             context = context,
                             resolvedUrl = resolvedUrl,
                             video = resolvedVideo,
                             source = source,
                             startSeconds = startMs / MS_PER_SECOND,
-                            sid = "no",
-                            aid = "no",
+                            sid = "auto",
+                            aid = "auto",
+                            alang = audioPreferences.preferredAudioLanguages().get().trim().takeIf { it.isNotEmpty() },
+                            slang = subtitlePreferences.preferredSubLanguages().get().trim().takeIf { it.isNotEmpty() },
+                            preferredSubtitleUrl = preferredExternalSub?.data?.url,
+                            preferredAudioUrl = preferredExternalAudio?.data?.url,
                         )
                         val resultNode = safeMpvCommandNode("loadfile", resolvedUrl, "append", "-1", appendOptions)
                         playlistEntryId = resultNode?.get("playlist_entry_id")?.asInt()?.takeIf { it > 0L }
