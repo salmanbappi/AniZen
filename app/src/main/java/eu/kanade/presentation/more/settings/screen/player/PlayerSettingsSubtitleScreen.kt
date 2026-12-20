@@ -48,6 +48,8 @@ object PlayerSettingsSubtitleScreen : SearchableSettings {
         val blacklist = subtitlePreferences.subtitleBlacklist()
         val disableAutoSubtitles = subtitlePreferences.disableAutoSubtitles()
         // ANZ -->
+        val blackBars = subtitlePreferences.subtitleBlackBars()
+        val systemFonts = subtitlePreferences.subtitleSystemFonts()
         val invalidLangFormat = stringResource(AMR.strings.pref_player_subtitle_invalid_lang)
         // ANZ <--
 
@@ -78,6 +80,17 @@ object PlayerSettingsSubtitleScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_player_subtitle_blacklist),
                 dialogSubtitle = stringResource(MR.strings.pref_player_subtitle_blacklist_info),
             ),
+            // ANZ -->
+            Preference.PreferenceItem.SwitchPreference(
+                pref = blackBars,
+                title = stringResource(AMR.strings.player_pref_subtitle_black_bars),
+                subtitle = stringResource(AMR.strings.player_pref_subtitle_black_bars_summary),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                pref = systemFonts,
+                title = stringResource(AMR.strings.player_pref_subtitle_system_fonts),
+            ),
+            // ANZ <--
         )
     }
 }

@@ -38,7 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.yubyf.truetypeparser.TTFFile
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.player.components.ExpandableCard
@@ -61,9 +60,7 @@ import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitleJustification
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.MPV
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.collections.immutable.persistentListOf
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.BorderColor
 import mihon.icons.materialsymbols.rounded.BorderStyle
@@ -74,7 +71,6 @@ import mihon.icons.materialsymbols.rounded.FormatColorText
 import mihon.icons.materialsymbols.rounded.FormatItalic
 import mihon.icons.materialsymbols.rounded.FormatSize
 import tachiyomi.core.common.preference.deleteAndGet
-import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -89,34 +85,19 @@ fun SubtitleSettingsTypographyCard(
     mpv: MPV? = (LocalContext.current as? PlayerActivity)?.viewModel?.mpv,
 ) {
     val preferences = remember { Injekt.get<SubtitlePreferences>() }
-    val storageManager = remember { Injekt.get<StorageManager>() }
+    val viewModel = (LocalContext.current as? PlayerActivity)?.viewModel
     var isExpanded by remember { mutableStateOf(true) }
 
-    val fontsDir = storageManager.getFontsDirectory()
-    val fonts by remember { mutableStateOf(mutableListOf(preferences.subtitleFont().defaultValue())) }
-    var fontsLoadingIndicator: (@Composable () -> Unit)? by remember {
-        val indicator: (@Composable () -> Unit) = {
-            CircularProgressIndicator(Modifier.size(32.dp))
-        }
-        mutableStateOf(indicator)
+    val defaultFonts = remember { persistentListOf(preferences.subtitleFont().defaultValue()) }
+    val fonts by if (viewModel != null) {
+        viewModel.fontList.collectAsState()
+    } else {
+        remember { mutableStateOf(defaultFonts) }
     }
-    LaunchedEffect(Unit) {
-        if (fontsDir == null) {
-            fontsLoadingIndicator = null
-            return@LaunchedEffect
-        }
-        withContext(Dispatchers.IO) {
-            fontsDir.listFiles()?.filter { file ->
-                file.name?.lowercase()?.matches(FONT_EXTENSION_REGEX) == true
-            }?.mapNotNull {
-                runCatching { TTFFile.open(it.openInputStream()).families.values.first() }.getOrNull()
-            }?.let {
-                fonts.addAll(
-                    it.distinct(),
-                )
-            }
-            fontsLoadingIndicator = null
-        }
+    val fontsLoadingIndicator: (@Composable () -> Unit)? = if (fonts.isEmpty()) {
+        { CircularProgressIndicator(Modifier.size(32.dp)) }
+    } else {
+        null
     }
 
     ExpandableCard(
@@ -251,7 +232,9 @@ fun SubtitleSettingsTypographyCard(
                 )
                 ExposedTextDropDownMenu(
                     selectedValue = font,
-                    options = fonts.toImmutableList(),
+                    // ANZ -->
+                    options = fonts,
+                    // ANZ <--
                     label = stringResource(MR.strings.player_sheets_sub_typography_font),
                     onValueChangedEvent = {
                         font = it
@@ -364,8 +347,6 @@ fun SubtitleSettingsTypographyCard(
         }
     }
 }
-
-private val FONT_EXTENSION_REGEX = Regex(""".*\.[ot]tf${'$'}""")
 
 // ANZ -->
 fun resetTypography(mpv: MPV?, preferences: SubtitlePreferences) {

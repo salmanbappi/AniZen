@@ -343,4 +343,7 @@
     <string name="pref_player_subtitle_invalid_lang">Invalid code: \"%s\"</string>
     <string name="player_sheets_chapter_title_substitute_audio">Audio #%d</string>
     <string name="player_sheets_chapter_title_substitute_subtitle">Subtitle #%d</string>
+    <string name="player_pref_subtitle_black_bars">Render on black bars</string>
+    <string name="player_pref_subtitle_black_bars_summary">Display subtitles on black bars when available</string>
+    <string name="player_pref_subtitle_system_fonts">Include system fonts</string>
 </resources>
