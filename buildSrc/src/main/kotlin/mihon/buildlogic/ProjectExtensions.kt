@@ -14,7 +14,6 @@ import org.gradle.kotlin.dsl.provideDelegate
 import org.gradle.kotlin.dsl.the
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
-import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.io.File
 
@@ -23,25 +22,27 @@ val Project.compose get() = the<LibrariesForCompose>()
 val Project.kotlinx get() = the<LibrariesForKotlinx>()
 val Project.libs get() = the<LibrariesForLibs>()
 
-internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, *, *, *>) {
+// ANZ -->
+internal fun Project.configureAndroid(commonExtension: CommonExtension) {
     commonExtension.apply {
-        compileSdk = AndroidConfig.COMPILE_SDK
-        buildToolsVersion = AndroidConfig.BUILD_TOOLS
-
-        defaultConfig {
-            minSdk = AndroidConfig.MIN_SDK
-            ndk {
-                version = AndroidConfig.NDK
+        compileSdk {
+            version = release(AndroidConfig.COMPILE_SDK) {
+                minorApiLevel = AndroidConfig.COMPILE_SDK_MINOR
             }
         }
 
-        compileOptions {
+        defaultConfig.apply {
+            minSdk = AndroidConfig.MIN_SDK
+            ndkVersion = AndroidConfig.NDK
+        }
+
+        compileOptions.apply {
             sourceCompatibility = AndroidConfig.JavaVersion
             targetCompatibility = AndroidConfig.JavaVersion
             isCoreLibraryDesugaringEnabled = true
         }
 
-        buildTypes {
+        buildTypes.apply {
             maybeCreate("debug").apply {
                 matchingFallbacks += listOf("debug", "release")
             }
@@ -56,12 +57,15 @@ internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, 
             }
         }
     }
+// ANZ <--
 
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(AndroidConfig.JvmTarget)
             freeCompilerArgs.addAll(
-                "-Xcontext-parameters",
+                // ANZ -->
+                // -Xcontext-parameters is enabled by default in Kotlin 2.5.0
+                // ANZ <--
                 "-opt-in=kotlin.RequiresOptIn",
             )
 
@@ -78,11 +82,12 @@ internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, 
     }
 }
 
-internal fun Project.configureCompose(commonExtension: CommonExtension<*, *, *, *, *, *>) {
+// ANZ -->
+internal fun Project.configureCompose(commonExtension: CommonExtension) {
     pluginManager.apply(kotlinx.plugins.compose.compiler.get().pluginId)
 
     commonExtension.apply {
-        buildFeatures {
+        buildFeatures.apply {
             compose = true
         }
 
@@ -90,10 +95,11 @@ internal fun Project.configureCompose(commonExtension: CommonExtension<*, *, *, 
             "implementation"(platform(compose.bom))
         }
     }
+// ANZ <--
 
     extensions.configure<ComposeCompilerGradlePluginExtension> {
         // ANZ -->
-        featureFlags.add(ComposeFeatureFlag.OptimizeNonSkippingGroups)
+        // OptimizeNonSkippingGroups is enabled by default in Kotlin 2.5.0+
         // ANZ <--
 
         val enableMetrics = project.providers.gradleProperty("enableComposeCompilerMetrics").orNull.toBoolean()

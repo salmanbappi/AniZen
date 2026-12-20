@@ -7,7 +7,6 @@ import java.util.Properties
 plugins {
     id("mihon.android.application")
     id("mihon.android.application.compose")
-    id("com.github.zellius.shortcut-helper")
     kotlin("plugin.parcelize")
     kotlin("plugin.serialization")
     alias(libs.plugins.aboutLibraries)
@@ -21,7 +20,9 @@ if (Config.includeTelemetry && file("google-services.json").exists()) {
     }
 }
 
-shortcutHelper.setFilePath("./shortcuts.xml")
+// ANZ -->
+// App shortcuts XML is generated per variant in androidComponents.onVariants below
+// ANZ <--
 
 android {
     namespace = "eu.kanade.tachiyomi"
@@ -45,7 +46,13 @@ android {
         }
     }
 
-    compileSdk = 36
+    // ANZ -->
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+    // ANZ <--
 
     defaultConfig {
         applicationId = "app.anizen"
@@ -235,20 +242,17 @@ android {
         checkReleaseBuilds = false
     }
 
-    applicationVariants.all {
-        if (buildType.name == "preview") {
-            outputs.all {
-                val output = this as? com.android.build.gradle.api.ApkVariantOutput
-                output?.versionNameOverride = "r-${getCommitCount()}"
-            }
-        }
-    }
+    // ANZ -->
+    // versionNameOverride for preview builds is configured via androidComponents.onVariants below
+    // ANZ <--
 }
 
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll(
-            "-P=plugin:androidx.compose.compiler.plugins.kotlin:strongSkipping=true",
+            // ANZ -->
+            // strongSkipping is enabled by default and removed as a plugin option in Kotlin 2.5.0
+            // ANZ <--
             "-opt-in=androidx.compose.animation.ExperimentalAnimationApi",
             "-opt-in=androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi",
             "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
@@ -451,7 +455,53 @@ dependencies {
     implementation(aniyomilibs.nanohttpd)
 }
 
+// ANZ -->
+abstract class GenerateShortcutsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val shortcutsFile: RegularFileProperty
+
+    @get:Input
+    abstract val targetPackage: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val pkg = targetPackage.get()
+        val content = shortcutsFile.get().asFile.readText()
+            .replace(
+                "<intent\n",
+                "<intent\n            android:targetPackage=\"$pkg\"\n",
+            )
+            .replace(
+                "<intent\r\n",
+                "<intent\r\n            android:targetPackage=\"$pkg\"\r\n",
+            )
+        outputDir.get().asFile.resolve("xml/shortcuts.xml").apply {
+            parentFile.mkdirs()
+            writeText(content)
+        }
+    }
+}
+
 androidComponents {
+    onVariants { variant ->
+        val resSource = variant.sources.res ?: return@onVariants
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val task = tasks.register<GenerateShortcutsTask>("generate${variantName}Shortcuts") {
+            shortcutsFile.set(layout.projectDirectory.file("shortcuts.xml"))
+            targetPackage.set(variant.applicationId)
+        }
+        resSource.addGeneratedSourceDirectory(task) { it.outputDir }
+    }
+    onVariants(selector().withBuildType("preview")) { variant ->
+        variant.outputs.forEach { output ->
+            output.versionName.set("r-${getCommitCount()}")
+        }
+    }
+    // ANZ <--
     onVariants(selector().withFlavor("default" to "standard")) {
         // Only excluding in standard flavor because this breaks
         // Layout Inspector's Compose tree

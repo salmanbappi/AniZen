@@ -20,6 +20,7 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
+import eu.kanade.tachiyomi.ui.category.genre.SortTagScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -36,8 +37,11 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.ANIME_OUTSI
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_CHARGING
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_NETWORK_NOT_METERED
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_ONLY_ON_WIFI
+import tachiyomi.domain.library.service.LibraryPreferences.Companion.MARK_DUPLICATE_EPISODE_SEEN_EXISTING
+import tachiyomi.domain.library.service.LibraryPreferences.Companion.MARK_DUPLICATE_EPISODE_SEEN_NEW
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -64,8 +68,12 @@ object SettingsLibraryScreen : SearchableSettings {
                 libraryPreferences,
             ),
             getGlobalUpdateGroup(allAnimeCategories, libraryPreferences),
-            getBehaviorGroup(libraryPreferences),
-            getEpisodeSwipeActionsGroup(libraryPreferences),
+            // ANZ -->
+            getSeasonBehaviorGroup(libraryPreferences),
+            getLibraryBehaviorGroup(libraryPreferences),
+            getEpisodeBehaviorGroup(libraryPreferences),
+            getSortingCategory(LocalNavigator.currentOrThrow, libraryPreferences),
+            // ANZ <--
         )
     }
 
@@ -248,54 +256,38 @@ object SettingsLibraryScreen : SearchableSettings {
                 // KMK -->
                 Preference.PreferenceItem.SwitchPreference(
                     pref = libraryPreferences.showUpdatingProgressBanner(),
-                    title = stringResource(MR.strings.pref_show_updating_progress_banner),
+                    // ANZ -->
+                    title = stringResource(KMR.strings.pref_show_updating_progress_banner),
+                    // ANZ <--
                 ),
                 // KMK <--
             ),
         )
     }
 
+    // ANZ -->
     @Composable
-    private fun getBehaviorGroup(
+    private fun getSeasonBehaviorGroup(
         libraryPreferences: LibraryPreferences,
     ): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_behavior),
+            title = stringResource(AMR.strings.pref_library_season),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.showEmptyCategoriesSearch(),
-                    title = stringResource(MR.strings.pref_show_empty_categories_search),
+                    pref = libraryPreferences.updateSeasonOnRefresh(),
+                    title = stringResource(AMR.strings.pref_update_seasons_refresh),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.syncOnAdd(),
-                    title = stringResource(MR.strings.pref_sync_manga_on_add),
-                    subtitle = stringResource(MR.strings.pref_sync_manga_on_add_description),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.showEpisodeSummary(),
-                    title = stringResource(MR.strings.pref_show_episode_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.showEpisodeThumbnail(),
-                    title = stringResource(MR.strings.pref_show_episode_thumbnail),
-                ),
-                // SY -->
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.skipDupeEpisodes(),
-                    title = stringResource(AMR.strings.pref_skip_dupe_episodes),
-                ),
-                // SY <--
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = libraryPreferences.hideMissingEpisodes(),
-                    title = stringResource(MR.strings.pref_hide_missing_episodes),
+                    pref = libraryPreferences.updateSeasonOnLibraryUpdate(),
+                    title = stringResource(AMR.strings.pref_update_seasons_update),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     pref = libraryPreferences.seasonGroupingMode(),
-                    title = "Season grouping",
+                    title = stringResource(AMR.strings.pref_season_grouping),
                     entries = persistentMapOf(
-                        LibraryPreferences.SeasonGrouping.Disabled to "Disabled",
-                        LibraryPreferences.SeasonGrouping.Headers to "Headers",
-                        LibraryPreferences.SeasonGrouping.Tabs to "Tabs",
+                        LibraryPreferences.SeasonGrouping.Disabled to stringResource(MR.strings.disabled),
+                        LibraryPreferences.SeasonGrouping.Headers to stringResource(AMR.strings.pref_season_grouping_headers),
+                        LibraryPreferences.SeasonGrouping.Tabs to stringResource(AMR.strings.pref_season_grouping_tabs),
                     ),
                 ),
             ),
@@ -303,11 +295,31 @@ object SettingsLibraryScreen : SearchableSettings {
     }
 
     @Composable
-    private fun getEpisodeSwipeActionsGroup(
+    private fun getLibraryBehaviorGroup(
         libraryPreferences: LibraryPreferences,
     ): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_episode_swipe),
+            title = stringResource(AMR.strings.pref_library_behavior),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = libraryPreferences.syncOnAdd(),
+                    title = stringResource(AMR.strings.pref_sync_anime_on_add),
+                    subtitle = stringResource(AMR.strings.pref_sync_anime_on_add_description),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = libraryPreferences.showEmptyCategoriesSearch(),
+                    title = stringResource(KMR.strings.pref_show_empty_categories_search),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getEpisodeBehaviorGroup(
+        libraryPreferences: LibraryPreferences,
+    ): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(AMR.strings.pref_episode_behavior),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.ListPreference(
                     pref = libraryPreferences.swipeEpisodeStartAction(),
@@ -347,7 +359,44 @@ object SettingsLibraryScreen : SearchableSettings {
                             stringResource(MR.strings.action_download),
                     ),
                 ),
+                Preference.PreferenceItem.MultiSelectListPreference(
+                    pref = libraryPreferences.markDuplicateSeenEpisodeAsSeen(),
+                    entries = persistentMapOf(
+                        MARK_DUPLICATE_EPISODE_SEEN_EXISTING to
+                            stringResource(AMR.strings.pref_mark_duplicate_seen_episode_seen_existing),
+                        MARK_DUPLICATE_EPISODE_SEEN_NEW to
+                            stringResource(AMR.strings.pref_mark_duplicate_seen_episode_seen_new),
+                    ),
+                    title = stringResource(AMR.strings.pref_mark_duplicate_seen_episode_seen),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = libraryPreferences.hideMissingEpisodes(),
+                    title = stringResource(MR.strings.pref_hide_missing_episodes),
+                ),
             ),
         )
     }
+    // ANZ <--
+
+    // ANZ -->
+    @Composable
+    private fun getSortingCategory(
+        navigator: Navigator,
+        libraryPreferences: LibraryPreferences,
+    ): Preference.PreferenceGroup {
+        val tagCount by libraryPreferences.sortTagsForLibrary().collectAsState()
+        return Preference.PreferenceGroup(
+            stringResource(SYMR.strings.pref_sorting_settings),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(SYMR.strings.pref_tag_sorting),
+                    subtitle = pluralStringResource(SYMR.plurals.pref_tag_sorting_desc, tagCount.size, tagCount.size),
+                    onClick = {
+                        navigator.push(SortTagScreen())
+                    },
+                ),
+            ),
+        )
+    }
+    // ANZ <--
 }

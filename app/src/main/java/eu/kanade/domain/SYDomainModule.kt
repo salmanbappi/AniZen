@@ -1,6 +1,10 @@
 package eu.kanade.domain
 
 import android.app.Application
+import eu.kanade.domain.manga.interactor.CreateSortTag
+import eu.kanade.domain.manga.interactor.DeleteSortTag
+import eu.kanade.domain.manga.interactor.GetSortTag
+import eu.kanade.domain.manga.interactor.ReorderSortTag
 import eu.kanade.tachiyomi.ui.browse.source.browse.FilterSerializer
 import tachiyomi.data.anime.AnimeMergeRepositoryImpl
 import tachiyomi.data.anime.CustomAnimeRepositoryImpl
@@ -73,10 +77,12 @@ class SYDomainModule : InjektModule {
 //        addFactory { CreateSourceCategory(get()) }
 //        addFactory { RenameSourceCategory(get(), get()) }
 //        addFactory { DeleteSourceCategory(get()) }
-//        addFactory { GetSortTag(get()) }
-//        addFactory { CreateSortTag(get(), get()) }
-//        addFactory { DeleteSortTag(get(), get()) }
-//        addFactory { ReorderSortTag(get(), get()) }
+        // ANZ -->
+        addFactory { GetSortTag(get()) }
+        addFactory { CreateSortTag(get(), get()) }
+        addFactory { DeleteSortTag(get(), get()) }
+        addFactory { ReorderSortTag(get(), get()) }
+        // ANZ <--
 //        addFactory { GetPagePreviews(get(), get()) }
 //        addFactory { SearchEngine() }
 //        addFactory { IsTrackUnfollowed() }

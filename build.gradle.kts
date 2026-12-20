@@ -1,6 +1,8 @@
 buildscript {
     dependencies {
-        classpath(libs.android.shortcut.gradle)
+        // ANZ -->
+        // android-shortcut-gradle-plugin removed for AGP 9 compatibility (replaced by task in :app)
+        // ANZ <--
         classpath(sylibs.gradleversionsx)
     }
 }

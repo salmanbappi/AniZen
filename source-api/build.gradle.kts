@@ -1,11 +1,19 @@
+// ANZ -->
 plugins {
-    id("mihon.library")
-    kotlin("multiplatform")
+    id("mihon.kmp.library")
     kotlin("plugin.serialization")
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "eu.kanade.tachiyomi.source"
+        withHostTest { }
+        optimization {
+            consumerKeepRules.publish = true
+            consumerKeepRules.files.add(file("consumer-proguard.pro"))
+        }
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -42,11 +50,4 @@ kotlin {
         )
     }
 }
-
-android {
-    namespace = "eu.kanade.tachiyomi.source"
-
-    defaultConfig {
-        consumerProguardFile("consumer-proguard.pro")
-    }
-}
+// ANZ <--

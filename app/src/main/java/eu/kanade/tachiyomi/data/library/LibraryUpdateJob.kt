@@ -264,7 +264,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             // SY <--
         }
 
-        val includeSeasonsGlobal = libraryPreferences.useHierarchicalSeasons().get()
+        // ANZ -->
+        val includeSeasonsGlobal = libraryPreferences.updateSeasonOnLibraryUpdate().get()
+        // ANZ <--
 
         val lastToUpdateWithSeasons = listToUpdate.flatMap { libAnime ->
             when (libAnime.anime.fetchType) {

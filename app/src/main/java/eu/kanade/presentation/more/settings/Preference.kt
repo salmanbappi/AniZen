@@ -219,6 +219,10 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (newValue: String) -> Boolean = { true },
+            // ANZ -->
+            val validate: (String) -> Boolean = { true },
+            val errorMessage: ((String) -> String)? = null,
+            // ANZ <--
         ) : PreferenceItem<String>()
 
         /**

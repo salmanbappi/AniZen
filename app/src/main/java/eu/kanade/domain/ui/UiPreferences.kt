@@ -1,5 +1,6 @@
 package eu.kanade.domain.ui
 
+import com.materialkolor.PaletteStyle
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.NavBehavior
 import eu.kanade.domain.ui.model.NavConfig
@@ -39,7 +40,11 @@ class UiPreferences(
         },
     )
 
-    fun colorTheme() = preferenceStore.getInt("pref_color_theme", 0)
+    // ANZ -->
+    fun colorTheme() = preferenceStore.getInt("pref_color_theme", 0xFFDF0090.toInt())
+
+    fun customThemeStyle() = preferenceStore.getEnum("pref_custom_theme_style_key", PaletteStyle.Fidelity)
+    // ANZ <--
 
     fun themeDarkAmoled() = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
@@ -180,6 +185,12 @@ class UiPreferences(
     fun bottomBarLabels() = preferenceStore.getBoolean("pref_show_bottom_bar_labels", true)
 
     fun dynamicAnimeTheme() = preferenceStore.getBoolean("pref_dynamic_manga_theme", true)
+
+    // ANZ -->
+    fun themeCoverBasedStyle() = preferenceStore.getEnum("pref_theme_cover_based_style_key", PaletteStyle.Vibrant)
+
+    fun topAlignCover() = preferenceStore.getBoolean("top_align_cover", false)
+    // ANZ <--
 
     fun dynamicPlayerTheme() = preferenceStore.getBoolean("pref_dynamic_player_theme", true)
 

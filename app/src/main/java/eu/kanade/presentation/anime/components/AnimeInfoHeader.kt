@@ -291,6 +291,9 @@ fun AnimeInfoBox(
         // ANZ <--
 
         // Anime & source info
+        // ANZ -->
+        val topAlignCover by uiPreferences.topAlignCover().collectAsState()
+        // ANZ <--
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
             if (!isTabletUi) {
                 AnimeAndSourceTitlesSmall(
@@ -303,6 +306,9 @@ fun AnimeInfoBox(
                     doSearch = doSearch,
                     mergedSources = mergedSources,
                     isRefreshing = isRefreshing,
+                    // ANZ -->
+                    topAlignCover = topAlignCover,
+                    // ANZ <--
                 )
             } else {
                 AnimeAndSourceTitlesLarge(
@@ -315,6 +321,9 @@ fun AnimeInfoBox(
                     doSearch = doSearch,
                     mergedSources = mergedSources,
                     isRefreshing = isRefreshing,
+                    // ANZ -->
+                    topAlignCover = topAlignCover,
+                    // ANZ <--
                 )
             }
         }
@@ -601,13 +610,18 @@ private fun AnimeAndSourceTitlesLarge(
     doSearch: (query: String, global: Boolean) -> Unit,
     mergedSources: ImmutableList<eu.kanade.tachiyomi.source.Source>,
     isRefreshing: Boolean,
+    // ANZ -->
+    topAlignCover: Boolean,
+    // ANZ <--
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // ANZ -->
+        verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
+        // ANZ <--
     ) {
         val (entry, ratio) = AnimeCover.getEntry(anime.id)
         entry(
@@ -656,13 +670,18 @@ private fun AnimeAndSourceTitlesSmall(
     doSearch: (query: String, global: Boolean) -> Unit,
     mergedSources: ImmutableList<eu.kanade.tachiyomi.source.Source>,
     isRefreshing: Boolean,
+    // ANZ -->
+    topAlignCover: Boolean,
+    // ANZ <--
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // ANZ -->
+        verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
+        // ANZ <--
     ) {
         val (entry, ratio) = AnimeCover.getEntry(anime.id)
         entry(

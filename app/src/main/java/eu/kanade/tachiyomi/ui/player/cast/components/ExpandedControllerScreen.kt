@@ -37,11 +37,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -298,10 +300,17 @@ fun ExpandedControllerScreen(
                                 .height(36.dp),
                             contentAlignment = Alignment.Center,
                         ) {
+                            // ANZ -->
+                            val sliderState = key(duration) {
+                                rememberSliderState(
+                                    value = currentPosition.toFloat(),
+                                    trackRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                                )
+                            }
+                            sliderState.value = currentPosition.toFloat()
                             Slider(
-                                value = currentPosition.toFloat(),
+                                state = sliderState,
                                 onValueChange = { client?.seek(it.toLong()) },
-                                valueRange = 0f..duration.toFloat(),
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
@@ -330,6 +339,7 @@ fun ExpandedControllerScreen(
                                     )
                                 },
                             )
+                            // ANZ <--
                         }
                     }
                     Row(

@@ -14,9 +14,13 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import logcat.LogPriority
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.util.lang.launchNonCancellable
+import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.model.Anime
+import tachiyomi.domain.anime.model.toSAnime
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
@@ -104,7 +108,29 @@ class BulkFavoriteScreenModel(
 
                 setAnimeCategories.await(anime.id, categoryIds)
                 if (!anime.favorite) {
+                    // ANZ -->
+                    setAnimeDefaultEpisodeFlags.await(anime)
+                    // ANZ <--
                     updateAnime.awaitUpdateFavorite(anime.id, true)
+                    // ANZ -->
+                    if (libraryPreferences.syncOnAdd().get()) {
+                        withIOContext {
+                            try {
+                                val source = sourceManager.getOrStub(anime.source)
+                                val update = source.getAnimeEpisodeUpdate(
+                                    anime = anime.toSAnime(),
+                                    episodes = emptyList(),
+                                    fetchDetails = true,
+                                    fetchEpisodes = true,
+                                )
+                                updateAnime.awaitUpdateFromSource(anime, update.anime, false, coverCache)
+                                syncEpisodesWithSource.await(update.episodes, anime, source, false)
+                            } catch (e: Exception) {
+                                logcat(LogPriority.ERROR, e)
+                            }
+                        }
+                    }
+                    // ANZ <--
                 }
             }
             stopRunning()

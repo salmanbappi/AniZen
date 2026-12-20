@@ -42,6 +42,7 @@ import kotlinx.collections.immutable.ImmutableList
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -133,6 +134,16 @@ fun getTrackTitle(videoTrack: VideoTrack): String {
                     track.id,
                     track.lang,
                 )
+                // ANZ -->
+                track.isSubtitle -> stringResource(
+                    AMR.strings.player_sheets_chapter_title_substitute_subtitle,
+                    track.id,
+                )
+                track.isAudio -> stringResource(
+                    AMR.strings.player_sheets_chapter_title_substitute_audio,
+                    track.id,
+                )
+                // ANZ <--
                 else -> track.id.toString()
             }
         }

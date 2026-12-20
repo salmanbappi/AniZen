@@ -8,9 +8,6 @@ import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import tachiyomi.data.CreditListColumnAdapter
 import tachiyomi.data.DatabaseHandler
-import tachiyomi.data.FetchTypeColumnAdapter
-import tachiyomi.data.JsonObjectColumnAdapter
-import tachiyomi.data.UpdateStrategyColumnAdapter
 import tachiyomi.domain.anime.interactor.FetchInterval
 import tachiyomi.domain.anime.interactor.GetAnime
 import tachiyomi.domain.anime.interactor.GetAnimeByUrlAndSourceId
@@ -137,7 +134,9 @@ class AnimeRestorer(
                 artist = anime.artist,
                 author = anime.author,
                 description = anime.description,
-                genre = anime.genre?.joinToString(separator = ", "),
+                // ANZ -->
+                genre = anime.genre,
+                // ANZ <--
                 title = anime.title,
                 status = anime.status,
                 thumbnailUrl = anime.thumbnailUrl,
@@ -150,10 +149,14 @@ class AnimeRestorer(
                 episodeFlags = anime.episodeFlags,
                 coverLastModified = anime.coverLastModified,
                 dateAdded = anime.dateAdded,
-                updateStrategy = UpdateStrategyColumnAdapter.encode(anime.updateStrategy),
+                // ANZ -->
+                updateStrategy = anime.updateStrategy,
+                // ANZ <--
                 version = anime.version,
                 isSyncing = 1L,
-                fetchType = FetchTypeColumnAdapter.encode(anime.fetchType),
+                // ANZ -->
+                fetchType = anime.fetchType,
+                // ANZ <--
                 parentId = anime.parentId,
                 seasonFlags = anime.seasonFlags,
                 seasonNumber = anime.seasonNumber,
@@ -163,7 +166,7 @@ class AnimeRestorer(
                 castMembers = anime.cast?.let(CreditListColumnAdapter::encode),
                 animeId = anime.id,
                 // ANZ -->
-                memo = JsonObjectColumnAdapter.encode(anime.memo),
+                memo = anime.memo,
                 // ANZ <--
             )
         }
@@ -293,7 +296,7 @@ class AnimeRestorer(
                     version = episode.version,
                     isSyncing = 0L,
                     // ANZ -->
-                    memo = JsonObjectColumnAdapter.encode(episode.memo),
+                    memo = episode.memo,
                     // ANZ <--
                 )
             }

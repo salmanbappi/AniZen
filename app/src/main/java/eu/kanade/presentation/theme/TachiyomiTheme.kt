@@ -3,15 +3,18 @@ package eu.kanade.presentation.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
+import eu.kanade.presentation.theme.colorscheme.CatppuccinColorScheme
 import eu.kanade.presentation.theme.colorscheme.CloudflareColorScheme
 import eu.kanade.presentation.theme.colorscheme.CottoncandyColorScheme
 import eu.kanade.presentation.theme.colorscheme.CustomColorScheme
@@ -31,6 +34,7 @@ import eu.kanade.presentation.theme.colorscheme.TaisonColorScheme
 import eu.kanade.presentation.theme.colorscheme.TakoColorScheme
 import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
+import eu.kanade.presentation.theme.colorscheme.TokyoNightColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import tachiyomi.presentation.core.util.collectAsState
@@ -60,22 +64,26 @@ fun TachiyomiPreviewTheme(
     content: @Composable () -> Unit,
 ) = BaseTachiyomiTheme(appTheme, isAmoled, content)
 
+// ANZ -->
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+// ANZ <--
 @Composable
 private fun BaseTachiyomiTheme(
     appTheme: AppTheme,
     isAmoled: Boolean,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
+    // ANZ -->
+    MaterialExpressiveTheme(
         colorScheme = getThemeColorScheme(appTheme, isAmoled),
         shapes = TachiyomiShapes,
         typography = TachiyomiTypography,
         content = content,
     )
+    // ANZ <--
 }
 
 @Composable
-@ReadOnlyComposable
 private fun getThemeColorScheme(
     appTheme: AppTheme,
     isAmoled: Boolean,
@@ -84,7 +92,14 @@ private fun getThemeColorScheme(
     val colorScheme = if (appTheme == AppTheme.MONET) {
         MonetColorScheme(LocalContext.current)
     } else if (appTheme == AppTheme.CUSTOM) {
-        CustomColorScheme(uiPreferences)
+        // ANZ -->
+        val customColor by uiPreferences.colorTheme().collectAsState()
+        val customThemeStyle by uiPreferences.customThemeStyle().collectAsState()
+        CustomColorScheme(
+            seed = Color(customColor),
+            style = customThemeStyle,
+        )
+        // ANZ <--
     } else {
         colorSchemes.getOrDefault(appTheme, TachiyomiColorScheme)
     }
@@ -112,6 +127,9 @@ val playerRippleConfiguration
 
 private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.DEFAULT to TachiyomiColorScheme,
+    // ANZ -->
+    AppTheme.CATPPUCCIN to CatppuccinColorScheme,
+    // ANZ <--
     AppTheme.CLOUDFLARE to CloudflareColorScheme,
     AppTheme.COTTONCANDY to CottoncandyColorScheme,
     AppTheme.DOOM to DoomColorScheme,
@@ -129,6 +147,7 @@ private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.YINYANG to YinYangColorScheme,
     AppTheme.YOTSUBA to YotsubaColorScheme,
     // ANZ -->
+    AppTheme.TOKYONIGHT to TokyoNightColorScheme,
     AppTheme.TAISON to TaisonColorScheme,
     AppTheme.GOLDEN to TaisonColorScheme,
     // ANZ <--

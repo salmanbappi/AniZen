@@ -17,6 +17,7 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.anime.interactor.UpdateAnime
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.episode.interactor.SyncEpisodesWithSource
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.interactor.ToggleIncognito
 import eu.kanade.domain.source.service.SourcePreferences
@@ -51,15 +52,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import logcat.LogPriority
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.interactor.GetAnime
 import tachiyomi.domain.anime.interactor.GetDuplicateLibraryAnime
 import tachiyomi.domain.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.anime.model.toAnimeUpdate
 import tachiyomi.domain.anime.model.toDomainAnime
+import tachiyomi.domain.anime.model.toSAnime
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
@@ -106,6 +111,9 @@ class BrowseSourceScreenModel(
     private val filterSerializer: FilterSerializer = Injekt.get(),
     private val getFavorites: tachiyomi.domain.anime.interactor.GetFavorites = Injekt.get(),
     private val trackPreferences: eu.kanade.domain.track.service.TrackPreferences = Injekt.get(),
+    // ANZ -->
+    private val syncEpisodesWithSource: SyncEpisodesWithSource = Injekt.get(),
+    // ANZ <--
 ) : StateScreenModel<BrowseSourceScreenModel.State>(State(Listing.valueOf(listingQuery))) {
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(screenModelScope)
@@ -420,6 +428,24 @@ class BrowseSourceScreenModel(
             }
 
             updateAnime.await(new.toAnimeUpdate())
+            // ANZ -->
+            if (new.favorite && libraryPreferences.syncOnAdd().get()) {
+                withIOContext {
+                    try {
+                        val update = source.getAnimeEpisodeUpdate(
+                            anime = anime.toSAnime(),
+                            episodes = emptyList(),
+                            fetchDetails = true,
+                            fetchEpisodes = true,
+                        )
+                        updateAnime.awaitUpdateFromSource(anime, update.anime, false, coverCache)
+                        syncEpisodesWithSource.await(update.episodes, anime, source, false)
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e)
+                    }
+                }
+            }
+            // ANZ <--
         }
     }
 

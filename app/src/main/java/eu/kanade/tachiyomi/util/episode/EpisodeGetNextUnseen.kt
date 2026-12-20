@@ -15,7 +15,9 @@ fun List<Episode>.getNextUnseen(
     seasonName: String? = null,
     episodeToSeason: Map<Long, String> = emptyMap(),
 ): Episode? {
-    return applyFilters(anime, downloadManager, false)
+    // ANZ -->
+    return applyFilters(anime, downloadManager)
+        // ANZ <--
         .let { episodes ->
             if (seasonName != null) {
                 episodes.filter { episodeToSeason[it.id] == seasonName }
@@ -40,7 +42,9 @@ fun List<EpisodeList.Item>.getNextUnseen(
     seasonName: String? = null,
     episodeToSeason: Map<Long, String> = emptyMap(),
 ): Episode? {
-    return applyFilters(anime, false)
+    // ANZ -->
+    return applyFilters(anime)
+        // ANZ <--
         .let { episodes ->
             if (seasonName != null) {
                 episodes.filter { episodeToSeason[it.episode.id] == seasonName }

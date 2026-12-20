@@ -9,6 +9,11 @@ enum class AppTheme(val titleRes: StringResource?) {
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
     CUSTOM(KMR.strings.theme_custom),
+
+    // ANZ -->
+    CATPPUCCIN(MR.strings.theme_catppuccin),
+
+    // ANZ <--
     CLOUDFLARE(MR.strings.theme_cloudflare),
     COTTONCANDY(MR.strings.theme_cottoncandy),
     DOOM(MR.strings.theme_doom),
@@ -27,6 +32,7 @@ enum class AppTheme(val titleRes: StringResource?) {
     YOTSUBA(MR.strings.theme_yotsuba),
 
     // ANZ -->
+    TOKYONIGHT(AMR.strings.theme_tokyonight),
     TAISON(AMR.strings.theme_taison),
 
     // ANZ <--
