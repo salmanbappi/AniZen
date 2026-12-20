@@ -155,6 +155,11 @@
     <string name="pref_library_season">Season</string>
     <string name="pref_update_seasons_refresh">Update seasons with episodes on refresh</string>
     <string name="pref_update_seasons_update">Update seasons with episodes on library update</string>
+    <string name="pref_season_grouping">Season grouping</string>
+    <string name="pref_season_grouping_headers">Headers</string>
+    <string name="pref_season_grouping_tabs">Tabs</string>
+    <string name="pref_library_behavior">Library behavior</string>
+    <string name="pref_episode_behavior">Episode behavior</string>
     <string name="pref_sync_anime_on_add">Sync anime when adding to library</string>
     <string name="pref_sync_anime_on_add_description">Automatically fetches the metadata and episode list of a new anime when adding it to the library</string>
     <string name="action_display_unseen_badge">Unseen episodes</string>
