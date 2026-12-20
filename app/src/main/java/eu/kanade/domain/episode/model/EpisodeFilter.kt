@@ -26,7 +26,7 @@ fun List<Episode>.applyFilters(anime: Anime, downloadManager: DownloadManager): 
 
     // ANZ -->
     return filter { episode -> applyFilter(unseenFilter) { !episode.seen } }
-    // ANZ <--
+        // ANZ <--
         .filter { episode -> applyFilter(bookmarkedFilter) { episode.bookmark } }
         // AM (FILLERMARK) -->
         .filter { episode -> applyFilter(fillermarkedFilter) { episode.fillermark } }
@@ -68,7 +68,7 @@ fun List<EpisodeList.Item>.applyFilters(anime: Anime): Sequence<EpisodeList.Item
 
     // ANZ -->
     return asSequence()
-    // ANZ <--
+        // ANZ <--
         .filter { (episode) -> applyFilter(unseenFilter) { !episode.seen } }
         .filter { (episode) -> applyFilter(bookmarkedFilter) { episode.bookmark } }
         // AM (FILLERMARK) -->
