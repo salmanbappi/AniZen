@@ -291,6 +291,10 @@ fun AnimeInfoBox(
         // ANZ <--
 
         // Anime & source info
+        // ANZ -->
+        val usePanoramaCoverAnimeInfo by uiPreferences.usePanoramaCoverAnimeInfo().collectAsState()
+        val topAlignCover by uiPreferences.topAlignCover().collectAsState()
+        // ANZ <--
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
             if (!isTabletUi) {
                 AnimeAndSourceTitlesSmall(
@@ -303,6 +307,10 @@ fun AnimeInfoBox(
                     doSearch = doSearch,
                     mergedSources = mergedSources,
                     isRefreshing = isRefreshing,
+                    // ANZ -->
+                    usePanoramaCover = usePanoramaCoverAnimeInfo,
+                    topAlignCover = topAlignCover,
+                    // ANZ <--
                 )
             } else {
                 AnimeAndSourceTitlesLarge(
@@ -315,6 +323,10 @@ fun AnimeInfoBox(
                     doSearch = doSearch,
                     mergedSources = mergedSources,
                     isRefreshing = isRefreshing,
+                    // ANZ -->
+                    usePanoramaCover = usePanoramaCoverAnimeInfo,
+                    topAlignCover = topAlignCover,
+                    // ANZ <--
                 )
             }
         }
@@ -601,15 +613,23 @@ private fun AnimeAndSourceTitlesLarge(
     doSearch: (query: String, global: Boolean) -> Unit,
     mergedSources: ImmutableList<eu.kanade.tachiyomi.source.Source>,
     isRefreshing: Boolean,
+    // ANZ -->
+    usePanoramaCover: Boolean,
+    topAlignCover: Boolean,
+    // ANZ <--
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // ANZ -->
+        verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
+        // ANZ <--
     ) {
-        val (entry, ratio) = AnimeCover.getEntry(anime.id)
+        // ANZ -->
+        val (entry, ratio) = AnimeCover.getEntry(anime.id, usePanoramaOverride = usePanoramaCover)
+        // ANZ <--
         entry(
             modifier = Modifier
                 .width(if (entry == AnimeCover.Panorama) 200.dp else 160.dp)
@@ -623,6 +643,9 @@ private fun AnimeAndSourceTitlesLarge(
             onClick = onCoverClick,
             ratio = ratio,
             shouldExtractColor = true,
+            // ANZ -->
+            measureRatio = usePanoramaCover,
+            // ANZ <--
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -656,15 +679,23 @@ private fun AnimeAndSourceTitlesSmall(
     doSearch: (query: String, global: Boolean) -> Unit,
     mergedSources: ImmutableList<eu.kanade.tachiyomi.source.Source>,
     isRefreshing: Boolean,
+    // ANZ -->
+    usePanoramaCover: Boolean,
+    topAlignCover: Boolean,
+    // ANZ <--
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // ANZ -->
+        verticalAlignment = if (topAlignCover) Alignment.Top else Alignment.CenterVertically,
+        // ANZ <--
     ) {
-        val (entry, ratio) = AnimeCover.getEntry(anime.id)
+        // ANZ -->
+        val (entry, ratio) = AnimeCover.getEntry(anime.id, usePanoramaOverride = usePanoramaCover)
+        // ANZ <--
         entry(
             modifier = Modifier
                 .width(if (entry == AnimeCover.Panorama) 140.dp else 100.dp)
@@ -678,6 +709,9 @@ private fun AnimeAndSourceTitlesSmall(
             onClick = onCoverClick,
             ratio = ratio,
             shouldExtractColor = true,
+            // ANZ -->
+            measureRatio = usePanoramaCover,
+            // ANZ <--
         )
         Column(
             modifier = Modifier.weight(1f),

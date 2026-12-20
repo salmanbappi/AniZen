@@ -46,8 +46,11 @@ object SettingsAppearanceScreen : SearchableSettings {
 
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
-            getLayoutNavigationGroup(uiPreferences = uiPreferences),
-            getVisualCustomizationGroup(uiPreferences = uiPreferences),
+            // ANZ -->
+            getAnimeInfoGroup(uiPreferences = uiPreferences),
+            getDisplayGroup(uiPreferences = uiPreferences),
+            getTimestampGroup(uiPreferences = uiPreferences),
+            // ANZ <--
         )
     }
 
@@ -99,30 +102,9 @@ object SettingsAppearanceScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.ListPreference(
                     pref = uiPreferences.customThemeStyle(),
-                    entries = PaletteStyle.entries
-                        .associateWith {
-                            when (it) {
-                                PaletteStyle.TonalSpot ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_tonalspot)
-                                PaletteStyle.Neutral ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_neutral)
-                                PaletteStyle.Vibrant ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_vibrant)
-                                PaletteStyle.Expressive ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_expressive)
-                                PaletteStyle.Rainbow ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_rainbow)
-                                PaletteStyle.FruitSalad ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_fruitsalad)
-                                PaletteStyle.Monochrome ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_monochrome)
-                                PaletteStyle.Fidelity ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_fidelity)
-                                PaletteStyle.Content ->
-                                    stringResource(KMR.strings.pref_theme_cover_based_style_content)
-                            }
-                        }
-                        .toImmutableMap(),
+                    // ANZ -->
+                    entries = paletteStyleEntries(),
+                    // ANZ <--
                     title = stringResource(KMR.strings.pref_custom_theme_style),
                     enabled = appTheme == AppTheme.CUSTOM,
                     onValueChanged = {
@@ -144,22 +126,76 @@ object SettingsAppearanceScreen : SearchableSettings {
         )
     }
 
+    // ANZ -->
     @Composable
-    private fun getLayoutNavigationGroup(
+    private fun paletteStyleEntries() = PaletteStyle.entries
+        .associateWith {
+            when (it) {
+                PaletteStyle.TonalSpot ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_tonalspot)
+                PaletteStyle.Neutral ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_neutral)
+                PaletteStyle.Vibrant ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_vibrant)
+                PaletteStyle.Expressive ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_expressive)
+                PaletteStyle.Rainbow ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_rainbow)
+                PaletteStyle.FruitSalad ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_fruitsalad)
+                PaletteStyle.Monochrome ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_monochrome)
+                PaletteStyle.Fidelity ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_fidelity)
+                PaletteStyle.Content ->
+                    stringResource(KMR.strings.pref_theme_cover_based_style_content)
+            }
+        }
+        .toImmutableMap()
+
+    @Composable
+    private fun getAnimeInfoGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val dynamicAnimeTheme by uiPreferences.dynamicAnimeTheme().collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(AMR.strings.pref_anime_info),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.dynamicAnimeTheme(),
+                    title = stringResource(KMR.strings.pref_theme_cover_based),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    pref = uiPreferences.themeCoverBasedStyle(),
+                    entries = paletteStyleEntries(),
+                    title = stringResource(KMR.strings.pref_theme_cover_based_style),
+                    enabled = dynamicAnimeTheme,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.usePanoramaCoverAnimeInfo(),
+                    title = stringResource(AMR.strings.pref_panorama_cover_anime_info),
+                    subtitle = stringResource(AMR.strings.pref_panorama_cover_anime_info_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.topAlignCover(),
+                    title = stringResource(KMR.strings.pref_top_align_cover),
+                    subtitle = stringResource(AMR.strings.pref_top_align_cover_summary_anime),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getDisplayGroup(
         uiPreferences: UiPreferences,
     ): Preference.PreferenceGroup {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-
-        val now = remember { LocalDate.now() }
-
-        val dateFormat by uiPreferences.dateFormat().collectAsState()
-        val formattedNow = remember(dateFormat) {
-            UiPreferences.dateFormat(dateFormat).format(now)
-        }
+        val dynamicAnimeTheme by uiPreferences.dynamicAnimeTheme().collectAsState()
 
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_category_layout_navigation),
+            title = stringResource(MR.strings.pref_category_display),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_app_language),
@@ -192,42 +228,10 @@ object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_bottom_nav_settings),
                     onClick = { navigator.push(NavigationSettingsScreen(null)) },
                 ),
-                Preference.PreferenceItem.ListPreference(
-                    pref = uiPreferences.dateFormat(),
-                    title = stringResource(MR.strings.pref_date_format),
-                    entries = DateFormats
-                        .associateWith {
-                            val formattedDate = UiPreferences.dateFormat(it).format(now)
-                            "${it.ifEmpty { stringResource(MR.strings.label_default) }} ($formattedDate)"
-                        }
-                        .toImmutableMap(),
-                ),
                 Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.relativeTime(),
-                    title = stringResource(MR.strings.pref_relative_format),
-                    subtitle = stringResource(
-                        MR.strings.pref_relative_format_summary,
-                        stringResource(MR.strings.relative_time_today),
-                        formattedNow,
-                    ),
-                ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getVisualCustomizationGroup(
-        uiPreferences: UiPreferences,
-    ): Preference.PreferenceGroup {
-        val dynamicAnimeTheme by uiPreferences.dynamicAnimeTheme().collectAsState()
-
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_category_visual_customization),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.dynamicAnimeTheme(),
-                    title = "Dynamic Anime Theme",
-                    subtitle = "Adapts app colors to the current anime cover",
+                    pref = uiPreferences.panoramaCover(),
+                    title = stringResource(MR.strings.pref_panorama_cover),
+                    subtitle = stringResource(MR.strings.pref_panorama_cover_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     pref = uiPreferences.dynamicPlayerTheme(),
@@ -235,12 +239,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                     subtitle = "Adapts player colors to the current anime cover",
                     enabled = dynamicAnimeTheme,
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = uiPreferences.panoramaCover(),
-                    title = stringResource(MR.strings.pref_panorama_cover),
-                    subtitle = stringResource(MR.strings.pref_panorama_cover_summary),
-                ),
-                // ANZ -->
                 Preference.PreferenceItem.SwitchPreference(
                     pref = uiPreferences.tachiStyle(),
                     title = "Tachi Style",
@@ -265,10 +263,47 @@ object SettingsAppearanceScreen : SearchableSettings {
                     pref = uiPreferences.imagesInDescription(),
                     title = stringResource(AMR.strings.pref_render_images_description),
                 ),
-                // ANZ <--
             ),
         )
     }
+
+    @Composable
+    private fun getTimestampGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val now = remember { LocalDate.now() }
+
+        val dateFormat by uiPreferences.dateFormat().collectAsState()
+        val formattedNow = remember(dateFormat) {
+            UiPreferences.dateFormat(dateFormat).format(now)
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(AMR.strings.pref_category_timestamps),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.ListPreference(
+                    pref = uiPreferences.dateFormat(),
+                    title = stringResource(MR.strings.pref_date_format),
+                    entries = DateFormats
+                        .associateWith {
+                            val formattedDate = UiPreferences.dateFormat(it).format(now)
+                            "${it.ifEmpty { stringResource(MR.strings.label_default) }} ($formattedDate)"
+                        }
+                        .toImmutableMap(),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = uiPreferences.relativeTime(),
+                    title = stringResource(MR.strings.pref_relative_format),
+                    subtitle = stringResource(
+                        MR.strings.pref_relative_format_summary,
+                        stringResource(MR.strings.relative_time_today),
+                        formattedNow,
+                    ),
+                ),
+            ),
+        )
+    }
+    // ANZ <--
 }
 
 private val DateFormats = listOf(
