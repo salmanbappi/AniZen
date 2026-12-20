@@ -2923,8 +2923,8 @@ class PlayerViewModel @JvmOverloads constructor(
         // ANZ -->
         // Reset track state so the incoming episode follows the same onTracksLoaded() contract
         // as normal loadFile() without selecting against a stale outgoing track-list at START_FILE.
-        // Heavy background work (remaining external tracks, thumbnails, remaining hosters) is
-        // deferred until playback restarts after the transition completes.
+        // Heavy background work (thumbnails, remaining hosters) is deferred until playback
+        // restarts after the transition completes; unselected external tracks stay lazy on tap.
         clearTracks()
         pendingPostTransitionSwitching = switching
         // ANZ <--
@@ -2939,46 +2939,6 @@ class PlayerViewModel @JvmOverloads constructor(
         if (video != null) {
             viewModelScope.launchIO {
                 loadThumbnails(video, source)
-            }
-            viewModelScope.launchIO {
-                val liveExternalFilenames = mpv.getPropertyNode("track-list")
-                    ?.toObject<List<TrackNode>>(json)
-                    ?.filter { it.external == true }
-                    ?.mapNotNull { it.externalFilename }
-                    ?.toSet()
-                    .orEmpty()
-
-                val loadedSubUrls = externalSubtitleTracks.value
-                    .filter { it.id != null || it.state != TrackState.Idle }
-                    .mapTo(mutableSetOf()) { it.data.url }
-                video.subtitleTracks
-                    .distinctBy { it.url }
-                    .forEach { sub ->
-                        val subUrl = sub.url.toUri().resolveUri(context) ?: sub.url
-                        val alreadyPresent = sub.url in loadedSubUrls ||
-                            sub.url in liveExternalFilenames ||
-                            subUrl in liveExternalFilenames
-                        if (!alreadyPresent && subUrl.isNotBlank()) {
-                            // No TRACK_TITLE_TAG: matches 3e7418243d so onTrackAdded() marks it Loaded
-                            // via externalFilename without force-switching away from the active track.
-                            safeMpvCommand("sub-add", subUrl, "cached")
-                        }
-                    }
-
-                val loadedAudioUrls = externalAudioTracks.value
-                    .filter { it.id != null || it.state != TrackState.Idle }
-                    .mapTo(mutableSetOf()) { it.data.url }
-                video.audioTracks
-                    .distinctBy { it.url }
-                    .forEach { aud ->
-                        val audUrl = aud.url.toUri().resolveUri(context) ?: aud.url
-                        val alreadyPresent = aud.url in loadedAudioUrls ||
-                            aud.url in liveExternalFilenames ||
-                            audUrl in liveExternalFilenames
-                        if (!alreadyPresent && audUrl.isNotBlank()) {
-                            safeMpvCommand("audio-add", audUrl, "cached")
-                        }
-                    }
             }
         }
 
@@ -3216,10 +3176,8 @@ class PlayerViewModel @JvmOverloads constructor(
                             video = resolvedVideo,
                             source = source,
                             startSeconds = startMs / MS_PER_SECOND,
-                            sid = "auto",
-                            aid = "auto",
-                            alang = audioPreferences.preferredAudioLanguages().get().trim().takeIf { it.isNotEmpty() },
-                            slang = subtitlePreferences.preferredSubLanguages().get().trim().takeIf { it.isNotEmpty() },
+                            sid = "no",
+                            aid = "no",
                             preferredSubtitleUrl = preferredExternalSub?.data?.url,
                             preferredAudioUrl = preferredExternalAudio?.data?.url,
                         )
