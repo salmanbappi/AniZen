@@ -164,6 +164,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 import tachiyomi.domain.episode.model.Episode as DomainEpisode
 
@@ -280,6 +281,15 @@ class PlayerViewModel @JvmOverloads constructor(
     val hasLoadedTracks = MutableStateFlow(false)
     val hasLoadedSubs = MutableStateFlow(false)
     val hasLoadedAudio = MutableStateFlow(false)
+    // ANZ -->
+    private val trackLifecycleLock = Any()
+
+    @Volatile
+    private var pendingPreferredSubIndex: Int? = null
+
+    @Volatile
+    private var pendingPreferredAudioIndex: Int? = null
+    // ANZ <--
 
     private val _externalSubtitleTracks = MutableStateFlow<List<VideoTrack.External>>(emptyList())
     val externalSubtitleTracks = _externalSubtitleTracks.asStateFlow()
@@ -776,14 +786,18 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun clearTracks() {
         // ANZ -->
-        _manualDecoder.update { null }
+        synchronized(trackLifecycleLock) {
+            _manualDecoder.update { null }
+            // ANZ <--
+            hasLoadedTracks.update { _ -> false }
+            // ANK -->
+            clearLoadedTrackStates()
+            // ANK <--
+            _externalAudioTracks.update { _ -> emptyList() }
+            _externalSubtitleTracks.update { _ -> emptyList() }
+            // ANZ -->
+        }
         // ANZ <--
-        hasLoadedTracks.update { _ -> false }
-        // ANK -->
-        clearLoadedTrackStates()
-        // ANK <--
-        _externalAudioTracks.update { _ -> emptyList() }
-        _externalSubtitleTracks.update { _ -> emptyList() }
     }
 
     // ANK -->
@@ -796,6 +810,10 @@ class PlayerViewModel @JvmOverloads constructor(
     private fun clearLoadedTrackStates() {
         hasLoadedSubs.update { _ -> false }
         hasLoadedAudio.update { _ -> false }
+        // ANZ -->
+        pendingPreferredSubIndex = null
+        pendingPreferredAudioIndex = null
+        // ANZ <--
     }
     // ANK <--
 
@@ -822,13 +840,18 @@ class PlayerViewModel @JvmOverloads constructor(
      * or select the first one in the list if trackSelect fails.
      */
     fun onTrackListChanged(tracks: MPVNode) {
-        val tracks = tracks.toObject<List<TrackNode>>(json).ifEmpty { return }
-        if (hasLoadedTracks.value) {
-            onTrackAdded(tracks)
-        } else {
-            hasLoadedTracks.update { _ -> true }
-            onTracksLoaded(tracks)
+        // ANZ -->
+        if (pendingPreparedFileLoadedEntryId.get() != null) return
+        val parsedTracks = tracks.toObject<List<TrackNode>>(json).ifEmpty { return }
+        synchronized(trackLifecycleLock) {
+            if (pendingPreparedFileLoadedEntryId.get() != null) return
+            if (hasLoadedTracks.compareAndSet(expect = false, update = true)) {
+                onTracksLoaded(parsedTracks)
+            } else {
+                onTrackAdded(parsedTracks)
+            }
         }
+        // ANZ <--
     }
 
     private fun onTrackAdded(tracks: List<TrackNode>) {
@@ -857,7 +880,10 @@ class PlayerViewModel @JvmOverloads constructor(
             updateSubtitleTrackAt(idx) {
                 it.copy(id = track.id, state = TrackState.Loaded)
             }
-            if (tagIdx != null) {
+            if (tagIdx != null || pendingPreferredSubIndex == idx) {
+                if (pendingPreferredSubIndex == idx) {
+                    pendingPreferredSubIndex = null
+                }
                 setSubTrackId(track.id)
                 hasLoadedSubs.update { _ -> true }
                 checkFileLoaded()
@@ -890,7 +916,10 @@ class PlayerViewModel @JvmOverloads constructor(
             updateAudioTrackAt(idx) {
                 it.copy(id = track.id, state = TrackState.Loaded)
             }
-            if (tagIdx != null) {
+            if (tagIdx != null || pendingPreferredAudioIndex == idx) {
+                if (pendingPreferredAudioIndex == idx) {
+                    pendingPreferredAudioIndex = null
+                }
                 setAudioTrackId(track.id)
                 hasLoadedAudio.update { _ -> true }
                 checkFileLoaded()
@@ -1040,6 +1069,7 @@ class PlayerViewModel @JvmOverloads constructor(
         when (track) {
             is VideoTrack.External -> {
                 if (track.id == null) {
+                    pendingPreferredSubIndex = if (toggle) null else track.index
                     updateSubtitleTrackAt(track.index) {
                         it.copy(state = TrackState.Loading)
                     }
@@ -1052,6 +1082,7 @@ class PlayerViewModel @JvmOverloads constructor(
                         )
                     }
                 } else {
+                    pendingPreferredSubIndex = null
                     hasLoadedSubs.update { _ -> true }
                     checkFileLoaded()
                     if (toggle) {
@@ -1062,6 +1093,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
             }
             is VideoTrack.Internal -> {
+                pendingPreferredSubIndex = null
                 hasLoadedSubs.update { _ -> true }
                 checkFileLoaded()
                 if (toggle) {
@@ -1085,6 +1117,7 @@ class PlayerViewModel @JvmOverloads constructor(
         when (track) {
             is VideoTrack.External -> {
                 if (track.id == null) {
+                    pendingPreferredAudioIndex = if (toggle) null else track.index
                     updateAudioTrackAt(track.index) {
                         it.copy(state = TrackState.Loading)
                     }
@@ -1097,6 +1130,7 @@ class PlayerViewModel @JvmOverloads constructor(
                         )
                     }
                 } else {
+                    pendingPreferredAudioIndex = null
                     hasLoadedAudio.update { _ -> true }
                     checkFileLoaded()
                     if (toggle) {
@@ -1107,6 +1141,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
             }
             is VideoTrack.Internal -> {
+                pendingPreferredAudioIndex = null
                 hasLoadedAudio.update { _ -> true }
                 checkFileLoaded()
                 if (toggle) {
@@ -1124,6 +1159,11 @@ class PlayerViewModel @JvmOverloads constructor(
             it.data.url == url
         }
         if (subtitleIdx != -1) {
+            // ANZ -->
+            if (pendingPreferredSubIndex == subtitleIdx) {
+                pendingPreferredSubIndex = null
+            }
+            // ANZ <--
             updateSubtitleTrackAt(subtitleIdx) {
                 it.copy(state = TrackState.Error)
             }
@@ -1134,6 +1174,11 @@ class PlayerViewModel @JvmOverloads constructor(
             it.data.url == url
         }
         if (audioIdx != -1) {
+            // ANZ -->
+            if (pendingPreferredAudioIndex == audioIdx) {
+                pendingPreferredAudioIndex = null
+            }
+            // ANZ <--
             updateAudioTrackAt(audioIdx) {
                 it.copy(state = TrackState.Error)
             }
@@ -1198,7 +1243,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun ensureTracksLoadedIfNeeded() {
-        if (hasLoadedTracks.value || !isMpvActive()) return
+        if (pendingPreparedFileLoadedEntryId.get() != null || hasLoadedTracks.value || !isMpvActive()) return
         val liveTrackList = mpv.getPropertyNode("track-list") ?: return
         onTrackListChanged(liveTrackList)
     }
@@ -2784,7 +2829,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private var lastPreloadFailAtMs: Long = 0L
 
     private var playlistNextFailedRecoveryUsed: Boolean = false
-    private var pendingPreparedFileLoadedEntryId: Long? = null
+    private val pendingPreparedFileLoadedEntryId = AtomicReference<Long?>(null)
     private var pendingPostTransitionSwitching: EpisodeHandoff.Switching? = null
 
     private var preloadHttpServer: HttpServer? = null
@@ -2845,7 +2890,7 @@ class PlayerViewModel @JvmOverloads constructor(
         metadataOnlyPreload = null
         _handoffState.value = EpisodeHandoff.Idle
         prefetchedEpisodeId = null
-        pendingPreparedFileLoadedEntryId = null
+        pendingPreparedFileLoadedEntryId.set(null)
         pendingPostTransitionSwitching = null
         _nextEpisodeState.value = PreloadState.None
         stopPreloadHttpServer()
@@ -2855,8 +2900,11 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun consumePreparedHandoffFileLoaded(): Boolean {
-        val entryId = pendingPreparedFileLoadedEntryId ?: return false
-        pendingPreparedFileLoadedEntryId = null
+        val switching = _handoffState.value as? EpisodeHandoff.Switching
+        if (switching != null) {
+            commitSwitchingEpisode(switching)
+        }
+        val entryId = pendingPreparedFileLoadedEntryId.getAndSet(null) ?: return false
         logcat { "Preload: Consumed prepared handoff file-loaded for playlistEntryId=$entryId" }
         return true
     }
@@ -2866,8 +2914,8 @@ class PlayerViewModel @JvmOverloads constructor(
         if (playlistEntryId != null && playlistEntryId != switching.playlistEntryId) {
             return false
         }
+        pendingPreparedFileLoadedEntryId.set(switching.playlistEntryId)
         commitSwitchingEpisode(switching)
-        pendingPreparedFileLoadedEntryId = switching.playlistEntryId
         return true
     }
 
@@ -2876,8 +2924,14 @@ class PlayerViewModel @JvmOverloads constructor(
             ?: pendingPostTransitionSwitching
             ?: return
         commitSwitchingEpisode(switching)
+        pendingPreparedFileLoadedEntryId.set(null)
         _handoffState.value = EpisodeHandoff.Idle
         pendingPostTransitionSwitching = null
+        if (!hasLoadedTracks.value) {
+            viewModelScope.launchIO {
+                ensureTracksLoadedIfNeeded()
+            }
+        }
         runPostTransitionWork(switching)
     }
 
@@ -2980,7 +3034,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
         val failedEpisodeId = switching.episodeId
         playlistNextFailedRecoveryUsed = true
-        pendingPreparedFileLoadedEntryId = null
+        pendingPreparedFileLoadedEntryId.set(null)
         metadataOnlyPreload = null
         _handoffState.value = EpisodeHandoff.Recovering(failedEpisodeId, "playlist-next error")
         prefetchedEpisodeId = null
@@ -3005,6 +3059,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
         val anime = currentAnime.value ?: return false
         val chosenEpisode = currentPlaylist.value.firstOrNull { it.id == targetEpisodeId } ?: return false
+        if (!isMpvActive()) return false
 
         // Persist outgoing episode's final watch progress before switching
         saveCurrentEpisodeWatchingProgress()
@@ -3012,7 +3067,7 @@ class PlayerViewModel @JvmOverloads constructor(
         metadataOnlyPreload = null
         pendingPreloadForReplace = null
         prefetchedEpisodeId = null
-        pendingPreparedFileLoadedEntryId = null
+        pendingPreparedFileLoadedEntryId.set(ready.playlistEntryId)
         pendingPostTransitionSwitching = null
         _nextEpisodeState.value = PreloadState.None
         playlistNextFailedRecoveryUsed = false
