@@ -1705,6 +1705,9 @@ class PlayerActivity : BaseActivity() {
 
         // ANZ -->
         val isPreparedHandoff = viewModel.consumePreparedHandoffFileLoaded()
+        if (isPreparedHandoff) {
+            viewModel.ensureTracksLoadedIfNeeded()
+        }
         // ANZ <--
         if (!isPreparedHandoff) {
             setMpvOptions()
@@ -1721,10 +1724,6 @@ class PlayerActivity : BaseActivity() {
             // ANZ -->
             viewModel.restoreAspectRatio()
             updateDiscordRPC(exitingPlayer = false)
-            // ANZ <--
-        } else {
-            // ANZ -->
-            viewModel.ensureTracksLoadedIfNeeded()
             // ANZ <--
         }
 

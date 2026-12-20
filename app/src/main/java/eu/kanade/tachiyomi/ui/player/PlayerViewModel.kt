@@ -129,6 +129,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -277,6 +278,8 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private val _handoffState = MutableStateFlow<EpisodeHandoff>(EpisodeHandoff.Idle)
     internal val handoffState = _handoffState.asStateFlow()
+    private val _isHandoffSettling = MutableStateFlow(false)
+    private val handoffSettleJob = AtomicReference<Job?>(null)
     // ANZ <--
     val hasLoadedTracks = MutableStateFlow(false)
     val hasLoadedSubs = MutableStateFlow(false)
@@ -430,6 +433,7 @@ class PlayerViewModel @JvmOverloads constructor(
         isSeekingUI,
         paused,
         isStopped,
+        _isHandoffSettling,
     ) { values ->
         val handoff = values[0] as EpisodeHandoff
         val loadingEp = values[1] as Boolean
@@ -439,12 +443,14 @@ class PlayerViewModel @JvmOverloads constructor(
         val seekUi = values[5] as Boolean
         val isPaused = values[6] as Boolean?
         val stopped = values[7] as Boolean
+        val handoffSettling = values[8] as Boolean
         val buffering = (pfc == true) ||
             (isSeek == true && !seekUi) ||
             (idle == true && isPaused == false && !seekUi)
         when {
             handoff is EpisodeHandoff.Switching -> PlayerPresentation.PreparedHandoff
             loadingEp -> PlayerPresentation.InitialLoading
+            handoffSettling && !stopped -> PlayerPresentation.PreparedHandoff
             buffering && !stopped -> PlayerPresentation.Rebuffering
             stopped -> PlayerPresentation.Error
             else -> PlayerPresentation.Active
@@ -823,7 +829,12 @@ class PlayerViewModel @JvmOverloads constructor(
         // Clear first, so `isLoadingEpisode` is never true while the flags still describe the
         // outgoing file -- `loadVideo()` resolves the video over the network before it gets to
         // `clearTracks()`, which would leave that window wide open.
-        if (value) clearLoadedTrackStates()
+        if (value) {
+            clearLoadedTrackStates()
+            // ANZ -->
+            clearHandoffSettleWindow()
+            // ANZ <--
+        }
         // ANK <--
         _isLoadingEpisode.update { _ -> value }
     }
@@ -1008,6 +1019,12 @@ class PlayerViewModel @JvmOverloads constructor(
         } else if (preferredSubtitle != null) {
             selectSubInternal(preferredSubtitle, toggle = false)
         } else {
+            if ((embeddedSubs.isNotEmpty() || externalSubs.isNotEmpty()) &&
+                (currentSid != null || currentSecondarySid != null)
+            ) {
+                mpv.setPropertyBoolean("sid", false)
+                mpv.setPropertyBoolean("secondary-sid", false)
+            }
             hasLoadedSubs.update { _ -> true }
         }
         onSubtitleTrackSelectChange()
@@ -2882,12 +2899,31 @@ class PlayerViewModel @JvmOverloads constructor(
         return preload
     }
 
+    private fun startHandoffSettleWindow() {
+        _isHandoffSettling.value = true
+        val job = viewModelScope.launch {
+            withTimeoutOrNull(HANDOFF_SETTLE_MAX_MS) {
+                combine(coreIdle, seeking, pausedForCache) { idle, isSeek, pfc ->
+                    idle == false && isSeek == false && pfc == false
+                }.first { it }
+            }
+            _isHandoffSettling.value = false
+        }
+        handoffSettleJob.getAndSet(job)?.cancel()
+    }
+
+    private fun clearHandoffSettleWindow() {
+        handoffSettleJob.getAndSet(null)?.cancel()
+        _isHandoffSettling.value = false
+    }
+
     fun clearPreload(clearMpvPlaylist: Boolean = true) {
         preloadJob?.cancel()
         preloadJob = null
         val wasAppended = _handoffState.value is EpisodeHandoff.Ready ||
             _handoffState.value is EpisodeHandoff.Switching
         metadataOnlyPreload = null
+        clearHandoffSettleWindow()
         _handoffState.value = EpisodeHandoff.Idle
         prefetchedEpisodeId = null
         pendingPreparedFileLoadedEntryId.set(null)
@@ -2925,6 +2961,7 @@ class PlayerViewModel @JvmOverloads constructor(
             ?: return
         commitSwitchingEpisode(switching)
         pendingPreparedFileLoadedEntryId.set(null)
+        startHandoffSettleWindow()
         _handoffState.value = EpisodeHandoff.Idle
         pendingPostTransitionSwitching = null
         if (!hasLoadedTracks.value) {
@@ -3035,6 +3072,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val failedEpisodeId = switching.episodeId
         playlistNextFailedRecoveryUsed = true
         pendingPreparedFileLoadedEntryId.set(null)
+        clearHandoffSettleWindow()
         metadataOnlyPreload = null
         _handoffState.value = EpisodeHandoff.Recovering(failedEpisodeId, "playlist-next error")
         prefetchedEpisodeId = null
@@ -3231,8 +3269,10 @@ class PlayerViewModel @JvmOverloads constructor(
                             video = resolvedVideo,
                             source = source,
                             startSeconds = startMs / MS_PER_SECOND,
-                            sid = "no",
-                            aid = "no",
+                            sid = "auto",
+                            aid = "auto",
+                            alang = trackSelect.toMpvLangCodes(audioPreferences.preferredAudioLanguages().get()),
+                            slang = trackSelect.toMpvLangCodes(subtitlePreferences.preferredSubLanguages().get()),
                             preferredSubtitleUrl = preferredExternalSub?.data?.url,
                             preferredAudioUrl = preferredExternalAudio?.data?.url,
                         )
@@ -4041,6 +4081,7 @@ private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
 private const val DOWNLOAD_CHECK_INTERVAL_MS = 10_000L
 private const val MAX_CACHED_THUMBNAIL_TILES = 12
 private const val PRELOAD_RETRY_BACKOFF_MS = 60_000L
+private const val HANDOFF_SETTLE_MAX_MS = 1_000L
 private const val PRELOAD_LEAD_PROGRESS = 0.75
 private const val PRELOAD_LEAD_SECONDS = 180.0
 private const val MS_PER_SECOND = 1000F

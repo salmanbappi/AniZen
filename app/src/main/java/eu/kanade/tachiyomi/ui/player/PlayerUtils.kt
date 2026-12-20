@@ -169,24 +169,14 @@ internal fun buildAppendMpvOptions(
         }
     }
 
-    val subtitlesToAppend = if (preferredSubtitleUrl != null) {
-        listOf(preferredSubtitleUrl)
-    } else {
-        video.subtitleTracks.distinctBy { it.url }.map { it.url }
-    }
-    subtitlesToAppend.forEach { rawUrl ->
+    listOfNotNull(preferredSubtitleUrl).forEach { rawUrl ->
         val subUrl = rawUrl.toUri().resolveUri(context) ?: rawUrl
         if (subUrl.isNotBlank()) {
             options += "sub-files-append" to subUrl
         }
     }
 
-    val audiosToAppend = if (preferredAudioUrl != null) {
-        listOf(preferredAudioUrl)
-    } else {
-        video.audioTracks.distinctBy { it.url }.map { it.url }
-    }
-    audiosToAppend.forEach { rawUrl ->
+    listOfNotNull(preferredAudioUrl).forEach { rawUrl ->
         val audUrl = rawUrl.toUri().resolveUri(context) ?: rawUrl
         if (audUrl.isNotBlank()) {
             options += "audio-files-append" to audUrl
@@ -202,7 +192,9 @@ internal fun buildAppendMpvOptions(
 
     options += "sid" to sid
     options += "aid" to aid
-    options += "start" to "$startSeconds"
+    if (startSeconds > 0f) {
+        options += "start" to "$startSeconds"
+    }
 
     return formatMpvOptions(options)
 }
