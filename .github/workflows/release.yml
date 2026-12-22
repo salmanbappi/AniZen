@@ -52,8 +52,21 @@ jobs:
           git commit -m "chore: bump version to ${{ env.NEW_VN }}"
           git push origin master
 
+      - name: Configure Firebase Telemetry
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "INCLUDE_TELEMETRY=true" >> $GITHUB_ENV
+            echo "Firebase telemetry enabled for release build."
+          else
+            echo "INCLUDE_TELEMETRY=false" >> $GITHUB_ENV
+            echo "GOOGLE_SERVICES_JSON secret not set; building without telemetry."
+          fi
+
       - name: Build Release APK
-        run: ./gradlew assembleRelease -Pinclude-telemetry=false -Penable-updater=true --no-daemon
+        run: ./gradlew assembleRelease -Pinclude-telemetry=${{ env.INCLUDE_TELEMETRY }} -Penable-updater=true --no-daemon
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
