@@ -11,7 +11,7 @@ import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
-import eu.kanade.tachiyomi.util.system.isTelemetryIncluded
+import eu.kanade.tachiyomi.util.system.telemetryIncluded
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.core.common.i18n.stringResource
@@ -88,7 +88,7 @@ object SettingsSecurityScreen : SearchableSettings {
             ),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.secure_screen_summary)),
             // ANZ -->
-            if (isTelemetryIncluded) {
+            if (telemetryIncluded) {
                 Preference.PreferenceGroup(
                     title = stringResource(AMR.strings.pref_firebase),
                     preferenceItems = persistentListOf(
