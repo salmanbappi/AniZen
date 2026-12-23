@@ -514,6 +514,7 @@ object CoverColorObserver {
     // ANZ -->
     private const val COLOR_EMIT_DEBOUNCE_MS = 150L
     private const val FLUSH_DEBOUNCE_MS = 3_000L
+
     // ANZ <--
     private const val TAG = "CoverColorObserver"
 }
