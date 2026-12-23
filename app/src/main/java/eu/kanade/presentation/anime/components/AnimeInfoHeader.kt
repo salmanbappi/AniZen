@@ -164,7 +164,17 @@ private object BackdropBlurTransformation : Transformation() {
 
         boxBlurPass(src, tmp, w, h, BACKDROP_BLUR_RADIUS)
 
-        return Bitmap.createBitmap(tmp, w, h, Bitmap.Config.ARGB_8888)
+        // ANZ -->
+        val blurred = Bitmap.createBitmap(tmp, w, h, Bitmap.Config.ARGB_8888)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val hwBitmap = blurred.copy(Bitmap.Config.HARDWARE, false)
+            if (hwBitmap != null) {
+                blurred.recycle()
+                return hwBitmap
+            }
+        }
+        return blurred
+        // ANZ <--
     }
 
     private fun boxBlurPass(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {

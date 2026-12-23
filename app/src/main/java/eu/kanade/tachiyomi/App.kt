@@ -29,6 +29,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.util.DebugLogger
+import eu.kanade.tachiyomi.util.system.DeviceUtil
 import com.elvishew.xlog.LogConfiguration
 import com.elvishew.xlog.LogLevel
 import com.elvishew.xlog.XLog
@@ -330,7 +331,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
             // ANZ -->
             crossfade((300 * this@App.animatorDurationScale).toInt()) // ANZ
-            allowRgb565(true) // ANZ
+            allowRgb565(DeviceUtil.isLowRamDevice(this@App))
             // ANZ <--
             if (networkPreferences.verboseLogging().get()) logger(DebugLogger())
 
