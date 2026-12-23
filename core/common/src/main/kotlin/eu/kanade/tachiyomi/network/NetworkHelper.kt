@@ -80,11 +80,15 @@ open /* SY <-- */ class NetworkHelper(
             .retryOnConnectionFailure(true)
             .dispatcher(
                 Dispatcher().apply {
-                    maxRequests = 128
-                    maxRequestsPerHost = 32
+                    // ANZ -->
+                    maxRequests = 64
+                    maxRequestsPerHost = 16
+                    // ANZ <--
                 },
             )
-            .connectionPool(ConnectionPool(64, 5, TimeUnit.MINUTES))
+            // ANZ -->
+            .connectionPool(ConnectionPool(32, 5, TimeUnit.MINUTES))
+            // ANZ <--
             .cookieJar(cookieJar)
             // KMK -->
             .connectTimeout(connectTimeout, TimeUnit.SECONDS)

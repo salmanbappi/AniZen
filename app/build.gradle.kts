@@ -298,6 +298,12 @@ dependencies {
 
     // Compose
     implementation(compose.activity)
+    // ANZ -->
+    // Fix IllegalStateException ("This input is not added to any dispatcher") in
+    // OnBackInvokedInput.onBackProgressed during predictive back teardown.
+    implementation("androidx.navigationevent:navigationevent:1.2.0")
+    implementation("androidx.navigationevent:navigationevent-compose:1.2.0")
+    // ANZ <--
     implementation(compose.foundation)
     implementation(compose.material3.core)
     implementation(compose.material.icons)
