@@ -153,8 +153,21 @@ jobs:
           
           mkdir -p .github && echo "$SUMMARY" > .github/AI_NOTE_ACCUMULATOR
 
+      - name: Configure Firebase Telemetry
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "INCLUDE_TELEMETRY=true" >> $GITHUB_ENV
+            echo "Firebase telemetry enabled for preview build."
+          else
+            echo "INCLUDE_TELEMETRY=false" >> $GITHUB_ENV
+            echo "GOOGLE_SERVICES_JSON secret not set; building without telemetry."
+          fi
+
       - name: Build Preview APK
-        run: ./gradlew assemblePreview -Pinclude-telemetry=false -Penable-updater=true --no-daemon
+        run: ./gradlew assemblePreview -Pinclude-telemetry=${{ env.INCLUDE_TELEMETRY }} -Penable-updater=true --no-daemon
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}

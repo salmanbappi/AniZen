@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.comments.model.DantotsuPostCommentResponse
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUser
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUserResponse
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,11 +50,16 @@ class DantotsuCommentsApi(
         isLenient = true
     }
 
+    // ANZ -->
     private val client = networkHelper.client.newBuilder()
+        .apply {
+            interceptors().removeAll { it is CloudflareInterceptor }
+        }
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+    // ANZ <--
 
     private val throttleMutex = Mutex()
 

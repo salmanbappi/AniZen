@@ -7,13 +7,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
+import eu.kanade.tachiyomi.util.system.telemetryIncluded
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -30,12 +33,15 @@ object SettingsSecurityScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val securityPreferences = remember { Injekt.get<SecurityPreferences>() }
+        // ANZ -->
+        val privacyPreferences = remember { Injekt.get<PrivacyPreferences>() }
+        // ANZ <--
         val authSupported = remember { context.isAuthenticationSupported() }
 
         val useAuthPref = securityPreferences.useAuthenticator()
         val useAuth by useAuthPref.collectAsState()
 
-        return listOf(
+        return listOfNotNull(
             Preference.PreferenceItem.SwitchPreference(
                 pref = useAuthPref,
                 title = stringResource(MR.strings.lock_with_biometrics),
@@ -81,6 +87,23 @@ object SettingsSecurityScreen : SearchableSettings {
                     .toImmutableMap(),
             ),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.secure_screen_summary)),
+            // ANZ -->
+            if (telemetryIncluded) {
+                Preference.PreferenceGroup(
+                    title = stringResource(AMR.strings.pref_firebase),
+                    preferenceItems = persistentListOf(
+                        Preference.PreferenceItem.SwitchPreference(
+                            pref = privacyPreferences.crashlytics(),
+                            title = stringResource(AMR.strings.onboarding_permission_crashlytics),
+                            subtitle = stringResource(AMR.strings.onboarding_permission_crashlytics_description),
+                        ),
+                        Preference.PreferenceItem.InfoPreference(stringResource(AMR.strings.firebase_summary)),
+                    ),
+                )
+            } else {
+                null
+            },
+            // ANZ <--
         )
     }
 }
