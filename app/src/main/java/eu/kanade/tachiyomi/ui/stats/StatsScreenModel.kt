@@ -487,8 +487,9 @@ class StatsScreenModel(
 
     private fun getGlobalUpdateItemCount(libraryAnime: List<LibraryAnime>): Int {
         val includedCategories = preferences.updateCategories().get().map { it.toLong() }
+        // ANZ -->
         val includedAnime = if (includedCategories.isNotEmpty()) {
-            libraryAnime.filter { it.category in includedCategories }
+            libraryAnime.filter { it.categories.any { category -> category in includedCategories } }
         } else {
             libraryAnime
         }
@@ -496,8 +497,9 @@ class StatsScreenModel(
         val excludedCategories = preferences.updateCategoriesExclude().get().map { it.toLong() }
         val excludedMangaIds = if (excludedCategories.isNotEmpty()) {
             libraryAnime.fastMapNotNull { anime ->
-                anime.id.takeIf { anime.category in excludedCategories }
+                anime.id.takeIf { anime.categories.any { category -> category in excludedCategories } }
             }
+        // ANZ <--
         } else {
             emptyList()
         }

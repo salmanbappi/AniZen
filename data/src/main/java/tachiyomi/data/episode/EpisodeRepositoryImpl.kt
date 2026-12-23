@@ -16,33 +16,45 @@ class EpisodeRepositoryImpl(
     override suspend fun addAll(episodes: List<Episode>): List<Episode> {
         return try {
             handler.await(inTransaction = true) {
-                episodes.map { episode ->
-                    episodesQueries.insert(
-                        episode.animeId,
-                        episode.url,
-                        episode.name,
-                        episode.scanlator,
-                        episode.seen,
-                        episode.bookmark,
-                        // AM (FILLERMARK) -->
-                        episode.fillermark,
-                        // <-- AM (FILLERMARK)
-                        episode.lastSecondSeen,
-                        episode.totalSeconds,
-                        episode.episodeNumber,
-                        episode.sourceOrder,
-                        episode.dateFetch,
-                        episode.dateUpload,
-                        episode.summary,
-                        episode.previewUrl,
-                        episode.version,
-                        // ANZ -->
-                        episode.memo,
-                        // ANZ <--
-                    )
-                    val lastInsertId = episodesQueries.selectLastInsertedRowId().executeAsOne()
-                    episode.copy(id = lastInsertId)
-                }
+                // ANZ -->
+                // A library refresh and a manual refresh (or duplicate source entries) can hit
+                // the UNIQUE(anime_id, url) constraint. Use INSERT OR IGNORE so the transaction
+                // remains idempotent, then return the persisted row.
+                episodes
+                    .distinctBy { it.animeId to it.url }
+                    .map { episode ->
+                        episodesQueries.insertOrIgnore(
+                            episode.animeId,
+                            episode.url,
+                            episode.name,
+                            episode.scanlator,
+                            episode.seen,
+                            episode.bookmark,
+                            // AM (FILLERMARK) -->
+                            episode.fillermark,
+                            // <-- AM (FILLERMARK)
+                            episode.lastSecondSeen,
+                            episode.totalSeconds,
+                            episode.episodeNumber,
+                            episode.sourceOrder,
+                            episode.dateFetch,
+                            episode.dateUpload,
+                            episode.summary,
+                            episode.previewUrl,
+                            episode.version,
+                            episode.memo,
+                        )
+                        episodesQueries.getEpisodeByUrlAndAnimeId(
+                            episode.url,
+                            episode.animeId,
+                            EpisodeMapper::mapEpisode,
+                        ).executeAsOneOrNull()
+                            ?: error(
+                                "Episode insert was ignored but no row exists for " +
+                                    "animeId=${episode.animeId}, url=${episode.url}",
+                            )
+                    }
+                // ANZ <--
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)

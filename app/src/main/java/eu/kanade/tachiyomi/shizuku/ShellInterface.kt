@@ -20,10 +20,13 @@ import kotlin.system.exitProcess
 
 class ShellInterface : IShellInterface.Stub() {
 
-    private val context = createContext()
+    // ANZ -->
     private val userId = UserHandle::class.java
         .getMethod("myUserId")
         .invoke(null) as Int
+    private val context = createContext()
+
+    // ANZ <--
     private val packageName = BuildConfig.APPLICATION_ID
 
     @SuppressLint("PrivateApi")

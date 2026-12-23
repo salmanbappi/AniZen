@@ -392,6 +392,7 @@ class PlayerViewModel @JvmOverloads constructor(
     val playbackSpeed: kotlinx.coroutines.flow.StateFlow<Float?> = mpv.propFlow<Float>("speed")
     private val isMpvClosed = AtomicBoolean(false)
     private val mpvLifecycleLock = Any()
+    private val mpvCommandDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val speedChannel = Channel<Float>(Channel.CONFLATED)
     private var isHighSpeedMode = playerPreferences.playerSpeed().get() > HIGH_SPEED_THRESHOLD
     // ANZ <--
@@ -1356,14 +1357,25 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     // ANZ -->
+    private fun runMpvAsync(block: () -> Unit) {
+        if (isMpvClosed.get() || !mpv.isInitialized) return
+        viewModelScope.launch(mpvCommandDispatcher) {
+            synchronized(mpvLifecycleLock) {
+                if (!isMpvClosed.get() && mpv.isInitialized) {
+                    runCatching(block)
+                }
+            }
+        }
+    }
+
     fun pauseUnpause() {
-        if (mpv.isInitialized) mpv.command("cycle", "pause")
+        runMpvAsync { mpv.command("cycle", "pause") }
     }
     fun pause() {
-        if (mpv.isInitialized) mpv.setPropertyBoolean("pause", true)
+        runMpvAsync { mpv.setPropertyBoolean("pause", true) }
     }
     fun unpause() {
-        if (mpv.isInitialized) mpv.setPropertyBoolean("pause", false)
+        runMpvAsync { mpv.setPropertyBoolean("pause", false) }
     }
 
     fun setSpeed(speed: Float) {
@@ -1458,15 +1470,16 @@ class PlayerViewModel @JvmOverloads constructor(
 
     // ANZ -->
     fun seekBy(offset: Int, precise: Boolean = false) {
-        if (mpv.isInitialized) {
+        runMpvAsync {
             mpv.command("seek", offset.toString(), if (precise) "relative+exact" else "relative")
         }
     }
 
     fun seekTo(position: Int, precise: Boolean = true) {
-        if (!mpv.isInitialized) return
-        if (position !in 0..(mpv.getPropertyInt("duration") ?: 0)) return
-        mpv.command("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes")
+        runMpvAsync {
+            if (position !in 0..(mpv.getPropertyInt("duration") ?: 0)) return@runMpvAsync
+            mpv.command("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes")
+        }
     }
     // ANZ <--
 
@@ -1850,9 +1863,25 @@ class PlayerViewModel @JvmOverloads constructor(
         stopPreloadHttpServer()
         stopActivePreloadHttpServer()
         speedChannel.close()
-        synchronized(mpvLifecycleLock) {
-            isMpvClosed.set(true)
-            mpv.close()
+        isMpvClosed.set(true)
+        val mpvToClose = mpv
+        val lifecycleLock = mpvLifecycleLock
+        // Destroy native MPV off the main thread so pthread_join during demux/network
+        // teardown cannot trigger an ANR in Activity.performDestroy().
+        Thread(
+            {
+                synchronized(lifecycleLock) {
+                    try {
+                        mpvToClose.close()
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Failed to close MPV instance" }
+                    }
+                }
+            },
+            "mpv-destroy",
+        ).apply {
+            isDaemon = true
+            start()
         }
         // ANZ <--
         // ANK <--

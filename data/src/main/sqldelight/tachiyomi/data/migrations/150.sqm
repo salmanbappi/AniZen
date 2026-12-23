@@ -1,0 +1,107 @@
+-- ANZ -->
+-- Align libraryView with upstream single-pass stats views and group_concat(category_id)
+-- to eliminate duplicate full Anime rows for multi-category entries and redundant
+-- correlated episode/scanlator scans. Preserves covering indexes from migration 148.
+DROP VIEW IF EXISTS libraryView;
+CREATE VIEW libraryView AS
+SELECT
+    A.*,
+    CASE A.fetch_type
+        WHEN 1 THEN coalesce(ES.total, 0)
+        WHEN 0 THEN coalesce(ASS.child_count, 0)
+    END AS totalCount,
+    CASE A.fetch_type
+        WHEN 1 THEN coalesce(ES.seenCount, 0)
+        WHEN 0 THEN coalesce(ASS.fully_seen_seasons, 0)
+    END AS seenCount,
+    CASE A.fetch_type
+        WHEN 1 THEN coalesce(ES.latestUpload, 0)
+        WHEN 0 THEN coalesce(ASS.max_latest_upload, 0)
+    END AS latestUpload,
+    CASE A.fetch_type
+        WHEN 1 THEN coalesce(ES.fetchedAt, 0)
+        WHEN 0 THEN coalesce(ASS.max_fetched_at, 0)
+    END AS episodeFetchedAt,
+    CASE A.fetch_type
+        WHEN 1 THEN
+            CASE WHEN EXISTS (
+                SELECT 1 FROM excluded_scanlators ex
+                WHERE ex.anime_id = A._id
+            )
+            THEN coalesce((
+                SELECT max(h.last_seen)
+                FROM episodes e
+                JOIN history h ON e._id = h.episode_id
+                WHERE e.anime_id = A._id
+                  AND (e.scanlator IS NULL OR NOT EXISTS (
+                      SELECT 1 FROM excluded_scanlators ex
+                      WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+                  ))
+            ), 0)
+            ELSE coalesce(HS.lastSeen, 0)
+            END
+        WHEN 0 THEN coalesce(ASS.max_last_seen, 0)
+    END AS lastSeen,
+    CASE A.fetch_type
+        WHEN 1 THEN coalesce(ES.bookmarkCount, 0)
+        WHEN 0 THEN coalesce(ASS.total_bookmarks, 0)
+    END AS bookmarkCount,
+    CASE A.fetch_type
+        WHEN 1 THEN coalesce(ES.fillermarkCount, 0)
+        WHEN 0 THEN coalesce(ASS.total_fillermarks, 0)
+    END AS fillermarkCount,
+    coalesce(AC.categories, '0') AS categories
+FROM animes AS A
+LEFT JOIN episodestatsView AS ES
+ON A._id = ES.anime_id
+LEFT JOIN historystatsView AS HS
+ON A._id = HS.anime_id
+LEFT JOIN animeseasonstatsView AS ASS
+ON A._id = ASS.parent_id
+LEFT JOIN (
+    SELECT anime_id, group_concat(category_id) AS categories
+    FROM animes_categories
+    GROUP BY anime_id
+) AS AC
+ON AC.anime_id = A._id
+WHERE A.source <> 6969
+UNION ALL
+SELECT
+    A.*,
+    coalesce(EP.total, 0) AS totalCount,
+    coalesce(EP.seenCount, 0) AS seenCount,
+    coalesce(EP.latestUpload, 0) AS latestUpload,
+    coalesce(EP.fetchedAt, 0) AS episodeFetchedAt,
+    coalesce(EP.lastSeen, 0) AS lastSeen,
+    coalesce(EP.bookmarkCount, 0) AS bookmarkCount,
+    coalesce(EP.fillermarkCount, 0) AS fillermarkCount,
+    coalesce(AC.categories, '0') AS categories
+FROM animes A
+LEFT JOIN (
+    SELECT
+        ME.merge_id,
+        count(*) AS total,
+        sum(e.seen) AS seenCount,
+        coalesce(max(e.date_upload), 0) AS latestUpload,
+        coalesce(max(e.date_fetch), 0) AS fetchedAt,
+        coalesce(max(h.last_seen), 0) AS lastSeen,
+        sum(e.bookmark) AS bookmarkCount,
+        sum(e.fillermark) AS fillermarkCount
+    FROM merged ME
+    JOIN episodes e ON e.anime_id = ME.anime_id
+    LEFT JOIN history h ON e._id = h.episode_id
+    WHERE e.scanlator IS NULL OR NOT EXISTS (
+        SELECT 1 FROM excluded_scanlators ex
+        WHERE ex.anime_id = e.anime_id AND ex.scanlator = e.scanlator
+    )
+    GROUP BY ME.merge_id
+) AS EP
+ON A._id = EP.merge_id
+LEFT JOIN (
+    SELECT anime_id, group_concat(category_id) AS categories
+    FROM animes_categories
+    GROUP BY anime_id
+) AS AC
+ON AC.anime_id = A._id
+WHERE A.source = 6969;
+-- ANZ <--

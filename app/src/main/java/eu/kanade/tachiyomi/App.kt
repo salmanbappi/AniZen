@@ -29,6 +29,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.util.DebugLogger
+import eu.kanade.tachiyomi.util.system.DeviceUtil
 import com.elvishew.xlog.LogConfiguration
 import com.elvishew.xlog.LogLevel
 import com.elvishew.xlog.XLog
@@ -330,13 +331,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
             // ANZ -->
             crossfade((300 * this@App.animatorDurationScale).toInt()) // ANZ
-            allowRgb565(true) // ANZ
+            allowRgb565(DeviceUtil.isLowRamDevice(this@App))
             // ANZ <--
             if (networkPreferences.verboseLogging().get()) logger(DebugLogger())
 
             memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(this@App, 0.25) // Balanced 25% RAM allocation for stability
+                    // ANZ -->
+                    .maxSizePercent(this@App, 0.15) // Reserve headroom on 512MB largeHeap to prevent OOM
+                    // ANZ <--
                     .build()
             }
             diskCache {
@@ -470,6 +473,24 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         xLogD("Application booting...")
     }
+
+    // ANZ -->
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runCatching {
+                SingletonImageLoader.get(this).memoryCache?.clear()
+            }
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        runCatching {
+            SingletonImageLoader.get(this).memoryCache?.clear()
+        }
+    }
+    // ANZ <--
 
     private inner class DisableIncognitoReceiver : BroadcastReceiver() {
         private var registered = false

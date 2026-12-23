@@ -657,30 +657,37 @@ class LibraryScreenModel(
             // ANZ -->
             val sourcesById = sources.associateBy { it.first.id }
             libraryMangaList
-                .map { libraryManga ->
+                .flatMap { libraryManga ->
                     val mangaWithFolder = libraryManga.copy(folderId = folderMap[libraryManga.id])
-                    // Display mode based on user preference: take it from global library setting or category
-                    LibraryItem(
-                        mangaWithFolder,
-                        downloadCount = if (prefs.downloadBadge) {
-                            downloadManager.getDownloadCount(mangaWithFolder.anime).toLong()
-                        } else {
-                            0
-                        },
-                        unseenCount = mangaWithFolder.unseenCount,
-                        isLocal = if (prefs.localBadge) mangaWithFolder.anime.isLocal() else false,
-                        sourceLanguage = if (prefs.languageBadge || prefs.showLanguageIcon) {
-                            sourceManager.getOrStub(mangaWithFolder.anime.source).lang
-                        } else {
-                            ""
-                        },
-                        showSourceIcon = prefs.showSourceIcon,
-                        showLanguageIcon = prefs.showLanguageIcon,
-                        // ANZ -->
-                        showUnseenBadge = prefs.unreadBadge,
-                        // ANZ <--
-                        domainSource = sourcesById[mangaWithFolder.anime.source]?.first,
-                    )
+                    val downloadCount = if (prefs.downloadBadge) {
+                        downloadManager.getDownloadCount(mangaWithFolder.anime).toLong()
+                    } else {
+                        0
+                    }
+                    val isLocal = if (prefs.localBadge) mangaWithFolder.anime.isLocal() else false
+                    val sourceLanguage = if (prefs.languageBadge || prefs.showLanguageIcon) {
+                        sourceManager.getOrStub(mangaWithFolder.anime.source).lang
+                    } else {
+                        ""
+                    }
+                    val domainSource = sourcesById[mangaWithFolder.anime.source]?.first
+                    // Share the underlying Anime reference across category entries instead of
+                    // duplicating full DB rows per category in libraryView.
+                    mangaWithFolder.categories.map { categoryId ->
+                        LibraryItem(
+                            mangaWithFolder.copy(category = categoryId),
+                            downloadCount = downloadCount,
+                            unseenCount = mangaWithFolder.unseenCount,
+                            isLocal = isLocal,
+                            sourceLanguage = sourceLanguage,
+                            showSourceIcon = prefs.showSourceIcon,
+                            showLanguageIcon = prefs.showLanguageIcon,
+                            // ANZ -->
+                            showUnseenBadge = prefs.unreadBadge,
+                            // ANZ <--
+                            domainSource = domainSource,
+                        )
+                    }
                 }
                 .groupBy { it.libraryAnime.category }
             // ANZ <--

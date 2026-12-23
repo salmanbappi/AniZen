@@ -93,6 +93,13 @@ SELECT *
 FROM animes
 WHERE favorite = 1;
 
+-- ANZ -->
+getFavoriteIds:
+SELECT _id
+FROM animes
+WHERE favorite = 1;
+-- ANZ <--
+
 getSeenAnimeNotInLibrary:
 SELECT *
 FROM animes
