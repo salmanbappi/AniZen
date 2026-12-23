@@ -25,6 +25,7 @@ class ShellInterface : IShellInterface.Stub() {
         .getMethod("myUserId")
         .invoke(null) as Int
     private val context = createContext()
+
     // ANZ <--
     private val packageName = BuildConfig.APPLICATION_ID
 
