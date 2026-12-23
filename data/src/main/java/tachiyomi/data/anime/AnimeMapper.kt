@@ -126,7 +126,9 @@ object AnimeMapper {
         lastSeen: Long,
         bookmarkCount: Double,
         fillermarkCount: Double,
-        category: Long,
+        // ANZ -->
+        categories: String,
+        // ANZ <--
     ): LibraryAnime {
         val anime = mapAnime(
             id,
@@ -166,9 +168,16 @@ object AnimeMapper {
             memo,
             // ANZ <--
         )
+        // ANZ -->
+        val categoryIds = if (categories.isBlank()) {
+            listOf(0L)
+        } else {
+            categories.split(',').mapNotNull { it.trim().toLongOrNull() }.ifEmpty { listOf(0L) }
+        }
         return LibraryAnime(
             anime = anime,
-            category = category,
+            category = categoryIds.first(),
+            categories = categoryIds,
             totalEpisodes = totalCount,
             seenCount = seenCount.toLong(),
             latestUpload = latestUpload,
@@ -177,6 +186,7 @@ object AnimeMapper {
             bookmarkCount = bookmarkCount.toLong(),
             fillermarkCount = fillermarkCount.toLong(),
         )
+        // ANZ <--
     }
 
     fun mapSeasonAnime(

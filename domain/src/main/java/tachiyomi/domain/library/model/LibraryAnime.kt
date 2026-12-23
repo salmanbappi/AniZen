@@ -15,6 +15,9 @@ data class LibraryAnime(
     val episodeFetchedAt: Long,
     val lastSeen: Long,
     val folderId: Long? = null,
+    // ANZ -->
+    val categories: List<Long> = listOf(category),
+    // ANZ <--
 ) {
     val id: Long = anime.id
 

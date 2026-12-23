@@ -196,8 +196,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         val groupAnimeLibraryUpdateType = libraryPreferences.groupLibraryUpdateType().get()
         // SY <--
 
+        // ANZ -->
         val listToUpdate = if (categoryId != -1L) {
-            libraryAnime.filter { it.category == categoryId }
+            libraryAnime.filter { categoryId in it.categories }
         } else if (
             group == LibraryGroup.BY_DEFAULT ||
             groupAnimeLibraryUpdateType == GroupLibraryMode.GLOBAL ||
@@ -208,14 +209,14 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         ) {
             val categoriesToUpdate = libraryPreferences.updateCategories().get().map { it.toLong() }
             val includedAnime = if (categoriesToUpdate.isNotEmpty()) {
-                libraryAnime.filter { it.category in categoriesToUpdate }
+                libraryAnime.filter { it.categories.any { category -> category in categoriesToUpdate } }
             } else {
                 libraryAnime
             }
 
             val categoriesToExclude = libraryPreferences.updateCategoriesExclude().get().map { it.toLong() }
             val excludedAnimeIds = if (categoriesToExclude.isNotEmpty()) {
-                libraryAnime.filter { it.category in categoriesToExclude }.map { it.anime.id }
+                libraryAnime.filter { it.categories.any { category -> category in categoriesToExclude } }.map { it.anime.id }
             } else {
                 emptyList()
             }
@@ -223,6 +224,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             includedAnime
                 .filterNot { it.anime.id in excludedAnimeIds }
         } else {
+        // ANZ <--
             when (group) {
                 LibraryGroup.BY_TRACK_STATUS -> {
                     val trackingExtra = groupExtra?.toIntOrNull() ?: -1
