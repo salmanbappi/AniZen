@@ -224,7 +224,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             includedAnime
                 .filterNot { it.anime.id in excludedAnimeIds }
         } else {
-        // ANZ <--
+            // ANZ <--
             when (group) {
                 LibraryGroup.BY_TRACK_STATUS -> {
                     val trackingExtra = groupExtra?.toIntOrNull() ?: -1
