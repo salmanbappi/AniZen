@@ -18,6 +18,10 @@ interface AnimeRepository {
 
     suspend fun getFavorites(): List<Anime>
 
+    // ANZ -->
+    suspend fun getFavoriteIds(): List<Long>
+    // ANZ <--
+
     suspend fun getSeenAnimeNotInLibrary(): List<Anime>
 
     suspend fun getLibraryAnime(): List<LibraryAnime>

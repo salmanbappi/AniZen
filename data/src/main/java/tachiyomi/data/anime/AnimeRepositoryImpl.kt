@@ -48,6 +48,12 @@ class AnimeRepositoryImpl(
         return handler.awaitList { animesQueries.getFavorites(AnimeMapper::mapAnime) }
     }
 
+    // ANZ -->
+    override suspend fun getFavoriteIds(): List<Long> {
+        return handler.awaitList { animesQueries.getFavoriteIds() }
+    }
+    // ANZ <--
+
     override suspend fun getSeenAnimeNotInLibrary(): List<Anime> {
         return handler.awaitList { animesQueries.getSeenAnimeNotInLibrary(AnimeMapper::mapAnime) }
     }

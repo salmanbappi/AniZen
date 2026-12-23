@@ -10,7 +10,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,6 +35,13 @@ import java.util.concurrent.ConcurrentHashMap
  * Format of a persisted entry: "animeId:lastModified:value".
  */
 object CoverColorObserver {
+    // ANZ -->
+    // Primary lock-free stores: avoids copying the entire map on every cover extraction.
+    private val vibrantColorsMap = ConcurrentHashMap<Long, Int>()
+    private val ratiosMap = ConcurrentHashMap<Long, Float>()
+    private var colorEmitScheduled = false
+    // ANZ <--
+
     private val _vibrantColors = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val vibrantColors = _vibrantColors.asStateFlow()
 
@@ -73,8 +79,10 @@ object CoverColorObserver {
     /** True while a flush pass is armed (sleeping in its debounce or running). */
     private var flushScheduled = false
 
-    private val prefs: LibraryPreferences
-        get() = Injekt.get<LibraryPreferences>()
+    // ANZ -->
+    private val prefs: LibraryPreferences by lazy { Injekt.get() }
+    private val animeRepository: AnimeRepository by lazy { Injekt.get() }
+    // ANZ <--
 
     // region Update
 
@@ -86,16 +94,21 @@ object CoverColorObserver {
     fun update(animeId: Long, color: Int, coverLastModified: Long = 0L): Boolean {
         var changed = false
         synchronized(lock) {
-            val previous = _vibrantColors.value[animeId]
+            // ANZ -->
+            val previous = vibrantColorsMap[animeId]
             val previousVersion = lastModified[animeId]
             if (previous != color || previousVersion != coverLastModified) {
-                _vibrantColors.update { it + (animeId to color) }
+                vibrantColorsMap[animeId] = color
                 lastModified[animeId] = coverLastModified
                 pendingColors += encode(animeId, coverLastModified, color)
                 changed = true
             }
+            // ANZ <--
         }
-        if (changed) scheduleFlush()
+        if (changed) {
+            scheduleColorEmit()
+            scheduleFlush()
+        }
         return changed
     }
 
@@ -107,20 +120,20 @@ object CoverColorObserver {
     fun updateRatio(animeId: Long, ratio: Float, coverLastModified: Long = 0L): Boolean {
         var changed = false
         synchronized(lock) {
-            val previous = _ratios.value[animeId]
+            // ANZ -->
+            val previous = ratiosMap[animeId]
             val previousVersion = lastModified[animeId]
             val sameValue = previous != null && Math.abs(previous - ratio) < 0.01f
             if (!sameValue || previousVersion != coverLastModified) {
-                _ratios.update { it + (animeId to ratio) }
-                // ANZ -->
+                ratiosMap[animeId] = ratio
                 // Same lock as the store write, so a composition can never read the store and
                 // miss the mirror (or vice versa).
                 publishRatio(animeId, ratio)
-                // ANZ <--
                 lastModified[animeId] = coverLastModified
                 pendingRatios += encode(animeId, coverLastModified, ratio)
                 changed = true
             }
+            // ANZ <--
         }
         if (changed) scheduleFlush()
         return changed
@@ -141,7 +154,9 @@ object CoverColorObserver {
             val version = lastModified[animeId]
             if (version != null && version != coverLastModified) return null
         }
-        return _vibrantColors.value[animeId]
+        // ANZ -->
+        return vibrantColorsMap[animeId]
+        // ANZ <--
     }
 
     /**
@@ -152,7 +167,9 @@ object CoverColorObserver {
             val version = lastModified[animeId]
             if (version != null && version != coverLastModified) return null
         }
-        return _ratios.value[animeId]
+        // ANZ -->
+        return ratiosMap[animeId]
+        // ANZ <--
     }
 
     // ANZ -->
@@ -167,10 +184,12 @@ object CoverColorObserver {
             val existing = ratioStates[animeId]
             if (existing != null) return existing
 
-            val created = mutableStateOf(_ratios.value[animeId])
+            // ANZ -->
+            val created = mutableStateOf(ratiosMap[animeId])
             ratioStates.put(animeId, created)
-            _ratios.value[animeId]?.let { created.value = it }
+            ratiosMap[animeId]?.let { created.value = it }
             return created
+            // ANZ <--
         }
     }
 
@@ -214,7 +233,9 @@ object CoverColorObserver {
     suspend fun load() {
         // CancellationException must propagate, not be swallowed by runCatching.
         val favorites = try {
-            Injekt.get<AnimeRepository>().getFavorites().map { it.id }.toSet()
+            // ANZ -->
+            animeRepository.getFavoriteIds().toHashSet()
+            // ANZ <--
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -255,12 +276,18 @@ object CoverColorObserver {
             // Merge (not replace): a cover extracted while this load was running must not
             // be wiped by the snapshot read from prefs moments earlier. In-memory entries
             // (freshest) win over the prefs snapshot; prefs fill in ids not yet seen.
-            if (colors.isNotEmpty()) _vibrantColors.value = colors + _vibrantColors.value
-            if (ratios.isNotEmpty()) _ratios.value = ratios + _ratios.value
             // ANZ -->
-            // Mirror what was just hydrated: a screen composed while this load was running holds
-            // states created from the pre-hydration store. States created later read [_ratios].
-            if (ratios.isNotEmpty()) publishRatios(ratios)
+            if (colors.isNotEmpty()) {
+                colors.forEach { (id, c) -> vibrantColorsMap.putIfAbsent(id, c) }
+                _vibrantColors.value = HashMap(vibrantColorsMap)
+            }
+            if (ratios.isNotEmpty()) {
+                ratios.forEach { (id, r) -> ratiosMap.putIfAbsent(id, r) }
+                _ratios.value = HashMap(ratiosMap)
+                // Mirror what was just hydrated: a screen composed while this load was running holds
+                // states created from the pre-hydration store. States created later read [ratiosMap].
+                publishRatios(ratios)
+            }
             // ANZ <--
             // Same rule for versions: keep the in-memory (newer) version when present.
             versions.forEach { (id, v) -> lastModified.putIfAbsent(id, v) }
@@ -321,6 +348,28 @@ object CoverColorObserver {
      * Debounced flush: called after every stored update. Bursts coalesce — while a flush is
      * armed, further updates ride the same pass instead of re-arming.
      */
+    // ANZ -->
+    private fun scheduleColorEmit() {
+        val shouldLaunch = synchronized(lock) {
+            if (colorEmitScheduled) {
+                false
+            } else {
+                colorEmitScheduled = true
+                true
+            }
+        }
+        if (!shouldLaunch) return
+        scope.launch {
+            delay(COLOR_EMIT_DEBOUNCE_MS)
+            val snapshot = synchronized(lock) {
+                colorEmitScheduled = false
+                HashMap(vibrantColorsMap)
+            }
+            _vibrantColors.value = snapshot
+        }
+    }
+    // ANZ <--
+
     private fun scheduleFlush() {
         armFlush(debounceMs = FLUSH_DEBOUNCE_MS)
     }
@@ -377,7 +426,9 @@ object CoverColorObserver {
         // whole query duration. CancellationException must NOT be swallowed (runCatching
         // catches it), or a cancelled flush would keep writing after App.onStop replaced it.
         val favorites = try {
-            Injekt.get<AnimeRepository>().getFavorites().map { it.id }.toSet()
+            // ANZ -->
+            animeRepository.getFavoriteIds().toHashSet()
+            // ANZ <--
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -460,6 +511,9 @@ object CoverColorObserver {
 
     // endregion
 
-    private const val FLUSH_DEBOUNCE_MS = 500L
+    // ANZ -->
+    private const val COLOR_EMIT_DEBOUNCE_MS = 150L
+    private const val FLUSH_DEBOUNCE_MS = 3_000L
+    // ANZ <--
     private const val TAG = "CoverColorObserver"
 }
