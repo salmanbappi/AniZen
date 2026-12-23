@@ -57,6 +57,10 @@
 -keep class eu.kanade.tachiyomi.torrentutils.** { public protected *; }
 
 # ANZ -->
+# Shizuku UserService (instantiated reflectively in Shizuku's remote process)
+-keep class eu.kanade.tachiyomi.shizuku.ShellInterface { *; }
+-keep class eu.kanade.tachiyomi.shizuku.IShellInterface** { *; }
+
 # Discord Social SDK (AAR + JNI bridge callbacks)
 -keep class com.discord.socialsdk.** { *; }
 -keepclassmembers class eu.kanade.tachiyomi.data.connections.discord.DiscordSocialSdk { *; }

@@ -76,9 +76,9 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
         override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
             if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
                 if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    ready = true
-                    checkQueue()
+                    // ANZ -->
                     Shizuku.bindUserService(shizukuArgs, connection)
+                    // ANZ <--
                 } else {
                     service.stopSelf()
                 }
