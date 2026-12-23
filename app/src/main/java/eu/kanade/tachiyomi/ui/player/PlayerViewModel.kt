@@ -1850,9 +1850,25 @@ class PlayerViewModel @JvmOverloads constructor(
         stopPreloadHttpServer()
         stopActivePreloadHttpServer()
         speedChannel.close()
-        synchronized(mpvLifecycleLock) {
-            isMpvClosed.set(true)
-            mpv.close()
+        isMpvClosed.set(true)
+        val mpvToClose = mpv
+        val lifecycleLock = mpvLifecycleLock
+        // Destroy native MPV off the main thread so pthread_join during demux/network
+        // teardown cannot trigger an ANR in Activity.performDestroy().
+        Thread(
+            {
+                synchronized(lifecycleLock) {
+                    try {
+                        mpvToClose.close()
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Failed to close MPV instance" }
+                    }
+                }
+            },
+            "mpv-destroy",
+        ).apply {
+            isDaemon = true
+            start()
         }
         // ANZ <--
         // ANK <--
