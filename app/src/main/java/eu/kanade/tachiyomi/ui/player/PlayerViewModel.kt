@@ -1378,6 +1378,23 @@ class PlayerViewModel @JvmOverloads constructor(
         runMpvAsync { mpv.setPropertyBoolean("pause", false) }
     }
 
+    fun setAudioChannels(channels: eu.kanade.tachiyomi.ui.player.settings.AudioChannels) {
+        runMpvAsync {
+            if (channels == eu.kanade.tachiyomi.ui.player.settings.AudioChannels.ReverseStereo) {
+                mpv.setPropertyString(
+                    eu.kanade.tachiyomi.ui.player.settings.AudioChannels.AutoSafe.property,
+                    eu.kanade.tachiyomi.ui.player.settings.AudioChannels.AutoSafe.value,
+                )
+            } else {
+                mpv.setPropertyString(
+                    eu.kanade.tachiyomi.ui.player.settings.AudioChannels.ReverseStereo.property,
+                    "",
+                )
+            }
+            mpv.setPropertyString(channels.property, channels.value)
+        }
+    }
+
     fun setSpeed(speed: Float) {
         if (isMpvClosed.get() || !mpv.isInitialized) return
         speedChannel.trySend(speed)

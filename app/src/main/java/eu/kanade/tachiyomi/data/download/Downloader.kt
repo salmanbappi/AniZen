@@ -2469,6 +2469,9 @@ class Downloader(
         partPrefix: String = "",
         trackProgress: Boolean = true,
         httpServerHolder: AtomicReference<HttpServer?>? = null,
+        // ANZ -->
+        refreshUrlSelector: ((Video) -> String?)? = null,
+        // ANZ <--
     ): File {
         val selection = resolveHlsMediaAndMaster(download, streamUrl, headers, httpServerHolder)
         val initialPlaylist = selection.mediaPlaylist
@@ -2494,9 +2497,20 @@ class Downloader(
         suspend fun refreshPlaylistIfNeeded(refreshed: Video, newHeaders: Headers): HlsMediaPlaylist {
             return playlistRefreshMutex.withLock {
                 if (playlistEpoch.get() < download.urlEpoch) {
-                    val reResolved = resolveHlsMediaAndMaster(download, refreshed.videoUrl, newHeaders, httpServerHolder)
-                    playlistRef.set(reResolved.mediaPlaylist)
+                    // ANZ -->
+                    val refreshedUrl = if (refreshUrlSelector != null) {
+                        refreshUrlSelector(refreshed)
+                    } else if (trackProgress) {
+                        refreshed.videoUrl
+                    } else {
+                        null
+                    }
+                    if (!refreshedUrl.isNullOrBlank()) {
+                        val reResolved = resolveHlsMediaAndMaster(download, refreshedUrl, newHeaders, httpServerHolder)
+                        playlistRef.set(reResolved.mediaPlaylist)
+                    }
                     playlistEpoch.set(download.urlEpoch)
+                    // ANZ <--
                 }
                 playlistRef.get()
             }
@@ -2707,6 +2721,9 @@ class Downloader(
                         partPrefix = "${filename}_audio_",
                         trackProgress = false,
                         httpServerHolder = httpServerHolder,
+                        // ANZ -->
+                        refreshUrlSelector = { null },
+                        // ANZ <--
                     )
                     tempTrackFiles.add(hlsAudioFile)
                     audioFiles.add(hlsAudioFile)
@@ -2724,6 +2741,9 @@ class Downloader(
                         tempFiles = tempTrackFiles,
                         trackProgress = false,
                         httpServerHolder = httpServerHolder,
+                        // ANZ -->
+                        refreshUrlSelector = { refreshed -> refreshed.audioTracks.getOrNull(index)?.url },
+                        // ANZ <--
                     )
                     if (audioFile != null && audioFile.exists()) {
                         audioFiles.add(audioFile)
@@ -3363,6 +3383,8 @@ class Downloader(
                                 position += transferred
                                 remaining -= transferred
                                 mergedBytes += transferred
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 inChannel.position(position)
                                 val byteBuf = ByteBuffer.wrap(fallbackBuffer)
@@ -3752,17 +3774,25 @@ class Downloader(
                 notifier.onProgressChange(download)
             }
         }
+        val muxErrorLog = StringBuilder()
         val logCallback = LogCallback { log ->
             if (log.level <= Level.AV_LOG_WARNING) {
-                logcat(LogPriority.WARN) { "FFmpeg mux: ${log.message}" }
+                val msg = log.message.orEmpty()
+                logcat(LogPriority.WARN) { "FFmpeg mux: $msg" }
+                synchronized(muxErrorLog) {
+                    muxErrorLog.append(msg)
+                    if (muxErrorLog.length > MAX_LOG_BUFFER_CHARS) {
+                        muxErrorLog.delete(0, LOG_BUFFER_TRIM_CHARS)
+                    }
+                }
             }
         }
 
-        val success = ffmpegMutex.withLock {
-            suspendCancellableCoroutine<Boolean> { continuation ->
+        val returnCode = ffmpegMutex.withLock {
+            suspendCancellableCoroutine<ReturnCode?> { continuation ->
                 val session = FFmpegKit.executeWithArgumentsAsync(
                     args,
-                    { continuation.resume(ReturnCode.isSuccess(it.getReturnCode())) },
+                    { continuation.resume(it.getReturnCode()) },
                     logCallback,
                     statCallback,
                 )
@@ -3772,9 +3802,11 @@ class Downloader(
                 }
             }
         }
+        val success = ReturnCode.isSuccess(returnCode)
         if (!success || !tmpOut.exists() || tmpOut.length() <= 0L || !tmpOut.hasValidVideoSignature()) {
+            val detail = synchronized(muxErrorLog) { muxErrorLog.toString().trim().takeLast(300) }
             tmpOut.delete()
-            throw IOException("Local FFmpeg mux failed")
+            throw IOException("Local FFmpeg mux failed (rc=$returnCode)${if (detail.isNotEmpty()) ": $detail" else ""}")
         }
         outputFile.delete()
         if (!tmpOut.renameTo(outputFile)) {
@@ -3795,6 +3827,9 @@ class Downloader(
         tempFiles: MutableList<File>,
         trackProgress: Boolean,
         httpServerHolder: AtomicReference<HttpServer?>? = null,
+        // ANZ -->
+        refreshUrlSelector: ((Video) -> String?)? = null,
+        // ANZ <--
     ): File? {
         if (!streamUrl.startsWith("http", ignoreCase = true) || streamUrl.contains(".mpd", ignoreCase = true)) {
             return null
@@ -3809,6 +3844,9 @@ class Downloader(
                 partPrefix = "${trackName}_",
                 trackProgress = trackProgress,
                 httpServerHolder = httpServerHolder,
+                // ANZ -->
+                refreshUrlSelector = refreshUrlSelector,
+                // ANZ <--
             )
         } else {
             try {
@@ -3830,6 +3868,9 @@ class Downloader(
                     partPrefix = "${trackName}_",
                     trackProgress = trackProgress,
                     httpServerHolder = httpServerHolder,
+                    // ANZ -->
+                    refreshUrlSelector = refreshUrlSelector,
+                    // ANZ <--
                 )
             }
         }

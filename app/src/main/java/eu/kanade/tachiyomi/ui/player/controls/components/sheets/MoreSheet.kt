@@ -101,7 +101,6 @@ fun MoreSheet(
     val gesturePreferences = remember { Injekt.get<GesturePreferences>() }
     // ANZ -->
     val activity = LocalContext.current as? PlayerActivity
-    val mpv = activity?.viewModel?.mpv
     // ANZ <--
     val longPressAction by gesturePreferences.longPressAction().collectAsState()
     val pausedLongPressAction by gesturePreferences.pausedLongPressAction().collectAsState()
@@ -287,12 +286,7 @@ fun MoreSheet(
                         onClick = {
                             audioPreferences.audioChannels().set(it)
                             // ANZ -->
-                            if (it == AudioChannels.ReverseStereo) {
-                                mpv?.setPropertyString(AudioChannels.AutoSafe.property, AudioChannels.AutoSafe.value)
-                            } else {
-                                mpv?.setPropertyString(AudioChannels.ReverseStereo.property, "")
-                            }
-                            mpv?.setPropertyString(it.property, it.value)
+                            activity?.viewModel?.setAudioChannels(it)
                             // ANZ <--
                         },
                         label = { Text(text = stringResource(it.titleRes)) },
