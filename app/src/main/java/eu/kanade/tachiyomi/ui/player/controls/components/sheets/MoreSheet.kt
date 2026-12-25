@@ -101,6 +101,7 @@ fun MoreSheet(
     val gesturePreferences = remember { Injekt.get<GesturePreferences>() }
     // ANZ -->
     val activity = LocalContext.current as? PlayerActivity
+    val mpv = activity?.viewModel?.mpv
     // ANZ <--
     val longPressAction by gesturePreferences.longPressAction().collectAsState()
     val pausedLongPressAction by gesturePreferences.pausedLongPressAction().collectAsState()
