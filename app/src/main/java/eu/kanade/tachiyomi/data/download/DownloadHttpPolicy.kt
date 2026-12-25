@@ -497,7 +497,11 @@ open class SourceCooldownRegistry {
     suspend fun awaitCooldownIfNeeded(sourceKey: String, host: String? = null) {
         val remaining = remainingCooldownMs(sourceKey, host)
         if (remaining > 0L) {
-            delay(remaining)
+            // ANZ -->
+            // Add wakeup jitter so concurrent workers do not stampede the host at the same ms.
+            val jitterMs = Random.nextLong(0L, COOLDOWN_WAKEUP_JITTER_MS + 1L)
+            delay(remaining + jitterMs)
+            // ANZ <--
         }
     }
 
@@ -562,6 +566,9 @@ open class SourceCooldownRegistry {
         const val DEFAULT_COOLDOWN_MS = 2_000L
         const val MIN_COOLDOWN_MS = 250L
         const val MAX_RETRY_AFTER_MS = 120_000L
+        // ANZ -->
+        const val COOLDOWN_WAKEUP_JITTER_MS = 1_500L
+        // ANZ <--
         const val DEFAULT_BACKOFF_BASE_MS = 500L
         const val DEFAULT_BACKOFF_MAX_MS = 15_000L
         private const val MILLIS_PER_SECOND = 1_000L

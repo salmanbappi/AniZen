@@ -214,21 +214,8 @@ fun MoreSheet(
                         },
                         onClick = {
                             // ANZ -->
-                            val isInternalPage = page in 1..5
                             val wasInternalPage = statisticsPage in 1..5
-
-                            if (isInternalPage) {
-                                // If switching TO an internal page (1-5)
-                                if (!wasInternalPage) {
-                                    mpv?.command("script-binding", "stats/display-stats-toggle")
-                                }
-                                mpv?.command("script-binding", "stats/display-page-$page")
-                            } else if (page == 0) {
-                                // If turning stats OFF
-                                if (wasInternalPage) {
-                                    mpv?.command("script-binding", "stats/display-stats-toggle")
-                                }
-                            }
+                            activity?.viewModel?.updateStatsPage(page, wasInternalPage)
                             advancedPreferences.playerStatisticsPage().set(page)
                             // ANZ <--
                         },

@@ -107,18 +107,20 @@ class DownloadQueueScreenModel(
     init {
         screenModelScope.launch {
             downloadManager.queueState
-                .map { downloads ->
-                    downloads
-                        .groupBy { it.source }
-                        .map { entry ->
-                            DownloadHeaderItem(entry.key.id, entry.key.name, entry.value.size).apply {
-                                addSubItems(0, entry.value.map { DownloadItem(it, this) })
-                            }
-                        }
-                }
+                .map(::buildHeaderItems)
                 .collectLatest { newList -> _state.update { newList } }
         }
     }
+
+    // ANZ -->
+    private fun buildHeaderItems(downloads: List<Download>): List<DownloadHeaderItem> = downloads
+        .groupBy { it.source }
+        .map { entry ->
+            DownloadHeaderItem(entry.key.id, entry.key.name, entry.value.size).apply {
+                addSubItems(0, entry.value.map { DownloadItem(it, this) })
+            }
+        }
+    // ANZ <--
 
     override fun onDispose() {
         progressJobs.values.forEach { it.cancel() }
@@ -136,9 +138,21 @@ class DownloadQueueScreenModel(
 
     fun startDownloads() = downloadManager.startDownloads()
     fun pauseDownloads() = downloadManager.pauseDownloads()
-    fun clearQueue() = downloadManager.clearQueue()
+    // ANZ -->
+    fun clearQueue() {
+        _state.value = emptyList()
+        downloadManager.clearQueue()
+    }
     fun reorder(downloads: List<Download>) = downloadManager.reorderQueue(downloads)
-    fun cancel(downloads: List<Download>) = downloadManager.cancelQueuedDownloads(downloads)
+    fun cancel(downloads: List<Download>) {
+        val canceledIds = downloads.mapTo(HashSet()) { it.episode.id }
+        if (canceledIds.isNotEmpty()) {
+            val remaining = downloadManager.queueState.value.filterNot { it.episode.id in canceledIds }
+            _state.value = buildHeaderItems(remaining)
+        }
+        downloadManager.cancelQueuedDownloads(downloads)
+    }
+    // ANZ <--
 
     fun <R : Comparable<R>> reorderQueue(selector: (DownloadItem) -> R, reverse: Boolean = false) {
         val adapter = adapter ?: return

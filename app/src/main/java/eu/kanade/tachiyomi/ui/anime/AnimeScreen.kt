@@ -227,7 +227,17 @@ class AnimeScreen(
             { shareAnime(context, screenModel.anime, screenModel.source) }
         }.takeIf { isHttpSource }
         val onEditNotesClicked = remember(navigator, successState.anime) {
-            { navigator.push(AnimeNotesScreen(successState.anime)) }
+            // ANZ -->
+            {
+                navigator.push(
+                    AnimeNotesScreen(
+                        animeId = successState.anime.id,
+                        animeTitle = successState.anime.title,
+                        initialNote = successState.anime.note.orEmpty(),
+                    ),
+                )
+            }
+            // ANZ <--
         }.takeIf { successState.anime.favorite } ?: {}
         val onMigrateClicked = remember(navigator, successState.anime.id) {
             { navigator.push(MigrationConfigScreen(successState.anime.id)) }

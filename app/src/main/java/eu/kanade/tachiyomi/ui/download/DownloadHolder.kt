@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.download
 
 import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import eu.davidea.viewholders.FlexibleViewHolder
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -138,7 +139,12 @@ class DownloadHolder(private val view: View, val adapter: DownloadAdapter) :
             }
 
             // Line 2: Network Performance (Speed/ETA)
-            if (speed.isNotEmpty() || eta.isNotEmpty()) {
+            // ANZ -->
+            val isLocalStage = download.status == Download.State.MERGING ||
+                download.status == Download.State.DECRYPTING ||
+                download.status == Download.State.FINALIZING
+            if (!isLocalStage && (speed.isNotEmpty() || eta.isNotEmpty())) {
+                // ANZ <--
                 if (speed.isNotEmpty()) append("Speed: ").append(speed)
                 if (eta.isNotEmpty()) {
                     if (speed.isNotEmpty()) append(" • ")
@@ -205,13 +211,21 @@ class DownloadHolder(private val view: View, val adapter: DownloadAdapter) :
     }
 
     private fun showPopupMenu(view: View) {
+        // ANZ -->
+        val initialPos = bindingAdapterPosition
+        if (initialPos == RecyclerView.NO_POSITION) return
         view.popupMenu(
             menuRes = R.menu.download_single,
             initMenu = {
-                val header = (adapter.getItem(bindingAdapterPosition) as? DownloadItem)?.header
-                findItem(R.id.move_to_top).isVisible = bindingAdapterPosition > 1
+                val pos = bindingAdapterPosition
+                val header = if (pos != RecyclerView.NO_POSITION) {
+                    (adapter.getItem(pos) as? DownloadItem)?.header
+                } else {
+                    null
+                }
+                findItem(R.id.move_to_top).isVisible = pos > 1
                 findItem(R.id.move_to_bottom).isVisible =
-                    bindingAdapterPosition != adapter.itemCount - 1
+                    pos != RecyclerView.NO_POSITION && pos != adapter.itemCount - 1
                 findItem(R.id.move_to_top_series).isVisible =
                     header != null &&
                     adapter.headerItems.firstOrNull() != header
@@ -220,8 +234,12 @@ class DownloadHolder(private val view: View, val adapter: DownloadAdapter) :
                     adapter.headerItems.lastOrNull() != header
             },
             onMenuItemClick = {
-                adapter.downloadItemListener.onMenuItemClick(bindingAdapterPosition, this)
+                val pos = bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) {
+                    adapter.downloadItemListener.onMenuItemClick(pos, this)
+                }
             },
         )
+        // ANZ <--
     }
 }

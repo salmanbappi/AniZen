@@ -1395,6 +1395,20 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
+    fun updateStatsPage(page: Int, wasInternalPage: Boolean) {
+        runMpvAsync {
+            val isInternalPage = page in 1..5
+            if (isInternalPage) {
+                if (!wasInternalPage) {
+                    mpv.command("script-binding", "stats/display-stats-toggle")
+                }
+                mpv.command("script-binding", "stats/display-page-$page")
+            } else if (page == 0 && wasInternalPage) {
+                mpv.command("script-binding", "stats/display-stats-toggle")
+            }
+        }
+    }
+
     fun setSpeed(speed: Float) {
         if (isMpvClosed.get() || !mpv.isInitialized) return
         speedChannel.trySend(speed)

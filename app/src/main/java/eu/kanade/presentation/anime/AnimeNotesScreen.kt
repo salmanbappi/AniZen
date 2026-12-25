@@ -24,7 +24,9 @@ fun AnimeNotesScreen(
             AppBar(
                 titleContent = {
                     AppBarTitle(
-                        title = state.anime.title,
+                        // ANZ -->
+                        title = state.title,
+                        // ANZ <--
                         subtitle = stringResource(MR.strings.action_edit_notes),
                     )
                 },
