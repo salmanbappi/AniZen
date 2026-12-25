@@ -566,8 +566,10 @@ open class SourceCooldownRegistry {
         const val DEFAULT_COOLDOWN_MS = 2_000L
         const val MIN_COOLDOWN_MS = 250L
         const val MAX_RETRY_AFTER_MS = 120_000L
+
         // ANZ -->
         const val COOLDOWN_WAKEUP_JITTER_MS = 1_500L
+
         // ANZ <--
         const val DEFAULT_BACKOFF_BASE_MS = 500L
         const val DEFAULT_BACKOFF_MAX_MS = 15_000L

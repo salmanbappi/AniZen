@@ -138,6 +138,7 @@ class DownloadQueueScreenModel(
 
     fun startDownloads() = downloadManager.startDownloads()
     fun pauseDownloads() = downloadManager.pauseDownloads()
+
     // ANZ -->
     fun clearQueue() {
         _state.value = emptyList()

@@ -225,7 +225,8 @@ class DownloadHolder(private val view: View, val adapter: DownloadAdapter) :
                 }
                 findItem(R.id.move_to_top).isVisible = pos > 1
                 findItem(R.id.move_to_bottom).isVisible =
-                    pos != RecyclerView.NO_POSITION && pos != adapter.itemCount - 1
+                    pos != RecyclerView.NO_POSITION &&
+                    pos != adapter.itemCount - 1
                 findItem(R.id.move_to_top_series).isVisible =
                     header != null &&
                     adapter.headerItems.firstOrNull() != header
