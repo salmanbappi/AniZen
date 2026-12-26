@@ -1330,7 +1330,7 @@ class Downloader(
                 throw IOException("Staged video validation failed before commit: $finalName")
             }
 
-            commitTempDirAtomically(destDir, publicDir, filename)
+            commitTempDirAtomically(destDir, publicDir, filename, download)
 
             val committedDir = publicDir.findFile(filename)
             if (committedDir == null || !committedDir.hasPlayableVideo()) {
@@ -1428,6 +1428,9 @@ class Downloader(
         destDir: UniFile,
         publicDir: UniFile,
         filename: String,
+        // ANZ -->
+        download: Download,
+        // ANZ <--
     ) {
         val existingFinal = publicDir.findFile(filename)
         if (existingFinal == null) {
@@ -1435,7 +1438,9 @@ class Downloader(
             val targetDir = publicDir.createDirectory(filename)
                 ?: throw IOException("Could not create episode directory: $filename")
             try {
-                copyUniDirChildren(destDir, targetDir)
+                // ANZ -->
+                copyUniDirChildren(destDir, targetDir, download)
+                // ANZ <--
                 if (!targetDir.hasPlayableVideo()) {
                     throw IOException("Copied episode directory failed validation: $filename")
                 }
@@ -1457,7 +1462,9 @@ class Downloader(
                     val targetDir = publicDir.createDirectory(filename)
                         ?: throw IOException("Could not create episode directory: $filename")
                     createdTarget = targetDir
-                    copyUniDirChildren(destDir, targetDir)
+                    // ANZ -->
+                    copyUniDirChildren(destDir, targetDir, download)
+                    // ANZ <--
                     destDir.delete()
                 }
                 val committed = publicDir.findFile(filename)
@@ -1482,39 +1489,76 @@ class Downloader(
         }
         val oldNames = existingFinal.listFiles().orEmpty().mapNotNull { it.name }.toSet()
         val newNames = stagedChildren.mapNotNull { it.name }.toSet()
+        // ANZ -->
+        val totalFallbackBytes = stagedChildren.sumOf { it.length().coerceAtLeast(0L) }.coerceAtLeast(1L)
+        val fallbackCopied = AtomicLong(0L)
         for (child in stagedChildren) {
             val childName = child.name ?: continue
             existingFinal.findFile(childName)?.delete()
             val targetFile = existingFinal.createFile(childName)
                 ?: throw IOException("Could not create file while finalizing: $childName")
-            copyUniStream(child, targetFile)
+            copyUniStream(child, targetFile, download, fallbackCopied, totalFallbackBytes)
         }
+        // ANZ <--
         oldNames.filterNot { it in newNames }.forEach { staleName ->
             existingFinal.findFile(staleName)?.delete()
         }
         destDir.delete()
     }
 
-    private suspend fun copyUniDirChildren(srcDir: UniFile, targetDir: UniFile) {
-        for (child in srcDir.listFiles().orEmpty()) {
+    private suspend fun copyUniDirChildren(
+        srcDir: UniFile,
+        targetDir: UniFile,
+        // ANZ -->
+        download: Download,
+        // ANZ <--
+    ) {
+        // ANZ -->
+        val children = srcDir.listFiles().orEmpty()
+        val totalBytes = children.sumOf { it.length().coerceAtLeast(0L) }.coerceAtLeast(1L)
+        val copiedSoFar = AtomicLong(0L)
+        for (child in children) {
             currentCoroutineContext().ensureActive()
             val childName = child.name ?: continue
             val targetFile = targetDir.createFile(childName)
                 ?: throw IOException("Could not create file while finalizing: $childName")
-            copyUniStream(child, targetFile)
+            copyUniStream(child, targetFile, download, copiedSoFar, totalBytes)
         }
+        // ANZ <--
     }
 
-    private suspend fun copyUniStream(source: UniFile, dest: UniFile) {
+    private suspend fun copyUniStream(
+        source: UniFile,
+        dest: UniFile,
+        // ANZ -->
+        download: Download,
+        copiedSoFar: AtomicLong,
+        totalBytes: Long,
+        // ANZ <--
+    ) {
         val buffer = BufferPool.obtain()
         try {
             source.openInputStream().use { input ->
                 dest.openOutputStream().use { output ->
                     var read: Int
+                    // ANZ -->
+                    var lastUpdate = System.currentTimeMillis()
                     while (input.read(buffer).also { read = it } != -1) {
                         currentCoroutineContext().ensureActive()
                         output.write(buffer, 0, read)
+                        val done = copiedSoFar.addAndGet(read.toLong())
+                        val now = System.currentTimeMillis()
+                        if (now - lastUpdate > FINALIZE_NOTIFY_INTERVAL_MS) {
+                            val pct = ((done.toDouble() / totalBytes.coerceAtLeast(1L)) * FULL_PROGRESS)
+                                .toInt()
+                                .coerceIn(0, FULL_PROGRESS - 1)
+                            download.progress = pct
+                            notifyProgress(download)
+                            store.update(download)
+                            lastUpdate = now
+                        }
                     }
+                    // ANZ <--
                     output.flush()
                     runCatching { (output as? FileOutputStream)?.fd?.sync() }
                 }
@@ -1557,12 +1601,16 @@ class Downloader(
                         bytesCopied += read
 
                         val now = System.currentTimeMillis()
+                        // ANZ -->
                         if (now - lastUpdate > FINALIZE_NOTIFY_INTERVAL_MS || bytesCopied == totalBytes) {
-                            download.progress = ((bytesCopied.toDouble() / totalBytes.coerceAtLeast(1L)) * FULL_PROGRESS).toInt()
-                            notifier.onProgressChange(download)
+                            download.progress = ((bytesCopied.toDouble() / totalBytes.coerceAtLeast(1L)) * FULL_PROGRESS)
+                                .toInt()
+                                .coerceIn(0, FULL_PROGRESS - 1)
+                            notifyProgress(download)
                             store.update(download)
                             lastUpdate = now
                         }
+                        // ANZ <--
                     }
                     output.flush()
                     runCatching { (output as? FileOutputStream)?.fd?.sync() }
@@ -2689,9 +2737,9 @@ class Downloader(
                 weightedDone += (audioPermilles[i].get().toDouble() / PERMILLE_SCALE) * HLS_AUDIO_PROGRESS_WEIGHT
             }
             val downloadFrac = (weightedDone / totalWeight).coerceIn(0.0, 1.0)
-            val pct = (downloadFrac * HLS_DOWNLOAD_END_PCT)
+            val pct = (downloadFrac * FULL_PROGRESS)
                 .toInt()
-                .coerceIn(0, HLS_DOWNLOAD_END_PCT)
+                .coerceIn(0, FULL_PROGRESS)
             val bytesNow = combinedBytesAdder?.sum() ?: downloadedBytes.sum()
             val liveBytesNow = liveBytesAdder?.sum() ?: bytesNow
             download.downloadProgressFraction = downloadFrac
@@ -3011,7 +3059,6 @@ class Downloader(
             checkFreeSpace(sandboxDir, combinedBytesAdder?.sum() ?: downloadedBytes.sum())
             val vidLocalM3u8 = writeLocalHlsPlaylist(activePlaylist, sandboxDir, filename, partPrefix, initFilesBySeg)
             val muxedMkv = File(sandboxDir, "$filename.mkv")
-            val muxStartPct = if (hasSeparateAudio || audioFiles.isNotEmpty()) HLS_DOWNLOAD_END_PCT else 0
             try {
                 muxLocalTracksWithFFmpeg(
                     download = download,
@@ -3019,7 +3066,7 @@ class Downloader(
                     audioFiles = audioFiles,
                     outputFile = muxedMkv,
                     audioLanguages = audioLanguages,
-                    progressStart = muxStartPct,
+                    progressStart = 0,
                     progressEnd = FULL_PROGRESS,
                 )
                 if (muxedMkv.exists() && muxedMkv.length() > 0L && muxedMkv.hasValidVideoSignature()) {
@@ -4251,7 +4298,9 @@ class Downloader(
             val now = System.currentTimeMillis()
             val prev = lastUpdate.get()
             if (now - prev > REMUX_NOTIFY_INTERVAL_MS && lastUpdate.compareAndSet(prev, now)) {
-                notifier.onProgressChange(download)
+                // ANZ -->
+                notifyProgress(download)
+                // ANZ <--
             }
         }
         val muxErrorLog = StringBuilder()
@@ -4918,7 +4967,6 @@ private const val MAX_TRANSFER_RETRIES = 10
 private const val MAX_RATE_LIMIT_EPOCHS = 24
 // ANZ -->
 private const val WORKER_THROTTLE_POLL_MS = 250L
-private const val HLS_DOWNLOAD_END_PCT = 85
 private const val HLS_VIDEO_PROGRESS_WEIGHT = 100.0
 private const val HLS_AUDIO_PROGRESS_WEIGHT = 8.0
 private const val PERMILLE_SCALE = 1_000
@@ -4931,7 +4979,7 @@ private const val DIRECT_NOTIFY_INTERVAL_MS = 500L
 // ANZ -->
 private const val HLS_NOTIFY_INTERVAL_MS = 500L
 // ANZ <--
-private const val FINALIZE_NOTIFY_INTERVAL_MS = 1_000L
+private const val FINALIZE_NOTIFY_INTERVAL_MS = 500L
 private const val EXTERNAL_HANDOFF_DELAY_MS = 1_500L
 private const val CHANNEL_TRANSFER_CHUNK_BYTES = 4L * 1024L * 1024L
 private const val FFMPEG_SPACE_FACTOR = 1.5
