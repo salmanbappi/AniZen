@@ -1310,6 +1310,20 @@ class Downloader(
         val finalExt = overrideExt ?: resolveFinalExtension(download, videoFile)
         val finalName = "$videoFilename.$finalExt"
 
+        // ANZ -->
+        if (publicDir.uri.scheme != "file") {
+            finalizeDownloadDirectOnSaf(
+                download = download,
+                videoFile = videoFile,
+                publicDir = publicDir,
+                filename = filename,
+                videoFilename = videoFilename,
+                finalName = finalName,
+            )
+            return
+        }
+        // ANZ <--
+
         val tmpFilename = filename + TMP_DIR_SUFFIX
         val destDir = publicDir.findFile(tmpFilename)
             ?: publicDir.createDirectory(tmpFilename)
@@ -1357,6 +1371,106 @@ class Downloader(
             throw e
         }
     }
+
+    // ANZ -->
+    @Suppress("LongParameterList")
+    private suspend fun finalizeDownloadDirectOnSaf(
+        download: Download,
+        videoFile: UniFile,
+        publicDir: UniFile,
+        filename: String,
+        videoFilename: String,
+        finalName: String,
+    ) {
+        val existedBefore = publicDir.findFile(filename) != null
+        val finalDir = publicDir.findFile(filename)
+            ?: publicDir.createDirectory(filename)
+            ?: throw IOException("Could not create episode directory: $filename")
+        val tmpVideoName = "$videoFilename.tmp"
+        var tmpTarget: UniFile? = null
+
+        try {
+            val existingFinal = finalDir.findFile(finalName)
+            val alreadyMatches = existingFinal != null &&
+                existingFinal.length() > 0L &&
+                existingFinal.length() == videoFile.length() &&
+                existingFinal.hasValidVideoSignature()
+
+            if (!alreadyMatches) {
+                finalDir.findFile(tmpVideoName)?.delete()
+                val created = finalDir.createFile(tmpVideoName)
+                    ?: throw IOException("Could not create destination file: $tmpVideoName")
+                tmpTarget = created
+                copyUniFile(videoFile, created, download)
+                if (created.length() <= 0L || !created.hasValidVideoSignature()) {
+                    throw IOException("Staged video validation failed before commit: $tmpVideoName")
+                }
+                existingFinal?.delete()
+                if (!created.renameTo(finalName)) {
+                    logcat(LogPriority.WARN) {
+                        "Finalize: SAF file rename failed for $tmpVideoName -> $finalName, falling back to copy"
+                    }
+                    val renamedTarget = finalDir.createFile(finalName)
+                        ?: throw IOException("Could not create destination file: $finalName")
+                    copyUniStream(created, renamedTarget, download, AtomicLong(0L), created.length().coerceAtLeast(1L))
+                    created.delete()
+                }
+                tmpTarget = null
+            }
+
+            copySidecarsToDir(videoFile, finalDir, videoFilename, filename)
+
+            if (!finalDir.hasPlayableVideo()) {
+                throw IOException("Committed episode directory failed validation: $filename")
+            }
+
+            cache.addEpisode(filename, publicDir, download.anime)
+            if (isLocalFile(videoFile)) {
+                getLocalFile(videoFile)?.parentFile?.deleteRecursively()
+            }
+            urlRefreshCoordinator.reset(download.episode.id)
+
+            download.status = Download.State.DOWNLOADED
+            download.progress = FULL_PROGRESS
+            notifyProgress(download)
+
+            synchronized(queueLock) {
+                _queueState.update { it - download }
+                store.remove(download)
+            }
+            notifier.dismissProgress(download)
+        } catch (e: Exception) {
+            runCatching { tmpTarget?.delete() }
+            if (!existedBefore) {
+                runCatching { finalDir.delete() }
+            }
+            throw e
+        }
+    }
+
+    private fun copySidecarsToDir(
+        videoFile: UniFile,
+        destDir: UniFile,
+        videoFilename: String,
+        episodeDirname: String,
+    ) {
+        val sandboxDir = getLocalFile(videoFile)?.parentFile
+            ?: File(context.getExternalFilesDir("downloads"), episodeDirname)
+        sandboxDir.listFiles()?.forEach { file ->
+            val ext = file.extension.lowercase(Locale.ROOT)
+            val isSubFile = file.nameWithoutExtension.startsWith(videoFilename) && file.name != videoFile.name
+            val isSidecar = isSubFile &&
+                ext in SIDECAR_SUBTITLE_EXTENSIONS &&
+                !file.name.endsWith(".part") &&
+                !file.name.endsWith(".tmp")
+            if (isSidecar && file.length() > 0L) {
+                destDir.findFile(file.name)?.delete()
+                val subFile = destDir.createFile(file.name) ?: return@forEach
+                copyLocalFileToUniFile(file, subFile)
+            }
+        }
+    }
+    // ANZ <--
 
     private fun resolveFinalExtension(download: Download, videoFile: UniFile): String {
         if (download.engineType == ENGINE_DASH) return "mkv"
@@ -2750,7 +2864,9 @@ class Downloader(
                 download.progress = bestPct
             }
             store.update(download)
-            notifier.onProgressChange(download)
+            // ANZ -->
+            notifyProgress(download)
+            // ANZ <--
         }
 
         fun maybeReportUnifiedDownloadProgress(force: Boolean = false) {
@@ -2773,7 +2889,9 @@ class Downloader(
                     val liveBytesNow = liveBytesAdder?.sum() ?: downloadedBytes.sum()
                     download.updateSpeed(bytesRead = liveBytesNow, displayBytes = downloadedBytes.sum())
                     store.update(download)
-                    notifier.onProgressChange(download)
+                    // ANZ -->
+                    notifyProgress(download)
+                    // ANZ <--
                 }
             }
         }
@@ -3010,7 +3128,9 @@ class Downloader(
                                         download.progress = pct
                                     }
                                     store.update(download)
-                                    notifier.onProgressChange(download)
+                                    // ANZ -->
+                                    notifyProgress(download)
+                                    // ANZ <--
                                 }
                             }
                         } else if (onProgressFraction != null) {
