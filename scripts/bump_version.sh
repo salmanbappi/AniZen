@@ -17,8 +17,18 @@ MAJOR=$(echo $CLEAN_VN | cut -d'.' -f1)
 MINOR=$(echo $CLEAN_VN | cut -d'.' -f2)
 PATCH=$(echo $CLEAN_VN | cut -d'.' -f3)
 
-# Increment patch
-NEW_PATCH=$((PATCH + 1))
+# Allow explicit minor/major bump via commit message tags: [bump-minor] or [bump-major]
+LAST_MSG=$(git log -1 --pretty=%B 2>/dev/null || echo "")
+if echo "$LAST_MSG" | grep -qi "\[bump-major\]"; then
+    MAJOR=$((MAJOR + 1))
+    MINOR=0
+    NEW_PATCH=0
+elif echo "$LAST_MSG" | grep -qi "\[bump-minor\]"; then
+    MINOR=$((MINOR + 1))
+    NEW_PATCH=0
+else
+    NEW_PATCH=$((PATCH + 1))
+fi
 NEW_VN="${MAJOR}.${MINOR}.${NEW_PATCH}"
 
 # Update the file
