@@ -2,12 +2,14 @@ package tachiyomi.presentation.core.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -28,16 +31,16 @@ import androidx.compose.ui.unit.dp
 fun BadgeGroup(
     modifier: Modifier = Modifier,
     // ANZ -->
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = CircleShape,
     // ANZ <--
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = modifier
-            // ANZ -->
-            .clip(shape)
-            // ANZ <--
-            .height(18.dp),
+        // ANZ -->
+        modifier = modifier.clip(shape),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        // ANZ <--
     ) {
         content()
     }
@@ -50,20 +53,27 @@ fun Badge(
     color: Color = MaterialTheme.colorScheme.secondary,
     textColor: Color = MaterialTheme.colorScheme.onSecondary,
     // ANZ -->
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = CircleShape,
     // ANZ <--
 ) {
     // ANZ -->
-    Text(
-        text = text,
+    Box(
         modifier = modifier
             .background(color = color, shape = shape)
-            .padding(horizontal = 4.dp, vertical = 1.dp),
-        color = textColor,
-        fontWeight = FontWeight.Medium,
-        maxLines = 1,
-        style = MaterialTheme.typography.bodySmall,
-    )
+            .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = textColor,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelMedium.copy(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+    }
     // ANZ <--
 }
 
@@ -74,20 +84,21 @@ fun Badge(
     color: Color = MaterialTheme.colorScheme.secondary,
     iconColor: Color = MaterialTheme.colorScheme.onSecondary,
     // ANZ -->
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = CircleShape,
     // ANZ <--
 ) {
     // ANZ -->
     Box(
         modifier = modifier
             .background(color = color, shape = shape)
-            .padding(horizontal = 4.dp, vertical = 1.dp),
+            .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = imageVector,
             contentDescription = null,
-            modifier = Modifier.size(12.dp),
+            modifier = Modifier.size(14.dp),
             tint = iconColor,
         )
     }
@@ -102,7 +113,7 @@ fun Badge(
     color: Color = MaterialTheme.colorScheme.secondary,
     tint: Color = Color.Unspecified,
     // ANZ -->
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = CircleShape,
     // ANZ <--
 ) {
     // ANZ -->
@@ -129,7 +140,7 @@ fun Badge(
     color: Color = MaterialTheme.colorScheme.secondary,
     tint: Color? = null,
     // ANZ -->
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = CircleShape,
     // ANZ <--
 ) {
     // ANZ -->

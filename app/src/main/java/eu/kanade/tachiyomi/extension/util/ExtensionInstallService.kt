@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -34,15 +35,18 @@ class ExtensionInstallService : Service() {
             setContentTitle(stringResource(MR.strings.ext_install_service_notif))
             setProgress(100, 100, true)
         }.build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                Notifications.ID_EXTENSION_INSTALLER,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE,
-            )
-        } else {
-            startForeground(Notifications.ID_EXTENSION_INSTALLER, notification)
-        }
+        // ANZ -->
+        ServiceCompat.startForeground(
+            this,
+            Notifications.ID_EXTENSION_INSTALLER,
+            notification,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
+            } else {
+                0
+            },
+        )
+        // ANZ <--
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

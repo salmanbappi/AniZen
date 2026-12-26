@@ -151,6 +151,9 @@ class PlayerActivity : BaseActivity() {
     private val inputMethodManager by lazy { getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager }
 
     private var mediaSession: MediaSession? = null
+    // ANZ -->
+    private var previousExceptionHandler: Thread.UncaughtExceptionHandler? = null
+    // ANZ <--
     private val gesturePreferences: GesturePreferences = Injekt.get()
     private val playerPreferences: PlayerPreferences = Injekt.get()
     private val audioPreferences: AudioPreferences = Injekt.get()
@@ -374,6 +377,8 @@ class PlayerActivity : BaseActivity() {
         setupMediaSession()
         setupPlayerOrientation()
 
+        // ANZ -->
+        previousExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             runOnUiThread {
                 toast(throwable.message)
@@ -381,6 +386,7 @@ class PlayerActivity : BaseActivity() {
             logcat(LogPriority.ERROR, throwable)
             finish()
         }
+        // ANZ <--
 
         viewModel.eventFlow
             .onEach { event ->
@@ -536,6 +542,12 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        // ANZ -->
+        previousExceptionHandler?.let {
+            Thread.setDefaultUncaughtExceptionHandler(it)
+            previousExceptionHandler = null
+        }
+        // ANZ <--
         player.isExiting = true
 
         // ANZ -->

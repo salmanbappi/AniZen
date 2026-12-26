@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -13,21 +14,50 @@ import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.lang.withUIContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.OffsetDateTime
 
 class CrashLogUtil(
     private val context: Context,
     private val extensionManager: ExtensionManager = Injekt.get(),
+    // ANZ -->
+    private val networkPreferences: NetworkPreferences = Injekt.get(),
+    // ANZ <--
 ) {
 
     suspend fun dumpLogs(exception: Throwable? = null) = withNonCancellableContext {
         try {
             val file = context.createFileInCacheDir("anizen_crash_logs.txt")
 
-            file.appendText(getDebugInfo() + "\n\n")
-            getAnimeExtensionsInfo()?.let { file.appendText("$it\n\n") }
-            exception?.let { file.appendText("$it\n\n") }
+            // ANZ -->
+            val header = buildString {
+                appendLine(getDebugInfo())
+                appendLine()
+                getAnimeExtensionsInfo()?.let {
+                    appendLine(it)
+                    appendLine()
+                }
+                exception?.let {
+                    appendLine(it.stackTraceToString())
+                    appendLine()
+                }
+            }
 
-            Runtime.getRuntime().exec("logcat *:E -d -f ${file.absolutePath}").waitFor()
+            val logPriority = if (networkPreferences.verboseLogging().get()) "V" else "E"
+            val process = ProcessBuilder(
+                "logcat",
+                "*:$logPriority",
+                "-d",
+                "-v",
+                "year",
+                "-v",
+                "zone",
+            ).start()
+            file.outputStream().buffered().use { out ->
+                out.write(header.toByteArray())
+                process.inputStream.copyTo(out)
+            }
+            process.waitFor()
+            // ANZ <--
 
             val uri = file.getUriCompat(context)
             context.startActivity(uri.toShareIntent(context, "text/plain"))
@@ -37,24 +67,23 @@ class CrashLogUtil(
     }
 
     fun getDebugInfo(): String {
+        // ANZ -->
         return """
-            App version: ${BuildConfig.VERSION_NAME}, ${BuildConfig.COMMIT_SHA}, ${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TIME})
+            App ID: ${BuildConfig.APPLICATION_ID}
+            App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_SHA}, ${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TIME})
             Android version: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}; build ${Build.DISPLAY})
-            Android build ID: ${Build.DISPLAY}
             Device brand: ${Build.BRAND}
             Device manufacturer: ${Build.MANUFACTURER}
             Device name: ${Build.DEVICE} (${Build.PRODUCT})
             Device model: ${Build.MODEL}
             WebView: ${WebViewUtil.getVersion(context)}
-            MPV version: 6764488
-            Libplacebo version: v7.349.0
-            FFmpeg version: n7.1
+            Current time: ${OffsetDateTime.now()}
+            MPV version: 8cf49d00 (aniyomi-mpv-lib v0.2.3)
+            Libplacebo version: cf47c47f
+            FFmpeg version: n9.0.2
+            curl version: 8.23.0
         """.trimIndent()
-        // TODO: Use this again (from aniyomi-mpv-lib 1.17.n onwards):
-
-        //    MPV version: ${Utils.VERSIONS.mpv}
-        //    Libplacebo version: ${Utils.VERSIONS.libPlacebo}
-        //    FFmpeg version: ${Utils.VERSIONS.ffmpeg}
+        // ANZ <--
     }
 
     private fun getAnimeExtensionsInfo(): String? {
@@ -75,11 +104,24 @@ class CrashLogUtil(
                 """.trimIndent()
             }
 
-        return if (extensionInfoList.isNotEmpty()) {
-            (listOf("Problematic extensions:") + extensionInfoList)
+        // ANZ -->
+        val untrustedInfoList: List<String> = extensionManager.untrustedExtensionsFlow.value
+            .sortedBy { it.name }
+            .map {
+                """
+                    - ${it.name}
+                      Installed: ${it.versionName}
+                      Status: Untrusted
+                """.trimIndent()
+            }
+
+        val combined = extensionInfoList + untrustedInfoList
+        return if (combined.isNotEmpty()) {
+            (listOf("Problematic extensions:") + combined)
                 .joinToString("\n")
         } else {
             null
         }
+        // ANZ <--
     }
 }
