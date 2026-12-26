@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -44,9 +43,9 @@ internal fun SourceIconBadge(
         icon != null -> {
             Badge(
                 imageBitmap = icon,
-                modifier = Modifier
-                    .scale(1.3f)
-                    .height(18.dp),
+                // ANZ -->
+                modifier = Modifier.size(20.dp),
+                // ANZ <--
             )
         }
         source.isLocal() -> {
@@ -108,9 +107,11 @@ internal fun LanguageBadge(
                 Badge(
                     painter = painterResource(id = flagResId),
                     color = Color.Transparent,
+                    // ANZ -->
                     modifier = Modifier
-                        .width(25.dp)
-                        .height(18.dp),
+                        .width(28.dp)
+                        .height(20.dp),
+                    // ANZ <--
                 )
             } else {
                 Badge(

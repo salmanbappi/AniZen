@@ -53,7 +53,9 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.localanime.LocalAnimeSource
 
 data class SourceSearchScreen(
-    private val oldAnime: Anime,
+    // ANZ -->
+    private val oldAnimeId: Long,
+    // ANZ <--
     private val sourceId: Long,
     private val query: String?,
 ) : Screen() {
@@ -71,6 +73,10 @@ data class SourceSearchScreen(
 
         val screenModel = rememberScreenModel { BrowseSourceScreenModel(sourceId, query) }
         val state by screenModel.state.collectAsState()
+        // ANZ -->
+        val oldAnimeState by rememberScreenModel { MigrateSearchScreenDialogScreenModel(oldAnimeId) }.state.collectAsState()
+        val oldAnime = oldAnimeState.anime
+        // ANZ <--
 
         val snackbarHostState = remember { SnackbarHostState() }
 
@@ -118,7 +124,11 @@ data class SourceSearchScreen(
         ) { paddingValues ->
             val pagingFlow by screenModel.animePagerFlowFlow.collectAsState()
             val openMigrateDialog: (Anime) -> Unit = {
-                screenModel.setDialog(BrowseSourceScreenModel.Dialog.Migrate(newAnime = it, oldAnime = oldAnime))
+                // ANZ -->
+                if (oldAnime != null) {
+                    screenModel.setDialog(BrowseSourceScreenModel.Dialog.Migrate(newAnime = it, oldAnime = oldAnime))
+                }
+                // ANZ <--
             }
             BrowseSourceContent(
                 source = screenModel.source,
@@ -193,20 +203,24 @@ data class SourceSearchScreen(
                 )
             }
             is BrowseSourceScreenModel.Dialog.Migrate -> {
-                MigrateDialog(
-                    oldAnime = oldAnime,
-                    newAnime = dialog.newAnime,
-                    screenModel = rememberScreenModel { MigrateDialogScreenModel(oldAnime.id) },
-                    onDismissRequest = onDismissRequest,
-                    onClickTitle = { navigator.push(AnimeScreen(dialog.newAnime.id)) },
-                    onPopScreen = {
-                        scope.launch {
-                            navigator.popUntilRoot()
-                            HomeScreen.openTab(HomeScreen.HomeTab.Browse())
-                            navigator.push(AnimeScreen(dialog.newAnime.id))
-                        }
-                    },
-                )
+                // ANZ -->
+                if (oldAnime != null) {
+                    MigrateDialog(
+                        oldAnime = oldAnime,
+                        newAnime = dialog.newAnime,
+                        screenModel = rememberScreenModel { MigrateDialogScreenModel(oldAnime.id) },
+                        onDismissRequest = onDismissRequest,
+                        onClickTitle = { navigator.push(AnimeScreen(dialog.newAnime.id)) },
+                        onPopScreen = {
+                            scope.launch {
+                                navigator.popUntilRoot()
+                                HomeScreen.openTab(HomeScreen.HomeTab.Browse())
+                                navigator.push(AnimeScreen(dialog.newAnime.id))
+                            }
+                        },
+                    )
+                }
+                // ANZ <--
             }
             else -> {}
         }

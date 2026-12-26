@@ -439,20 +439,30 @@ open class SourceCooldownRegistry {
     private val cooldownUntilByKey = ConcurrentHashMap<String, Long>()
     private val epochByKey = ConcurrentHashMap<String, Int>()
 
+    // ANZ -->
     /**
-     * Parses an HTTP `Retry-After` header (integer seconds or HTTP-date) into delay milliseconds.
+     * Parses an HTTP `Retry-After` header (integer seconds or HTTP-date) without clamping, so
+     * callers can fail fast on long IP bans (e.g. `Retry-After: 3600`).
      */
-    fun parseRetryAfterMs(retryAfterHeader: String?, nowMs: Long = System.currentTimeMillis()): Long? {
+    fun parseRawRetryAfterMs(retryAfterHeader: String?, nowMs: Long = System.currentTimeMillis()): Long? {
         val raw = retryAfterHeader?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         raw.toLongOrNull()?.let { seconds ->
-            return (seconds * MILLIS_PER_SECOND).coerceIn(0L, MAX_RETRY_AFTER_MS)
+            return (seconds * MILLIS_PER_SECOND).coerceAtLeast(0L)
         }
         val rfc1123Instant = runCatching {
             ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
         }.getOrNull()
         val parsedMs = rfc1123Instant ?: parseLegacyHttpDateMs(raw) ?: return null
-        return (parsedMs - nowMs).coerceIn(0L, MAX_RETRY_AFTER_MS)
+        return (parsedMs - nowMs).coerceAtLeast(0L)
     }
+
+    /**
+     * Parses an HTTP `Retry-After` header (integer seconds or HTTP-date) into delay milliseconds.
+     */
+    fun parseRetryAfterMs(retryAfterHeader: String?, nowMs: Long = System.currentTimeMillis()): Long? {
+        return parseRawRetryAfterMs(retryAfterHeader, nowMs)?.coerceIn(0L, MAX_RETRY_AFTER_MS)
+    }
+    // ANZ <--
 
     /**
      * Records a `429`/`503` rate-limit signal for [sourceKey] (and optionally [host]) and
@@ -465,6 +475,9 @@ open class SourceCooldownRegistry {
         defaultCooldownMs: Long = DEFAULT_COOLDOWN_MS,
         nowMs: Long = System.currentTimeMillis(),
     ): Long {
+        // ANZ -->
+        if (isLoopbackHost(host)) return nowMs
+        // ANZ <--
         val delayMs = (parseRetryAfterMs(retryAfterHeader, nowMs) ?: defaultCooldownMs)
             .coerceIn(MIN_COOLDOWN_MS, MAX_RETRY_AFTER_MS)
         val targetUntil = nowMs + delayMs
@@ -486,6 +499,9 @@ open class SourceCooldownRegistry {
         host: String? = null,
         nowMs: Long = System.currentTimeMillis(),
     ): Long {
+        // ANZ -->
+        if (isLoopbackHost(host)) return 0L
+        // ANZ <--
         val until = cooldownUntilMs(sourceKey, host)
         return (until - nowMs).coerceAtLeast(0L)
     }
@@ -495,9 +511,16 @@ open class SourceCooldownRegistry {
     }
 
     suspend fun awaitCooldownIfNeeded(sourceKey: String, host: String? = null) {
+        // ANZ -->
+        if (isLoopbackHost(host)) return
+        // ANZ <--
         val remaining = remainingCooldownMs(sourceKey, host)
         if (remaining > 0L) {
-            delay(remaining)
+            // ANZ -->
+            // Add wakeup jitter so concurrent workers do not stampede the host at the same ms.
+            val jitterMs = Random.nextLong(0L, COOLDOWN_WAKEUP_JITTER_MS + 1L)
+            delay(remaining + jitterMs)
+            // ANZ <--
         }
     }
 
@@ -556,12 +579,26 @@ open class SourceCooldownRegistry {
 
     private fun hostKey(host: String): String = "host:${host.lowercase(Locale.ROOT)}"
 
+    // ANZ -->
+    private fun isLoopbackHost(host: String?): Boolean {
+        if (host.isNullOrBlank()) return false
+        val normalized = host.lowercase(Locale.ROOT)
+        return normalized == "127.0.0.1" || normalized == "localhost" || normalized == "::1" || normalized == "[::1]"
+    }
+    // ANZ <--
+
     companion object {
         val shared = SourceCooldownRegistry()
 
         const val DEFAULT_COOLDOWN_MS = 2_000L
         const val MIN_COOLDOWN_MS = 250L
         const val MAX_RETRY_AFTER_MS = 120_000L
+
+        // ANZ -->
+        const val COOLDOWN_WAKEUP_JITTER_MS = 8_000L
+        const val MAX_BLOCKING_RETRY_AFTER_MS = 300_000L
+
+        // ANZ <--
         const val DEFAULT_BACKOFF_BASE_MS = 500L
         const val DEFAULT_BACKOFF_MAX_MS = 15_000L
         private const val MILLIS_PER_SECOND = 1_000L

@@ -151,6 +151,7 @@ class PlayerActivity : BaseActivity() {
     private val inputMethodManager by lazy { getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager }
 
     private var mediaSession: MediaSession? = null
+
     private val gesturePreferences: GesturePreferences = Injekt.get()
     private val playerPreferences: PlayerPreferences = Injekt.get()
     private val audioPreferences: AudioPreferences = Injekt.get()
@@ -312,10 +313,14 @@ class PlayerActivity : BaseActivity() {
         val hostList = intent.extras?.getString("hostList") ?: ""
         val hostIndex = intent.extras?.getInt("hostIndex") ?: -1
         val vidIndex = intent.extras?.getInt("vidIndex") ?: -1
+        // ANZ -->
         if (animeId == -1L || episodeId == -1L) {
+            logcat(LogPriority.WARN) { "Player opened with invalid ids: animeId=$animeId, episodeId=$episodeId" }
+            toast("Invalid episode data")
             finish()
             return
         }
+        // ANZ <--
         NotificationReceiver.dismissNotification(
             this,
             animeId.hashCode(),
@@ -374,13 +379,10 @@ class PlayerActivity : BaseActivity() {
         setupMediaSession()
         setupPlayerOrientation()
 
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-            runOnUiThread {
-                toast(throwable.message)
-            }
-            logcat(LogPriority.ERROR, throwable)
-            finish()
-        }
+        // ANZ -->
+        // Let uncaught exceptions flow through GlobalExceptionHandler so crashes open CrashActivity
+        // instead of closing the player silently.
+        // ANZ <--
 
         viewModel.eventFlow
             .onEach { event ->
@@ -1416,7 +1418,8 @@ class PlayerActivity : BaseActivity() {
         viewModel.setIsStopped(false)
         setHttpOptions(video)
 
-        if (viewModel.isLoadingEpisode.value) {
+        // ANZ -->
+        val startSeconds: Float? = if (viewModel.isLoadingEpisode.value) {
             viewModel.currentEpisode.value?.let { episode ->
                 val preservePos = playerPreferences.preserveWatchingPosition().get()
                 val resumePosition = position
@@ -1425,13 +1428,12 @@ class PlayerActivity : BaseActivity() {
                     } else {
                         episode.last_second_seen
                     }
-                mpv.command("set", "start", "${resumePosition / 1000F}")
+                resumePosition / 1000F
             }
         } else {
-            viewModel.pos.value?.let {
-                mpv.command("set", "start", "$it")
-            }
+            viewModel.pos.value?.toFloat()
         }
+        // ANZ <--
 
         // ANZ -->
         viewModel.stopActivePreloadHttpServer()
@@ -1451,9 +1453,9 @@ class PlayerActivity : BaseActivity() {
             launchIO {
                 TorrentServerService.start()
                 TorrentServerService.wait(10)
-                // ANK -->
-                torrentLinkHandler(video.videoUrl, video.videoTitle, video.mpvArgs)
-                // ANK <--
+                // ANZ -->
+                torrentLinkHandler(video.videoUrl, video.videoTitle, video.mpvArgs, startSeconds)
+                // ANZ <--
             }
         } else {
             // ANZ -->
@@ -1472,7 +1474,7 @@ class PlayerActivity : BaseActivity() {
                 videoUrl = newVideo.videoUrl
                 viewModel.updateVideo(newVideo)
             }
-            loadFile(parseVideoUrl(videoUrl)!!, video.mpvArgs)
+            loadFile(parseVideoUrl(videoUrl)!!, video.mpvArgs, startSeconds)
             // ANZ <--
         }
 
@@ -1487,12 +1489,20 @@ class PlayerActivity : BaseActivity() {
      * which branch started the load. Keeping this in one place is what stops the torrent path from
      * inheriting the previous file's `sid`/`aid`.
      */
-    private fun loadFile(url: String, mpvArgs: List<Pair<String, String>> = emptyList()) {
+    // ANZ -->
+    private fun loadFile(
+        url: String,
+        mpvArgs: List<Pair<String, String>> = emptyList(),
+        startSeconds: Float? = null,
+    ) {
         // We handle selecting these in the viewmodel
-        val forcedOptions = listOf(
-            Pair("sid", "no"),
-            Pair("aid", "no"),
-        )
+        val forcedOptions = buildList {
+            add(Pair("sid", "no"))
+            add(Pair("aid", "no"))
+            // Scope `start` strictly to this file so it cannot leak into later episodes.
+            add(Pair("start", if (startSeconds != null && startSeconds > 0f) "$startSeconds" else "0"))
+        }
+        // ANZ <--
 
         val effectiveArgs = withDashDemuxerIfNeeded(url, mpvArgs)
 
@@ -1512,6 +1522,9 @@ class PlayerActivity : BaseActivity() {
         // ANK -->
         mpvArgs: List<Pair<String, String>> = emptyList(),
         // ANK <--
+        // ANZ -->
+        startSeconds: Float? = null,
+        // ANZ <--
     ) {
         var index = 0
 
@@ -1520,9 +1533,9 @@ class PlayerActivity : BaseActivity() {
             val videoInputStream = applicationContext.contentResolver.openInputStream(videoUrl.toUri())
             val torrent = TorrentServerApi.uploadTorrent(videoInputStream!!, quality, "", "", false)
             val torrentUrl = TorrentServerUtils.getTorrentPlayLink(torrent, 0)
-            // ANK -->
-            loadFile(torrentUrl, mpvArgs)
-            // ANK <--
+            // ANZ -->
+            loadFile(torrentUrl, mpvArgs, startSeconds)
+            // ANZ <--
             return
         }
 
@@ -1539,9 +1552,9 @@ class PlayerActivity : BaseActivity() {
 
         val currentTorrent = TorrentServerApi.addTorrent(videoUrl, quality, "", "", false)
         val videoTorrentUrl = TorrentServerUtils.getTorrentPlayLink(currentTorrent, index)
-        // ANK -->
-        loadFile(videoTorrentUrl, mpvArgs)
-        // ANK <--
+        // ANZ -->
+        loadFile(videoTorrentUrl, mpvArgs, startSeconds)
+        // ANZ <--
     }
 
     /**
@@ -1552,7 +1565,12 @@ class PlayerActivity : BaseActivity() {
         if (error is PlayerViewModel.ExceptionWithStringResource) {
             toast(error.stringResource)
         } else {
-            toast(error.message)
+            // ANZ -->
+            val message = error.message?.takeIf { it.isNotBlank() }
+                ?: error::class.simpleName
+                ?: "Failed to load video"
+            toast(message)
+            // ANZ <--
         }
         logcat(LogPriority.ERROR, error)
         finish()
@@ -1722,6 +1740,8 @@ class PlayerActivity : BaseActivity() {
         if (!isPreparedHandoff) {
             viewModel.checkFileLoaded()
             // ANZ -->
+            // Reset global `start` after normal load completes so it cannot leak into later loads.
+            runCatching { mpv.setPropertyString("start", "0") }
             viewModel.restoreAspectRatio()
             updateDiscordRPC(exitingPlayer = false)
             // ANZ <--

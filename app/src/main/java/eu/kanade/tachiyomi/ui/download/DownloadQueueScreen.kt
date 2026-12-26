@@ -14,12 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +51,6 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Sort
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
-import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -152,15 +151,27 @@ data object DownloadQueueScreen : Screen {
                 )
             },
         ) { contentPadding ->
-            val scope = rememberCoroutineScope()
+            // ANZ -->
+            LaunchedEffect(screenModel) {
+                screenModel.getDownloadStatusFlow()
+                    .collect(screenModel::onStatusChange)
+            }
+            LaunchedEffect(screenModel) {
+                screenModel.getDownloadProgressFlow()
+                    .collect(screenModel::onUpdateDownloadedPages)
+            }
 
             if (downloadList.isEmpty()) {
+                LaunchedEffect(Unit) {
+                    screenModel.adapter?.clear()
+                }
                 EmptyScreen(
                     stringRes = MR.strings.information_no_downloads,
                     modifier = Modifier.padding(contentPadding),
                 )
                 return@Scaffold
             }
+            // ANZ <--
 
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
@@ -169,6 +180,9 @@ data object DownloadQueueScreen : Screen {
             val right = with(density) { contentPadding.calculateRightPadding(layoutDirection).toPx().roundToInt() }
             val bottom = with(density) { contentPadding.calculateBottomPadding().toPx().roundToInt() }
 
+            // ANZ -->
+            val lastAppliedList = remember { mutableStateOf<List<DownloadHeaderItem>?>(null) }
+            // ANZ <--
             Box(modifier = Modifier.nestedScroll(nestedScrollConnection)) {
                 AndroidView(
                     modifier = Modifier.fillMaxWidth(),
@@ -184,16 +198,6 @@ data object DownloadQueueScreen : Screen {
                         )
 
                         ViewCompat.setNestedScrollingEnabled(screenModel.controllerBinding.root, true)
-
-                        scope.launchUI {
-                            screenModel.getDownloadStatusFlow()
-                                .collect(screenModel::onStatusChange)
-                        }
-                        scope.launchUI {
-                            screenModel.getDownloadProgressFlow()
-                                .collect(screenModel::onUpdateDownloadedPages)
-                        }
-
                         screenModel.controllerBinding.root
                     },
                     update = {
@@ -205,7 +209,12 @@ data object DownloadQueueScreen : Screen {
                                 bottom = bottom,
                             )
 
-                        screenModel.adapter?.updateDataSet(downloadList)
+                        // ANZ -->
+                        if (lastAppliedList.value !== downloadList) {
+                            lastAppliedList.value = downloadList
+                            screenModel.adapter?.updateDataSet(downloadList, false)
+                        }
+                        // ANZ <--
                     },
                 )
             }

@@ -342,6 +342,8 @@
     <!-- Downloads -->
     <string name="pref_download_fillermarked_episodes">Download filler-marked episodes</string>
     <string name="pref_download_fillermarked_episodes_summary">Include episodes marked as filler when downloading</string>
+    <string name="pref_concurrent_downloads_per_source">Concurrent downloads per source</string>
+    <string name="pref_concurrent_downloads_per_source_summary">Maximum simultaneous episodes from the same extension</string>
 
     <!-- Incognito -->
     <string name="pref_incognito_mode_extension_summary">Pauses watch history for this extension</string>

@@ -192,9 +192,11 @@ internal fun buildAppendMpvOptions(
 
     options += "sid" to sid
     options += "aid" to aid
-    if (startSeconds > 0f) {
-        options += "start" to "$startSeconds"
-    }
+    // ANZ -->
+    // Always override `start` per file so an unwatched prefetched episode (0s) does not inherit
+    // a stale global `start` left over from a resumed previous episode.
+    options += "start" to if (startSeconds > 0f) "$startSeconds" else "0"
+    // ANZ <--
 
     return formatMpvOptions(options)
 }

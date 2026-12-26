@@ -32,6 +32,23 @@ class TorrentServerService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // ANZ -->
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Detach foreground state and stop immediately so Android 15+ does not kill the process
+        // while waiting on TorrServer network shutdown calls.
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
+        stopSelf()
+        serviceScope.launch {
+            if (isRunning.compareAndSet(true, false) || TorrentServerApi.echo() != "") {
+                runCatching { torrServer.TorrServer.stopTorrentServer() }
+                runCatching { TorrentServerApi.shutdown() }
+            }
+            isRunning.set(false)
+        }
+    }
+    // ANZ <--
+
     @Suppress("ReturnCount")
     override fun onStartCommand(
         intent: Intent?,
@@ -131,15 +148,18 @@ class TorrentServerService : Service() {
             )
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                Notifications.ID_TORRENT_SERVER,
-                builder.build(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
-        } else {
-            startForeground(Notifications.ID_TORRENT_SERVER, builder.build())
-        }
+        // ANZ -->
+        ServiceCompat.startForeground(
+            this,
+            Notifications.ID_TORRENT_SERVER,
+            builder.build(),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            } else {
+                0
+            },
+        )
+        // ANZ <--
     }
 
     companion object {

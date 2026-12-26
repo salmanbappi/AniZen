@@ -173,6 +173,7 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         if (preloadActive) {
             setSafeOptionString("prefetch-playlist", "yes")
             setSafeOptionString("keep-open", "always")
+            setSafeOptionString("gapless-audio", "yes")
         }
         // ANZ <--
 

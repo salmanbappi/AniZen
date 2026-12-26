@@ -16,19 +16,21 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.anime.interactor.SetCustomAnimeInfo
-import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.anime.model.CustomAnimeInfo
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+// ANZ -->
 class AnimeNotesScreen(
-    private val anime: Anime,
+    private val animeId: Long,
+    private val animeTitle: String,
+    private val initialNote: String,
 ) : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
 
-        val screenModel = rememberScreenModel { Model(anime) }
+        val screenModel = rememberScreenModel { Model(animeId, animeTitle, initialNote) }
         val state by screenModel.state.collectAsState()
 
         AnimeNotesScreen(
@@ -39,11 +41,13 @@ class AnimeNotesScreen(
     }
 
     private class Model(
-        private val anime: Anime,
+        private val animeId: Long,
+        animeTitle: String,
+        initialNote: String,
         private val setCustomAnimeInfo: SetCustomAnimeInfo = Injekt.get(),
-    ) : StateScreenModel<State>(State(anime, anime.note.orEmpty())) {
+    ) : StateScreenModel<State>(State(animeTitle, initialNote)) {
 
-        private val _notesFlow = MutableStateFlow(anime.note.orEmpty())
+        private val _notesFlow = MutableStateFlow(initialNote)
 
         init {
             screenModelScope.launchIO {
@@ -51,7 +55,7 @@ class AnimeNotesScreen(
                     tachiyomi.core.common.util.lang.withNonCancellableContext {
                         setCustomAnimeInfo.set(
                             CustomAnimeInfo(
-                                id = anime.id,
+                                id = animeId,
                                 title = null,
                                 note = content.trim().ifBlank { null },
                             ),
@@ -73,7 +77,8 @@ class AnimeNotesScreen(
 
     @Immutable
     data class State(
-        val anime: Anime,
+        val title: String,
         val notes: String,
     )
 }
+// ANZ <--
