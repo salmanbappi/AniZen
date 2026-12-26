@@ -2567,9 +2567,7 @@ class Downloader(
             try {
                 val text = globalConnectionSemaphore.withPermit {
                     val req = Request.Builder().url(activeUrl).headers(activeHeaders).build()
-                    // ANZ -->
-                    networkHelper.segmentDownloadClient.newCall(req).execute().use { res ->
-                        // ANZ <--
+                    networkHelper.downloadClient.newCall(req).execute().use { res ->
                         if (DownloadHttpPolicy.requiresUrlRefresh(res.code)) {
                             throw UrlExpiredHttpException(res.code, reqEpoch)
                         }
@@ -3404,9 +3402,7 @@ class Downloader(
                 val reqEpoch = download.urlEpoch
                 globalConnectionSemaphore.withPermit {
                     val req = Request.Builder().url(currentKeyUri).headers(currentHeaders).build()
-                    // ANZ -->
-                    networkHelper.segmentDownloadClient.newCall(req).execute().use { res ->
-                        // ANZ <--
+                    networkHelper.downloadClient.newCall(req).execute().use { res ->
                         if (DownloadHttpPolicy.requiresUrlRefresh(res.code)) {
                             throw UrlExpiredHttpException(res.code, reqEpoch)
                         }
@@ -3475,9 +3471,7 @@ class Downloader(
                     if (byteRangeHeader != null) {
                         reqBuilder.header("Range", byteRangeHeader)
                     }
-                    // ANZ -->
-                    networkHelper.segmentDownloadClient.newCall(reqBuilder.build()).execute().use { res ->
-                        // ANZ <--
+                    networkHelper.downloadClient.newCall(reqBuilder.build()).execute().use { res ->
                         if (DownloadHttpPolicy.requiresUrlRefresh(res.code)) {
                             throw UrlExpiredHttpException(res.code, reqEpoch)
                         }

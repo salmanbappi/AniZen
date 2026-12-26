@@ -58,19 +58,6 @@ open /* SY <-- */ class NetworkHelper(
         // ANZ <--
     }
 
-    // ANZ -->
-    /**
-     * Bounded-deadline client for HLS/DASH playlists and short segments so trickling sockets
-     * fail and retry instead of stalling forever with `callTimeout = 0`.
-     */
-    val segmentDownloadClient: OkHttpClient by lazy {
-        downloadClient.newBuilder()
-            .readTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
-            .build()
-    }
-    // ANZ <--
-
     /**
      * Client for the embedded torrent server. TorrServer only starts producing a response
      * once the torrent swarm connects, so header waits and mid-stream stalls can legitimately
