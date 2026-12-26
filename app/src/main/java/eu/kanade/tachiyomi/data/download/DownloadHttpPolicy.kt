@@ -439,20 +439,30 @@ open class SourceCooldownRegistry {
     private val cooldownUntilByKey = ConcurrentHashMap<String, Long>()
     private val epochByKey = ConcurrentHashMap<String, Int>()
 
+    // ANZ -->
     /**
-     * Parses an HTTP `Retry-After` header (integer seconds or HTTP-date) into delay milliseconds.
+     * Parses an HTTP `Retry-After` header (integer seconds or HTTP-date) without clamping, so
+     * callers can fail fast on long IP bans (e.g. `Retry-After: 3600`).
      */
-    fun parseRetryAfterMs(retryAfterHeader: String?, nowMs: Long = System.currentTimeMillis()): Long? {
+    fun parseRawRetryAfterMs(retryAfterHeader: String?, nowMs: Long = System.currentTimeMillis()): Long? {
         val raw = retryAfterHeader?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         raw.toLongOrNull()?.let { seconds ->
-            return (seconds * MILLIS_PER_SECOND).coerceIn(0L, MAX_RETRY_AFTER_MS)
+            return (seconds * MILLIS_PER_SECOND).coerceAtLeast(0L)
         }
         val rfc1123Instant = runCatching {
             ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
         }.getOrNull()
         val parsedMs = rfc1123Instant ?: parseLegacyHttpDateMs(raw) ?: return null
-        return (parsedMs - nowMs).coerceIn(0L, MAX_RETRY_AFTER_MS)
+        return (parsedMs - nowMs).coerceAtLeast(0L)
     }
+
+    /**
+     * Parses an HTTP `Retry-After` header (integer seconds or HTTP-date) into delay milliseconds.
+     */
+    fun parseRetryAfterMs(retryAfterHeader: String?, nowMs: Long = System.currentTimeMillis()): Long? {
+        return parseRawRetryAfterMs(retryAfterHeader, nowMs)?.coerceIn(0L, MAX_RETRY_AFTER_MS)
+    }
+    // ANZ <--
 
     /**
      * Records a `429`/`503` rate-limit signal for [sourceKey] (and optionally [host]) and
@@ -585,8 +595,8 @@ open class SourceCooldownRegistry {
         const val MAX_RETRY_AFTER_MS = 120_000L
 
         // ANZ -->
-        const val COOLDOWN_WAKEUP_JITTER_MS = 1_500L
-
+        const val COOLDOWN_WAKEUP_JITTER_MS = 8_000L
+        const val MAX_BLOCKING_RETRY_AFTER_MS = 300_000L
         // ANZ <--
         const val DEFAULT_BACKOFF_BASE_MS = 500L
         const val DEFAULT_BACKOFF_MAX_MS = 15_000L

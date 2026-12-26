@@ -2394,6 +2394,16 @@ class Downloader(
                         if (DownloadHttpPolicy.isRateLimited(res.code)) {
                             // ANZ -->
                             val retryAfter = res.header("Retry-After")
+                            val rawWaitMs = SourceCooldownRegistry.shared.parseRawRetryAfterMs(retryAfter)
+                            if (rawWaitMs != null && rawWaitMs > SourceCooldownRegistry.MAX_BLOCKING_RETRY_AFTER_MS) {
+                                val waitMins = ((rawWaitMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+                                logcat(LogPriority.WARN) {
+                                    "Playlist HTTP ${res.code} from $host with long Retry-After=${retryAfter}s"
+                                }
+                                throw LongRateLimitException(
+                                    "Rate limited by $host (try again in ~${waitMins}m or switch server)",
+                                )
+                            }
                             val until = SourceCooldownRegistry.shared.recordRateLimit(sourceKey, host, retryAfter)
                             val waitMs = (until - System.currentTimeMillis()).coerceAtLeast(0L)
                             logcat(LogPriority.WARN) {
@@ -2438,6 +2448,8 @@ class Downloader(
                 }
                 // ANZ <--
                 delay(SourceCooldownRegistry.shared.jitteredBackoffMs(attempt - 1))
+            } catch (e: LongRateLimitException) {
+                throw e
             } catch (e: IOException) {
                 attempt++
                 if (attempt >= DEFAULT_RETRY_TIMES) throw e
@@ -3096,6 +3108,16 @@ class Downloader(
                         if (DownloadHttpPolicy.isRateLimited(res.code)) {
                             // ANZ -->
                             val retryAfter = res.header("Retry-After")
+                            val rawWaitMs = SourceCooldownRegistry.shared.parseRawRetryAfterMs(retryAfter)
+                            if (rawWaitMs != null && rawWaitMs > SourceCooldownRegistry.MAX_BLOCKING_RETRY_AFTER_MS) {
+                                val waitMins = ((rawWaitMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+                                logcat(LogPriority.WARN) {
+                                    "Segment HTTP ${res.code} from $host with long Retry-After=${retryAfter}s"
+                                }
+                                throw LongRateLimitException(
+                                    "Rate limited by $host (try again in ~${waitMins}m or switch server)",
+                                )
+                            }
                             val until = SourceCooldownRegistry.shared.recordRateLimit(sourceKey, host, retryAfter)
                             val waitMs = (until - System.currentTimeMillis()).coerceAtLeast(0L)
                             logcat(LogPriority.WARN) {
@@ -3191,6 +3213,9 @@ class Downloader(
                 attempt++
                 if (attempt >= MAX_TRANSFER_RETRIES) throw e
                 delay(SourceCooldownRegistry.shared.jitteredBackoffMs(attempt - 1))
+            } catch (e: LongRateLimitException) {
+                tmpFile.delete()
+                throw e
             } catch (e: Exception) {
                 tmpFile.delete()
                 onRateLimit?.invoke(recordHostFailure(host))
@@ -4693,6 +4718,9 @@ private data class ResolvedHlsSelection(
 
 private class UrlExpiredHttpException(val code: Int, val epoch: Int) : IOException("HTTP $code expired URL")
 private class RateLimitedHttpException(val code: Int, val host: String?) : IOException("HTTP $code rate limited")
+// ANZ -->
+private class LongRateLimitException(message: String) : IOException(message)
+// ANZ <--
 private class CaptivePortalException(message: String) : IOException(message)
 private class RangeIgnoredException : IOException("Server ignored Range header and returned 200 OK")
 private class RetryFromScratchException(message: String) : IOException(message)
