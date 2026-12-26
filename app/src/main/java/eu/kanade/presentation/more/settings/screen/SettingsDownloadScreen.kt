@@ -310,6 +310,8 @@ object SettingsDownloadScreen : SearchableSettings {
         // ANZ -->
         val concurrentDownloadsPref = downloadPreferences.concurrentDownloads()
         val concurrentDownloads by concurrentDownloadsPref.collectAsState()
+        val concurrentDownloadsPerSourcePref = downloadPreferences.concurrentDownloadsPerSource()
+        val concurrentDownloadsPerSource by concurrentDownloadsPerSourcePref.collectAsState()
         // ANZ <--
         return Preference.PreferenceGroup(
             title = "Internal Downloader",
@@ -325,6 +327,17 @@ object SettingsDownloadScreen : SearchableSettings {
                     subtitle = null,
                     onValueChanged = { true },
                     onValueChangeFinished = { concurrentDownloadsPref.set(it) },
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    value = concurrentDownloadsPerSource,
+                    min = 1,
+                    max = MAX_CONCURRENT_DOWNLOADS,
+                    steps = CONCURRENT_DOWNLOADS_STEPS,
+                    showPill = true,
+                    title = stringResource(AMR.strings.pref_concurrent_downloads_per_source),
+                    subtitle = stringResource(AMR.strings.pref_concurrent_downloads_per_source_summary),
+                    onValueChanged = { true },
+                    onValueChangeFinished = { concurrentDownloadsPerSourcePref.set(it) },
                 ),
                 Preference.PreferenceItem.ListPreference(
                     pref = downloadPreferences.downloadThreads(),

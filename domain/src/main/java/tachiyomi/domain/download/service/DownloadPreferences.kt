@@ -55,6 +55,10 @@ class DownloadPreferences(
 
     // ANZ -->
     fun concurrentDownloads() = preferenceStore.getInt("concurrent_downloads", DEFAULT_CONCURRENT_DOWNLOADS)
+    fun concurrentDownloadsPerSource() = preferenceStore.getInt(
+        "concurrent_downloads_per_source",
+        DEFAULT_CONCURRENT_DOWNLOADS_PER_SOURCE,
+    )
     fun downloadThreads() = preferenceStore.getInt("download_threads", DEFAULT_DOWNLOAD_THREADS)
     // ANZ <--
 
@@ -74,6 +78,7 @@ class DownloadPreferences(
 
     companion object {
         private const val DEFAULT_CONCURRENT_DOWNLOADS = 5
+        private const val DEFAULT_CONCURRENT_DOWNLOADS_PER_SOURCE = 2
         private const val DEFAULT_DOWNLOAD_THREADS = 8
     }
     // ANZ <--

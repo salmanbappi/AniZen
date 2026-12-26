@@ -292,7 +292,11 @@ class Downloader(
             }
 
             val maxGlobalEpisodes = preferences.concurrentDownloads().get().coerceIn(1, MAX_GLOBAL_EPISODES)
-            val maxPerSource = maxGlobalEpisodes.coerceAtMost(MAX_PER_SOURCE_EPISODES)
+            // ANZ -->
+            val maxPerSource = preferences.concurrentDownloadsPerSource()
+                .get()
+                .coerceIn(1, maxGlobalEpisodes)
+            // ANZ <--
             val snapshot = queueState.value
             val activeIds = activeDownloads.keys.toSet()
             val perSourceCounts = HashMap<Long, Int>()
@@ -4833,10 +4837,6 @@ private const val ENGINE_TORRENT = "Torrent"
 private const val BACKUP_DIR_SUFFIX = "_bak"
 private const val MAX_GLOBAL_CONNECTIONS = 128
 private const val MAX_GLOBAL_EPISODES = 10
-// ANZ -->
-// Limit to 1 active episode per source/extension (matching Animiru and "Concurrent source downloads").
-private const val MAX_PER_SOURCE_EPISODES = 1
-// ANZ <--
 private const val KIB_BYTES = 1_024L
 private const val MAX_CONNS_PER_EPISODE = 64
 private const val LOW_RAM_CONNS_PER_EPISODE = 8
