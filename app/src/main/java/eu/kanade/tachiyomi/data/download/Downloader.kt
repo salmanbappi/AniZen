@@ -2565,6 +2565,7 @@ class Downloader(
         skipMergeToLocalPlaylist: Boolean = false,
         sharedSemaphore: Semaphore? = null,
         sharedBytesAdder: LongAdder? = null,
+        sharedLiveBytesAdder: LongAdder? = null,
         // ANZ <--
     ): File {
         // ANZ -->
@@ -2674,6 +2675,7 @@ class Downloader(
         val totalAudioCount = (if (!audioUri.isNullOrBlank()) 1 else 0) + externalAudioTracks.size
         val activeSemaphore = sharedSemaphore ?: if (hasSeparateAudio) Semaphore(baseCap) else null
         val combinedBytesAdder = sharedBytesAdder ?: if (hasSeparateAudio) LongAdder() else null
+        val liveBytesAdder = sharedLiveBytesAdder ?: if (trackProgress) LongAdder() else null
         val videoPermille = AtomicInteger(0)
         val audioPermilles = Array(totalAudioCount) { AtomicInteger(0) }
         val maxUnifiedPct = AtomicInteger(0)
@@ -2686,11 +2688,14 @@ class Downloader(
             for (i in 0 until totalAudioCount) {
                 weightedDone += (audioPermilles[i].get().toDouble() / PERMILLE_SCALE) * HLS_AUDIO_PROGRESS_WEIGHT
             }
-            val pct = ((weightedDone / totalWeight) * HLS_DOWNLOAD_END_PCT)
+            val downloadFrac = (weightedDone / totalWeight).coerceIn(0.0, 1.0)
+            val pct = (downloadFrac * HLS_DOWNLOAD_END_PCT)
                 .toInt()
                 .coerceIn(0, HLS_DOWNLOAD_END_PCT)
             val bytesNow = combinedBytesAdder?.sum() ?: downloadedBytes.sum()
-            download.updateSpeed(bytesNow)
+            val liveBytesNow = liveBytesAdder?.sum() ?: bytesNow
+            download.downloadProgressFraction = downloadFrac
+            download.updateSpeed(bytesRead = liveBytesNow, displayBytes = bytesNow)
             val bestPct = maxUnifiedPct.updateAndGet { prev -> maxOf(prev, pct) }
             if (bestPct > download.progress) {
                 download.progress = bestPct
@@ -2705,6 +2710,22 @@ class Downloader(
             val prev = lastUpdateMs.get()
             if (force || (now - prev > HLS_NOTIFY_INTERVAL_MS && lastUpdateMs.compareAndSet(prev, now))) {
                 reportUnifiedDownloadProgress()
+            }
+        }
+
+        fun maybeReportLiveBytes() {
+            if (!trackProgress) return
+            val now = System.currentTimeMillis()
+            val prev = lastUpdateMs.get()
+            if (now - prev > HLS_NOTIFY_INTERVAL_MS && lastUpdateMs.compareAndSet(prev, now)) {
+                if (hasSeparateAudio) {
+                    reportUnifiedDownloadProgress()
+                } else {
+                    val liveBytesNow = liveBytesAdder?.sum() ?: downloadedBytes.sum()
+                    download.updateSpeed(bytesRead = liveBytesNow, displayBytes = downloadedBytes.sum())
+                    store.update(download)
+                    notifier.onProgressChange(download)
+                }
             }
         }
 
@@ -2753,6 +2774,7 @@ class Downloader(
                         skipMergeToLocalPlaylist = true,
                         sharedSemaphore = activeSemaphore,
                         sharedBytesAdder = combinedBytesAdder,
+                        sharedLiveBytesAdder = liveBytesAdder,
                     )
                     audioPermilles[slot].set(PERMILLE_SCALE)
                     maybeReportUnifiedDownloadProgress(force = true)
@@ -2788,6 +2810,7 @@ class Downloader(
                             skipMergeToLocalPlaylist = true,
                             sharedSemaphore = activeSemaphore,
                             sharedBytesAdder = combinedBytesAdder,
+                            sharedLiveBytesAdder = liveBytesAdder,
                         )
                         audioPermilles[slot].set(PERMILLE_SCALE)
                         maybeReportUnifiedDownloadProgress(force = true)
@@ -2817,6 +2840,7 @@ class Downloader(
                             downloadedCount.increment()
                             downloadedBytes.add(existingLen)
                             combinedBytesAdder?.add(existingLen)
+                            liveBytesAdder?.add(existingLen)
                             if (trackProgress) {
                                 download.updateSegmentProgress(segIdx, true, totalSegments)
                                 videoPermille.set(
@@ -2895,6 +2919,14 @@ class Downloader(
                                 } else {
                                     null
                                 },
+                                onBytesRead = if (liveBytesAdder != null) {
+                                    { bytesDelta ->
+                                        liveBytesAdder.add(bytesDelta)
+                                        if (trackProgress) maybeReportLiveBytes()
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         }
                         if (activeSemaphore != null) {
@@ -2920,7 +2952,14 @@ class Downloader(
                                 if (hasSeparateAudio) {
                                     reportUnifiedDownloadProgress()
                                 } else {
-                                    download.update(downloadedBytes.sum(), -1L, false)
+                                    val doneBytes = downloadedBytes.sum()
+                                    val liveBytesNow = liveBytesAdder?.sum() ?: doneBytes
+                                    download.updateSpeed(bytesRead = liveBytesNow, displayBytes = doneBytes)
+                                    val pct = (FULL_PROGRESS * currentCount / totalSegments.coerceAtLeast(1))
+                                        .coerceIn(0, FULL_PROGRESS)
+                                    if (pct != download.progress) {
+                                        download.progress = pct
+                                    }
                                     store.update(download)
                                     notifier.onProgressChange(download)
                                 }
@@ -3235,6 +3274,9 @@ class Downloader(
         onRateLimit: ((Int) -> Unit)? = null,
         onSegmentSuccess: ((Int) -> Unit)? = null,
         onVideoRefreshed: (suspend (Video, Headers) -> String?)? = null,
+        // ANZ -->
+        onBytesRead: ((Long) -> Unit)? = null,
+        // ANZ <--
     ) {
         val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
         var currentUrl = url
@@ -3327,6 +3369,9 @@ class Downloader(
                             ivBytes = ivBytes,
                             cipher = cipher,
                             download = download,
+                            // ANZ -->
+                            onBytesRead = onBytesRead,
+                            // ANZ <--
                         )
                         if (expectedByteRange != null) {
                             if (rawRead != expectedByteRange.second &&
@@ -3446,6 +3491,9 @@ class Downloader(
         ivBytes: ByteArray?,
         cipher: Cipher?,
         download: Download,
+        // ANZ -->
+        onBytesRead: ((Long) -> Unit)? = null,
+        // ANZ <--
     ): Long {
         val batchBuffer = BufferPool.obtain()
         val rateLimiter = episodeRateLimiters[download.episode.id]
@@ -3472,22 +3520,33 @@ class Downloader(
             }
 
             targetOut.use { out ->
+                // ANZ -->
+                var batchPos = 0
                 while (totalRawRead < limit) {
                     currentCoroutineContext().ensureActive()
                     if (download.status == Download.State.PAUSED) throw CancellationException()
-                    val maxToRead = minOf(batchBuffer.size.toLong(), limit - totalRawRead).toInt()
-                    val read = bodyStream.read(batchBuffer, 0, maxToRead)
+                    val maxToRead = minOf((batchBuffer.size - batchPos).toLong(), limit - totalRawRead).toInt()
+                    val read = bodyStream.read(batchBuffer, batchPos, maxToRead)
                     if (read == -1) break
                     rateLimiter?.acquire(read)
                     if (!headerChecked) {
-                        if (DownloadHttpPolicy.isLikelyHtmlOrCorrupt(contentType, batchBuffer, read)) {
+                        if (DownloadHttpPolicy.isLikelyHtmlOrCorrupt(contentType, batchBuffer, batchPos + read)) {
                             throw CaptivePortalException("HTML/corrupt response in segment")
                         }
                         headerChecked = true
                     }
-                    out.write(batchBuffer, 0, read)
+                    batchPos += read
                     totalRawRead += read
+                    onBytesRead?.invoke(read.toLong())
+                    if (batchPos >= batchBuffer.size) {
+                        out.write(batchBuffer, 0, batchPos)
+                        batchPos = 0
+                    }
                 }
+                if (batchPos > 0) {
+                    out.write(batchBuffer, 0, batchPos)
+                }
+                // ANZ <--
                 out.flush()
             }
             return totalRawRead
@@ -4254,6 +4313,7 @@ class Downloader(
         skipMergeToLocalPlaylist: Boolean = false,
         sharedSemaphore: Semaphore? = null,
         sharedBytesAdder: LongAdder? = null,
+        sharedLiveBytesAdder: LongAdder? = null,
         // ANZ <--
     ): File? {
         if (!streamUrl.startsWith("http", ignoreCase = true) || streamUrl.contains(".mpd", ignoreCase = true)) {
@@ -4275,6 +4335,7 @@ class Downloader(
                 skipMergeToLocalPlaylist = skipMergeToLocalPlaylist,
                 sharedSemaphore = sharedSemaphore,
                 sharedBytesAdder = sharedBytesAdder,
+                sharedLiveBytesAdder = sharedLiveBytesAdder,
                 // ANZ <--
             )
         } else {
@@ -4303,6 +4364,7 @@ class Downloader(
                     skipMergeToLocalPlaylist = skipMergeToLocalPlaylist,
                     sharedSemaphore = sharedSemaphore,
                     sharedBytesAdder = sharedBytesAdder,
+                    sharedLiveBytesAdder = sharedLiveBytesAdder,
                     // ANZ <--
                 )
             }
@@ -4866,7 +4928,9 @@ private const val DEFAULT_RETRY_TIMES = 5
 private const val DEFAULT_RETRY_INITIAL_DELAY_MS = 1_000L
 private const val DEFAULT_RETRY_MAX_DELAY_MS = 15_000L
 private const val DIRECT_NOTIFY_INTERVAL_MS = 500L
-private const val HLS_NOTIFY_INTERVAL_MS = 1_000L
+// ANZ -->
+private const val HLS_NOTIFY_INTERVAL_MS = 500L
+// ANZ <--
 private const val FINALIZE_NOTIFY_INTERVAL_MS = 1_000L
 private const val EXTERNAL_HANDOFF_DELAY_MS = 1_500L
 private const val CHANNEL_TRANSFER_CHUNK_BYTES = 4L * 1024L * 1024L

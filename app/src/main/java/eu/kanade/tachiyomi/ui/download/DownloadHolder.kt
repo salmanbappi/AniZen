@@ -155,12 +155,15 @@ class DownloadHolder(private val view: View, val adapter: DownloadAdapter) :
 
             // Line 3: Connection Intelligence
             // ANZ -->
-            append("Threads: ").append(download.activeThreads.coerceAtLeast(1)).append(" Active")
-            // ANZ <--
+            if (!isLocalStage) {
+                append("Threads: ").append(download.activeThreads.coerceAtLeast(1)).append(" Active")
+                if (download.totalSegments > 0) append(" • ")
+            }
             if (download.totalSegments > 0) {
-                append(" • ").append(if (isHls) "Segments: " else "Parts: ")
+                append(if (isHls) "Segments: " else "Parts: ")
                 append(download.downloadedSegments).append("/").append(download.totalSegments)
             }
+            // ANZ <--
 
             // Line 4: Engine Identity
             append("\nEngine: ").append(

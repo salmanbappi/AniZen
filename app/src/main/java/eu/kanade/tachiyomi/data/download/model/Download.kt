@@ -93,6 +93,10 @@ data class Download(
     @Volatile
     var downloadedBytes: Long = 0L
 
+    @Transient
+    @Volatile
+    var downloadProgressFraction: Double = 0.0
+
     @Volatile
     var useRange: Boolean? = null
 
@@ -129,6 +133,7 @@ data class Download(
     // ANZ -->
     private val lastUpdateTime = AtomicLong(System.currentTimeMillis())
     private val lastBytesRead = AtomicLong(0)
+    private val lastSpeedBytes = AtomicLong(0)
     private val speedLock = Any()
     private val metadataLock = Any()
     private val speedSamples = mutableListOf<Double>()
@@ -155,7 +160,7 @@ data class Download(
             else -> 0
         }
 
-        calculateSpeed(safeBytes)
+        calculateSpeed(safeBytes, safeBytes)
 
         if (progress != newProgress) progress = newProgress
         // ANZ <--
@@ -164,12 +169,13 @@ data class Download(
     /**
      * Updates only the speed of the download
      */
-    fun updateSpeed(bytesRead: Long) {
+    fun updateSpeed(bytesRead: Long, displayBytes: Long = bytesRead) {
         // ANZ -->
-        val safeBytes = bytesRead.coerceAtLeast(0L)
-        downloadedBytes = safeBytes
-        totalBytesAccumulator.set(safeBytes)
-        calculateSpeed(safeBytes)
+        val safeSpeedBytes = bytesRead.coerceAtLeast(0L)
+        val safeDisplayBytes = displayBytes.coerceAtLeast(0L)
+        downloadedBytes = safeDisplayBytes
+        totalBytesAccumulator.set(safeDisplayBytes)
+        calculateSpeed(safeSpeedBytes, safeDisplayBytes)
         // ANZ <--
     }
 
@@ -255,8 +261,10 @@ data class Download(
         segmentProgress.clear()
         // ANZ -->
         downloadedBytes = 0L
+        downloadProgressFraction = 0.0
         lastUpdateTime.set(System.currentTimeMillis())
         lastBytesRead.set(0)
+        lastSpeedBytes.set(0)
         totalBytesAccumulator.set(0)
         synchronized(speedLock) {
             speedSamples.clear()
@@ -264,7 +272,7 @@ data class Download(
         // ANZ <--
     }
 
-    private fun calculateSpeed(bytesRead: Long) {
+    private fun calculateSpeed(speedBytesRead: Long, displayBytes: Long) {
         // ANZ -->
         val now = System.currentTimeMillis()
         val initialDiff = (now - lastUpdateTime.get()) / MILLIS_PER_SECOND
@@ -275,14 +283,15 @@ data class Download(
             val timeDiff = (now - lastUpdateTime.get()) / MILLIS_PER_SECOND
             if (timeDiff < SPEED_UPDATE_INTERVAL_SECONDS) return
 
-            val prevBytes = lastBytesRead.getAndSet(bytesRead)
-            val bytesDiff = bytesRead - prevBytes
+            val prevBytes = lastSpeedBytes.getAndSet(speedBytesRead)
+            lastBytesRead.set(displayBytes)
+            val bytesDiff = speedBytesRead - prevBytes
             if (bytesDiff < 0L) {
                 speedSamples.clear()
                 speed = ""
                 eta = ""
-                downloadedSize = formatSize(bytesRead)
-                if (totalSize > bytesRead) {
+                downloadedSize = formatSize(displayBytes)
+                if (totalSize > displayBytes) {
                     downloadedSize += " / " + formatSize(totalSize)
                 }
                 lastUpdateTime.set(now)
@@ -303,21 +312,23 @@ data class Download(
             }
 
             // Update Downloaded Size String
-            downloadedSize = formatSize(bytesRead)
-            // Only display total size when totalSize is strictly greater than bytesRead
-            if (totalSize > bytesRead) {
+            downloadedSize = formatSize(displayBytes)
+            // Only display total size when totalSize is strictly greater than displayBytes
+            if (totalSize > displayBytes) {
                 downloadedSize += " / " + formatSize(totalSize)
             }
 
             // Calculate ETA
-            if (totalSize > bytesRead && smoothSpeed > 0) {
-                val remainingBytes = totalSize - bytesRead
+            val fractionOverride = downloadProgressFraction
+            if (totalSize > displayBytes && smoothSpeed > 0) {
+                val remainingBytes = totalSize - displayBytes
                 val remainingSeconds = (remainingBytes / smoothSpeed).toLong().coerceAtLeast(0L)
                 eta = formatRemainingTime(remainingSeconds)
-            } else if (totalDuration > 0 && progress > 0 && smoothSpeed > 0) {
-                val downloadedFraction = (progress / PERCENT_DIVISOR).coerceIn(MIN_PROGRESS_FRACTION, 1.0)
-                val estimatedTotal = bytesRead / downloadedFraction
-                val remainingBytes = (estimatedTotal - bytesRead).toLong().coerceAtLeast(0L)
+            } else if (totalDuration > 0 && (fractionOverride > 0.0 || progress > 0) && smoothSpeed > 0) {
+                val rawFraction = if (fractionOverride > 0.0) fractionOverride else progress / PERCENT_DIVISOR
+                val downloadedFraction = rawFraction.coerceIn(MIN_PROGRESS_FRACTION, 1.0)
+                val estimatedTotal = displayBytes / downloadedFraction
+                val remainingBytes = (estimatedTotal - displayBytes).toLong().coerceAtLeast(0L)
                 val remainingSeconds = (remainingBytes / smoothSpeed).toLong().coerceAtLeast(0L)
                 eta = formatRemainingTime(remainingSeconds)
             } else {
@@ -365,7 +376,7 @@ data class Download(
         private const val MIN_PROGRESS_FRACTION = 0.01
         private const val MILLIS_PER_SECOND = 1000.0
         private const val SPEED_UPDATE_INTERVAL_SECONDS = 0.5
-        private const val MAX_SPEED_SAMPLES = 5
+        private const val MAX_SPEED_SAMPLES = 2
         private const val BYTES_PER_KIB = 1024.0
         private const val BYTES_PER_MIB = 1024.0 * 1024.0
         // ANZ <--
