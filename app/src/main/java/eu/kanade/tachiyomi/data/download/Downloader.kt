@@ -2884,8 +2884,17 @@ class Downloader(
                 if (hasSeparateAudio) {
                     reportUnifiedDownloadProgress()
                 } else {
-                    val liveBytesNow = liveBytesAdder?.sum() ?: downloadedBytes.sum()
-                    download.updateSpeed(bytesRead = liveBytesNow, displayBytes = downloadedBytes.sum())
+                    val doneBytes = downloadedBytes.sum()
+                    val liveBytesNow = liveBytesAdder?.sum() ?: doneBytes
+                    val doneCount = downloadedCount.sum().toInt()
+                    val totalSafe = totalSegments.coerceAtLeast(1)
+                    val frac = (doneCount.toDouble() / totalSafe).coerceIn(0.0, 1.0)
+                    val pct = (frac * FULL_PROGRESS).toInt().coerceIn(0, FULL_PROGRESS)
+                    download.downloadProgressFraction = frac
+                    if (pct > download.progress) {
+                        download.progress = pct
+                    }
+                    download.updateSpeed(bytesRead = liveBytesNow, displayBytes = doneBytes)
                     store.update(download)
                     // ANZ -->
                     notifyProgress(download)
@@ -3119,12 +3128,14 @@ class Downloader(
                                 } else {
                                     val doneBytes = downloadedBytes.sum()
                                     val liveBytesNow = liveBytesAdder?.sum() ?: doneBytes
-                                    download.updateSpeed(bytesRead = liveBytesNow, displayBytes = doneBytes)
-                                    val pct = (FULL_PROGRESS * currentCount / totalSegments.coerceAtLeast(1))
-                                        .coerceIn(0, FULL_PROGRESS)
+                                    val frac = (currentCount.toDouble() / totalSegments.coerceAtLeast(1))
+                                        .coerceIn(0.0, 1.0)
+                                    val pct = (frac * FULL_PROGRESS).toInt().coerceIn(0, FULL_PROGRESS)
+                                    download.downloadProgressFraction = frac
                                     if (pct != download.progress) {
                                         download.progress = pct
                                     }
+                                    download.updateSpeed(bytesRead = liveBytesNow, displayBytes = doneBytes)
                                     store.update(download)
                                     // ANZ -->
                                     notifyProgress(download)
