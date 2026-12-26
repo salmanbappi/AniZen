@@ -22,6 +22,7 @@ enum class AudioChannels(val titleRes: StringResource, val property: String, val
     // ANZ -->
     Auto(MR.strings.pref_player_audio_channels_auto, "audio-channels", "auto"),
     AutoSafe(MR.strings.pref_player_audio_channels_auto_safe, "audio-channels", "auto-safe"),
+
     // ANZ <--
     Mono(MR.strings.pref_player_audio_channels_mono, "audio-channels", "mono"),
     Stereo(MR.strings.pref_player_audio_channels_stereo, "audio-channels", "stereo"),

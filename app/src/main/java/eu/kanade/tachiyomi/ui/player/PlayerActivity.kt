@@ -151,8 +151,10 @@ class PlayerActivity : BaseActivity() {
     private val inputMethodManager by lazy { getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager }
 
     private var mediaSession: MediaSession? = null
+
     // ANZ -->
     private var previousExceptionHandler: Thread.UncaughtExceptionHandler? = null
+
     // ANZ <--
     private val gesturePreferences: GesturePreferences = Injekt.get()
     private val playerPreferences: PlayerPreferences = Injekt.get()
