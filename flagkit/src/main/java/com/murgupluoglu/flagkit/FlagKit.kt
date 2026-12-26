@@ -26,7 +26,7 @@ object FlagKit {
         "am" to R.drawable.am,
         "ao" to R.drawable.ao,
         "ar" to R.drawable.ar,
-        "as" to R.drawable.as,
+        "as" to R.drawable.`as`,
         "at" to R.drawable.at,
         "au" to R.drawable.au,
         "aw" to R.drawable.aw,
@@ -292,11 +292,13 @@ object FlagKit {
     private fun fixResId(resId: String): String {
         var resourceId = resId.lowercase(Locale.ENGLISH)
 
-        // do is not a valid resource name (reserved Java keyword)
-        if (resourceId == "do") {
-            resourceId = "do_"
+        // do, in, and is are Kotlin/Java keywords so their drawables carry a trailing underscore
+        return when (resourceId) {
+            "do" -> "do_"
+            "in" -> "in_"
+            "is" -> "is_"
+            else -> resourceId
         }
-        return resourceId
     }
 
     fun getAllAvailableCodes(): List<String> {
@@ -408,11 +410,11 @@ object FlagKit {
             "ie",
             "il",
             "im",
-            "in_",
+            "in",
             "io",
             "iq",
             "ir",
-            "is_",
+            "is",
             "it",
             "je",
             "jm",
