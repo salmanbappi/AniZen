@@ -152,10 +152,6 @@ class PlayerActivity : BaseActivity() {
 
     private var mediaSession: MediaSession? = null
 
-    // ANZ -->
-    private var previousExceptionHandler: Thread.UncaughtExceptionHandler? = null
-
-    // ANZ <--
     private val gesturePreferences: GesturePreferences = Injekt.get()
     private val playerPreferences: PlayerPreferences = Injekt.get()
     private val audioPreferences: AudioPreferences = Injekt.get()
@@ -317,10 +313,14 @@ class PlayerActivity : BaseActivity() {
         val hostList = intent.extras?.getString("hostList") ?: ""
         val hostIndex = intent.extras?.getInt("hostIndex") ?: -1
         val vidIndex = intent.extras?.getInt("vidIndex") ?: -1
+        // ANZ -->
         if (animeId == -1L || episodeId == -1L) {
+            logcat(LogPriority.WARN) { "Player opened with invalid ids: animeId=$animeId, episodeId=$episodeId" }
+            toast("Invalid episode data")
             finish()
             return
         }
+        // ANZ <--
         NotificationReceiver.dismissNotification(
             this,
             animeId.hashCode(),
@@ -380,14 +380,8 @@ class PlayerActivity : BaseActivity() {
         setupPlayerOrientation()
 
         // ANZ -->
-        previousExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-            runOnUiThread {
-                toast(throwable.message)
-            }
-            logcat(LogPriority.ERROR, throwable)
-            finish()
-        }
+        // Let uncaught exceptions flow through GlobalExceptionHandler so crashes open CrashActivity
+        // instead of closing the player silently.
         // ANZ <--
 
         viewModel.eventFlow
@@ -544,12 +538,6 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        // ANZ -->
-        previousExceptionHandler?.let {
-            Thread.setDefaultUncaughtExceptionHandler(it)
-            previousExceptionHandler = null
-        }
-        // ANZ <--
         player.isExiting = true
 
         // ANZ -->
@@ -1566,7 +1554,12 @@ class PlayerActivity : BaseActivity() {
         if (error is PlayerViewModel.ExceptionWithStringResource) {
             toast(error.stringResource)
         } else {
-            toast(error.message)
+            // ANZ -->
+            val message = error.message?.takeIf { it.isNotBlank() }
+                ?: error::class.simpleName
+                ?: "Failed to load video"
+            toast(message)
+            // ANZ <--
         }
         logcat(LogPriority.ERROR, error)
         finish()

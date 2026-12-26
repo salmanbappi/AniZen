@@ -2445,53 +2445,58 @@ class PlayerViewModel @JvmOverloads constructor(
                             _hosterState.updateAt(hosterIdx, hosterState)
 
                             if (hosterState is HosterState.Ready) {
-                                if (hosterIdx == hosterIndex) {
-                                    hosterState.videoList.getOrNull(videoIndex)?.let {
-                                        hasFoundPreferredVideo.set(true)
-                                        val success = loadVideo(source, it, hosterIndex, videoIndex)
-                                        if (!success) {
-                                            hasFoundPreferredVideo.set(false)
-                                        }
-                                    }
-                                }
-
                                 // ANZ -->
-                                if (hosterIndex == -1 && hosterIdx == 0) {
-                                    if (defaultSelector.isNotBlank()) {
-                                        val ranked = DefaultStreamSelector.findRankedInHosters(defaultSelector, listOf(hosterState))
-                                        ranked.firstOrNull()?.let { (_, vIdx) ->
-                                            hosterState.videoList.getOrNull(vIdx)?.let { video ->
-                                                if (hasFoundPreferredVideo.compareAndSet(false, true)) {
-                                                    val success = loadVideo(source, video, hosterIdx, vIdx)
-                                                    if (!success) {
-                                                        hasFoundPreferredVideo.set(false)
-                                                    }
-                                                }
+                                try {
+                                    // ANZ <--
+                                    if (hosterIdx == hosterIndex) {
+                                        hosterState.videoList.getOrNull(videoIndex)?.let {
+                                            hasFoundPreferredVideo.set(true)
+                                            val success = loadVideo(source, it, hosterIndex, videoIndex)
+                                            if (!success) {
+                                                hasFoundPreferredVideo.set(false)
                                             }
                                         }
-                                    } else {
-                                        // ANZ -->
-                                        // Only auto-select during parallel loading if the extension explicitly marked a video as preferred.
-                                        // Otherwise wait for all hosters so HosterLoader.selectBestVideo can respect hoster order.
-                                        val prefIndex = hosterState.videoList.indexOfFirst { it.preferred }
-                                        if (prefIndex != -1) {
-                                            if (hasFoundPreferredVideo.compareAndSet(false, true)) {
-                                                if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
-                                                    val success =
-                                                        loadVideo(
-                                                            source,
-                                                            hosterState.videoList[prefIndex],
-                                                            hosterIdx,
-                                                            prefIndex,
-                                                        )
-                                                    if (!success) {
-                                                        hasFoundPreferredVideo.set(false)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        // ANZ <--
                                     }
+
+                                    // ANZ -->
+                                    if (hosterIndex == -1 && hosterIdx == 0) {
+                                        if (defaultSelector.isNotBlank()) {
+                                            val ranked = DefaultStreamSelector.findRankedInHosters(defaultSelector, listOf(hosterState))
+                                            ranked.firstOrNull()?.let { (_, vIdx) ->
+                                                hosterState.videoList.getOrNull(vIdx)?.let { video ->
+                                                    if (hasFoundPreferredVideo.compareAndSet(false, true)) {
+                                                        val success = loadVideo(source, video, hosterIdx, vIdx)
+                                                        if (!success) {
+                                                            hasFoundPreferredVideo.set(false)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            // Only auto-select during parallel loading if the extension explicitly marked a video as preferred.
+                                            // Otherwise wait for all hosters so HosterLoader.selectBestVideo can respect hoster order.
+                                            val prefIndex = hosterState.videoList.indexOfFirst { it.preferred }
+                                            if (prefIndex != -1) {
+                                                if (hasFoundPreferredVideo.compareAndSet(false, true)) {
+                                                    if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
+                                                        val success =
+                                                            loadVideo(
+                                                                source,
+                                                                hosterState.videoList[prefIndex],
+                                                                hosterIdx,
+                                                                prefIndex,
+                                                            )
+                                                        if (!success) {
+                                                            hasFoundPreferredVideo.set(false)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // ANZ -->
+                                } catch (e: ExceptionWithStringResource) {
+                                    eventChannel.send(Event.SetVideoLoadError(e))
                                 }
                                 // ANZ <--
                             }
@@ -2504,15 +2509,19 @@ class PlayerViewModel @JvmOverloads constructor(
 
                     if (hasFoundPreferredVideo.compareAndSet(false, true)) {
                         // ANZ -->
-                        val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterState.value, defaultSelector)
-                        // ANZ <--
-                        if (hosterIdx == -1) {
-                            throw ExceptionWithStringResource("No available videos", MR.strings.no_available_videos)
+                        try {
+                            val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterState.value, defaultSelector)
+                            if (hosterIdx == -1) {
+                                throw ExceptionWithStringResource("No available videos", MR.strings.no_available_videos)
+                            }
+
+                            val video = (hosterState.value[hosterIdx] as HosterState.Ready).videoList[videoIdx]
+
+                            loadVideo(source, video, hosterIdx, videoIdx)
+                        } catch (e: ExceptionWithStringResource) {
+                            eventChannel.send(Event.SetVideoLoadError(e))
                         }
-
-                        val video = (hosterState.value[hosterIdx] as HosterState.Ready).videoList[videoIdx]
-
-                        loadVideo(source, video, hosterIdx, videoIdx)
+                        // ANZ <--
                     }
 
                     // ANK --> Nothing left to wait for; resolve any postponed selection
@@ -2534,9 +2543,11 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun setCurrentVideoError() {
+        // ANZ -->
         val (hosterIdx, videoIdx) = selectedHosterVideoIndex.value
-        val currentHosterState = (hosterState.value[hosterIdx] as? HosterState.Ready) ?: return
-        val currentVideo = currentHosterState.videoList[videoIdx]
+        val currentHosterState = (hosterState.value.getOrNull(hosterIdx) as? HosterState.Ready) ?: return
+        val currentVideo = currentHosterState.videoList.getOrNull(videoIdx) ?: return
+        // ANZ <--
 
         _hosterState.updateAt(
             hosterIdx,
@@ -2612,7 +2623,12 @@ class PlayerViewModel @JvmOverloads constructor(
                     selectedHosterState.getChangedAt(videoIndex, video, Video.State.ERROR),
                 )
 
-                val (newHosterIdx, newVideoIdx) = HosterLoader.selectBestVideo(hosterState.value)
+                // ANZ -->
+                val (newHosterIdx, newVideoIdx) = HosterLoader.selectBestVideo(
+                    hosterState.value,
+                    getEffectiveDefaultStreamSelector(),
+                )
+                // ANZ <--
                 if (newHosterIdx == -1) {
                     if (_hosterState.value.any { it is HosterState.Loading }) {
                         _selectedHosterVideoIndex.update { _ -> Pair(-1, -1) }
@@ -2788,6 +2804,9 @@ class PlayerViewModel @JvmOverloads constructor(
 
                 this@PlayerViewModel.episodeId = currentEpisode.id!!
             } catch (e: Exception) {
+                // ANZ -->
+                if (e is CancellationException) throw e
+                // ANZ <--
                 logcat(LogPriority.ERROR, e) { e.message ?: "Error getting links" }
             }
 

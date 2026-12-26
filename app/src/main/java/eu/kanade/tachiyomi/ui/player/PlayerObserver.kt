@@ -46,9 +46,13 @@ class PlayerObserver(val activity: PlayerActivity) :
             }
         }
 
+        // ANZ -->
         if (prefix == "ffmpeg" && text.startsWith("Failed to open an HTTP connection:")) {
             httpError = text.removePrefix("Failed to open an HTTP connection: ")
+        } else if (text.contains("HTTP error", ignoreCase = true)) {
+            httpError = text.removePrefix("http: ").trim()
         }
+        // ANZ <--
 
         val logPriority = when (level) {
             MPV.mpvLogLevel.MPV_LOG_LEVEL_FATAL, MPV.mpvLogLevel.MPV_LOG_LEVEL_ERROR -> LogPriority.ERROR
