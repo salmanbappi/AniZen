@@ -85,7 +85,6 @@ import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
-import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -3291,7 +3290,11 @@ class Downloader(
             var totalRawRead = 0L
             var headerChecked = false
 
-            val rawOut = BufferedOutputStream(FileOutputStream(tmpFile), WRITE_BUFFER_BYTES)
+            // ANZ -->
+            // batchBuffer is already pooled at WRITE_BUFFER_BYTES; avoid allocating a second 512KB
+            // BufferedOutputStream array on every segment.
+            val rawOut = FileOutputStream(tmpFile)
+            // ANZ <--
             val targetOut: OutputStream = if (secretKey != null && ivBytes != null) {
                 val activeCipher = (cipher ?: Cipher.getInstance("AES/CBC/PKCS5Padding")).apply {
                     init(Cipher.DECRYPT_MODE, secretKey, IvParameterSpec(ivBytes))
@@ -4648,7 +4651,10 @@ private const val ENGINE_TORRENT = "Torrent"
 private const val BACKUP_DIR_SUFFIX = "_bak"
 private const val MAX_GLOBAL_CONNECTIONS = 128
 private const val MAX_GLOBAL_EPISODES = 10
-private const val MAX_PER_SOURCE_EPISODES = 10
+// ANZ -->
+// Limit to 1 active episode per source/extension (matching Animiru and "Concurrent source downloads").
+private const val MAX_PER_SOURCE_EPISODES = 1
+// ANZ <--
 private const val KIB_BYTES = 1_024L
 private const val MAX_CONNS_PER_EPISODE = 64
 private const val LOW_RAM_CONNS_PER_EPISODE = 8
