@@ -2459,7 +2459,7 @@ class PlayerViewModel @JvmOverloads constructor(
                                     }
 
                                     // ANZ -->
-                                    if (hosterIndex == -1 && hosterIdx == 0) {
+                                    if (hosterIndex == -1) {
                                         if (defaultSelector.isNotBlank()) {
                                             val ranked = DefaultStreamSelector.findRankedInHosters(defaultSelector, listOf(hosterState))
                                             ranked.firstOrNull()?.let { (_, vIdx) ->
@@ -3048,6 +3048,14 @@ class PlayerViewModel @JvmOverloads constructor(
                 ensureTracksLoadedIfNeeded()
             }
         }
+        // ANZ -->
+        // Clear loading flag and stale global start only after the new episode actually restarts
+        // so late time-pos ticks from the outgoing episode cannot overwrite the new episode's progress.
+        updateIsLoadingEpisode(false)
+        if (isMpvActive()) {
+            runCatching { mpv.setPropertyString("start", "0") }
+        }
+        // ANZ <--
         runPostTransitionWork(switching)
     }
 
@@ -3063,13 +3071,19 @@ class PlayerViewModel @JvmOverloads constructor(
         activePreloadHttpServer = preloadHttpServer
         preloadHttpServer = null
 
-        updateIsLoadingEpisode(false)
+        // ANZ -->
+        // Keep isLoadingEpisode true until onMpvPlaybackRestart() so outgoing time-pos ticks
+        // between START_FILE and PLAYBACK_RESTART cannot corrupt the new episode's saved position.
         updateIsLoadingHosters(false)
         cancelHosterVideoLinksJob()
         isLoading.update { _ -> false }
         setIsStopped(false)
         // keep-open=always sets pause=yes on eof-reached; resume playback for the new episode
         unpause()
+
+        val preservePos = playerPreferences.preserveWatchingPosition().get()
+        episodePosition = if (chosenEpisode.seen && !preservePos) 0L else chosenEpisode.last_second_seen
+        // ANZ <--
 
         _currentEpisode.update { _ -> chosenEpisode }
         hasTriggeredWatching = false

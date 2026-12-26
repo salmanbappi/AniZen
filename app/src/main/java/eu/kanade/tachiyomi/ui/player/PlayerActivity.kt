@@ -1729,6 +1729,8 @@ class PlayerActivity : BaseActivity() {
         if (!isPreparedHandoff) {
             viewModel.checkFileLoaded()
             // ANZ -->
+            // Reset global `start` after normal load completes so it cannot leak into later loads.
+            runCatching { mpv.setPropertyString("start", "0") }
             viewModel.restoreAspectRatio()
             updateDiscordRPC(exitingPlayer = false)
             // ANZ <--
