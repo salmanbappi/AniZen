@@ -36,6 +36,10 @@ class CloudflareInterceptor(
 
     override fun shouldIntercept(response: Response): Boolean {
         // ANZ -->
+        val host = response.request.url.host
+        if (host == "127.0.0.1" || host.equals("localhost", ignoreCase = true) || host == "::1" || host == "[::1]") {
+            return false
+        }
         val isChallenge = response.header("cf-mitigated") == "challenge"
         val isCloudflare = response.header("Server") in SERVER_CHECK
         val isErrorCode = response.code in ERROR_CODES

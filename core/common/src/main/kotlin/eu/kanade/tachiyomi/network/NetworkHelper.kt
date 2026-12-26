@@ -38,7 +38,8 @@ open /* SY <-- */ class NetworkHelper(
      * Mimics 1DM+/ADM by allowing many concurrent connections to the same host.
      */
     val downloadClient: OkHttpClient by lazy {
-        client.newBuilder()
+        // ANZ -->
+        val builder = client.newBuilder()
             .dispatcher(
                 Dispatcher().apply {
                     maxRequests = 512 // Increased from 256
@@ -51,8 +52,24 @@ open /* SY <-- */ class NetworkHelper(
             // and forces the retry loop to resume from the last byte.
             .callTimeout(0, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(true)
+        // Binary/manifest workers must not spawn blocking Cloudflare WebViews on 403/503 bursts.
+        builder.interceptors().removeAll { it is CloudflareInterceptor }
+        builder.build()
+        // ANZ <--
+    }
+
+    // ANZ -->
+    /**
+     * Bounded-deadline client for HLS/DASH playlists and short segments so trickling sockets
+     * fail and retry instead of stalling forever with `callTimeout = 0`.
+     */
+    val segmentDownloadClient: OkHttpClient by lazy {
+        downloadClient.newBuilder()
+            .readTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
             .build()
     }
+    // ANZ <--
 
     /**
      * Client for the embedded torrent server. TorrServer only starts producing a response

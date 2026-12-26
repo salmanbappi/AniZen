@@ -465,6 +465,9 @@ open class SourceCooldownRegistry {
         defaultCooldownMs: Long = DEFAULT_COOLDOWN_MS,
         nowMs: Long = System.currentTimeMillis(),
     ): Long {
+        // ANZ -->
+        if (isLoopbackHost(host)) return nowMs
+        // ANZ <--
         val delayMs = (parseRetryAfterMs(retryAfterHeader, nowMs) ?: defaultCooldownMs)
             .coerceIn(MIN_COOLDOWN_MS, MAX_RETRY_AFTER_MS)
         val targetUntil = nowMs + delayMs
@@ -486,6 +489,9 @@ open class SourceCooldownRegistry {
         host: String? = null,
         nowMs: Long = System.currentTimeMillis(),
     ): Long {
+        // ANZ -->
+        if (isLoopbackHost(host)) return 0L
+        // ANZ <--
         val until = cooldownUntilMs(sourceKey, host)
         return (until - nowMs).coerceAtLeast(0L)
     }
@@ -495,6 +501,9 @@ open class SourceCooldownRegistry {
     }
 
     suspend fun awaitCooldownIfNeeded(sourceKey: String, host: String? = null) {
+        // ANZ -->
+        if (isLoopbackHost(host)) return
+        // ANZ <--
         val remaining = remainingCooldownMs(sourceKey, host)
         if (remaining > 0L) {
             // ANZ -->
@@ -559,6 +568,14 @@ open class SourceCooldownRegistry {
     }
 
     private fun hostKey(host: String): String = "host:${host.lowercase(Locale.ROOT)}"
+
+    // ANZ -->
+    private fun isLoopbackHost(host: String?): Boolean {
+        if (host.isNullOrBlank()) return false
+        val normalized = host.lowercase(Locale.ROOT)
+        return normalized == "127.0.0.1" || normalized == "localhost" || normalized == "::1" || normalized == "[::1]"
+    }
+    // ANZ <--
 
     companion object {
         val shared = SourceCooldownRegistry()

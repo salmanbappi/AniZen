@@ -2385,7 +2385,9 @@ class Downloader(
             try {
                 val text = globalConnectionSemaphore.withPermit {
                     val req = Request.Builder().url(activeUrl).headers(activeHeaders).build()
-                    networkHelper.downloadClient.newCall(req).execute().use { res ->
+                    // ANZ -->
+                    networkHelper.segmentDownloadClient.newCall(req).execute().use { res ->
+                        // ANZ <--
                         if (DownloadHttpPolicy.requiresUrlRefresh(res.code)) {
                             throw UrlExpiredHttpException(res.code, reqEpoch)
                         }
@@ -3017,7 +3019,9 @@ class Downloader(
                 val reqEpoch = download.urlEpoch
                 globalConnectionSemaphore.withPermit {
                     val req = Request.Builder().url(currentKeyUri).headers(currentHeaders).build()
-                    networkHelper.downloadClient.newCall(req).execute().use { res ->
+                    // ANZ -->
+                    networkHelper.segmentDownloadClient.newCall(req).execute().use { res ->
+                        // ANZ <--
                         if (DownloadHttpPolicy.requiresUrlRefresh(res.code)) {
                             throw UrlExpiredHttpException(res.code, reqEpoch)
                         }
@@ -3066,6 +3070,14 @@ class Downloader(
             currentCoroutineContext().ensureActive()
             if (download.status == Download.State.PAUSED) throw CancellationException()
             val host = hostFromUrl(currentUrl)
+            // ANZ -->
+            val cooldownMs = SourceCooldownRegistry.shared.remainingCooldownMs(sourceKey, host)
+            if (cooldownMs > 0L) {
+                logcat(LogPriority.WARN) {
+                    "Segment waiting ${cooldownMs}ms for cooldown ($host, ${download.episode.name})"
+                }
+            }
+            // ANZ <--
             SourceCooldownRegistry.shared.awaitCooldownIfNeeded(sourceKey, host)
             val reqEpoch = download.urlEpoch
             tmpFile.delete()
@@ -3075,7 +3087,9 @@ class Downloader(
                     if (byteRangeHeader != null) {
                         reqBuilder.header("Range", byteRangeHeader)
                     }
-                    networkHelper.downloadClient.newCall(reqBuilder.build()).execute().use { res ->
+                    // ANZ -->
+                    networkHelper.segmentDownloadClient.newCall(reqBuilder.build()).execute().use { res ->
+                        // ANZ <--
                         if (DownloadHttpPolicy.requiresUrlRefresh(res.code)) {
                             throw UrlExpiredHttpException(res.code, reqEpoch)
                         }
@@ -3181,6 +3195,11 @@ class Downloader(
                 tmpFile.delete()
                 onRateLimit?.invoke(recordHostFailure(host))
                 attempt++
+                // ANZ -->
+                logcat(LogPriority.WARN, e) {
+                    "Segment retry $attempt/$MAX_TRANSFER_RETRIES from $host (${download.episode.name})"
+                }
+                // ANZ <--
                 if (attempt >= MAX_TRANSFER_RETRIES) throw e
                 delay(SourceCooldownRegistry.shared.jitteredBackoffMs(attempt - 1))
             }
