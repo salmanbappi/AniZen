@@ -56,6 +56,8 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
     // ANZ -->
     private var pendingSurfaceFrameRate: Float? = null
+    private var isSurfaceAttached = false
+    private var savedVid: String? = null
 
     fun applySurfaceFrameRate(targetFps: Float) {
         pendingSurfaceFrameRate = targetFps
@@ -80,11 +82,38 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         super.surfaceCreated(holder)
+        val mpvInst = mpv
+        isSurfaceAttached = mpvInst?.isInitialized == true
+        if (mpvInst?.isInitialized == true) {
+            savedVid?.takeIf { it.isNotBlank() && it != "no" }?.let { vid ->
+                mpvInst.setPropertyString("vid", vid)
+            }
+        }
+        savedVid = null
         pendingSurfaceFrameRate?.let { applySurfaceFrameRate(it) }
         syncInterpolationDisplayFps(mpv, decoderPreferences, context)
         if (decoderPreferences.smoothMotion().get()) {
             (context.findActivity() as? PlayerActivity)?.scheduleDisplayFpsResync()
         }
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (!isSurfaceAttached) return
+        isSurfaceAttached = false
+        val mpvInst = mpv
+        if (mpvInst?.isInitialized != true) return
+        // Stop active video decoding before tearing down VO so `vo=null` does not stall the main
+        // thread behind an in-flight decoder/render frame (matching mpvKt / mpvRx detach order).
+        // Audio (`aid`) and subtitle (`sid`) tracks are intentionally left untouched.
+        if (isExiting) {
+            mpvInst.setPropertyBoolean("pause", true)
+        } else {
+            savedVid = mpvInst.getPropertyString("vid")
+        }
+        mpvInst.setPropertyString("vid", "no")
+        mpvInst.setPropertyString("vo", "null")
+        mpvInst.setPropertyString("force-window", "no")
+        mpvInst.detachSurface()
     }
     // ANZ <--
 
