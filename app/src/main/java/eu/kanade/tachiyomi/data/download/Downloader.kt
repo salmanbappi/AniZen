@@ -98,6 +98,9 @@ import java.nio.channels.WritableByteChannel
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
+// ANZ -->
+import java.util.concurrent.CopyOnWriteArrayList
+// ANZ <--
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -915,25 +918,38 @@ class Downloader(
 
                 currentCoroutineContext().ensureActive()
 
-                try {
-                    downloadSubtitles(download, effectiveVideo, sandboxDir, videoFilename)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logcat(LogPriority.WARN, e) { "Subtitles failed but continuing download: ${e.message}" }
-                }
+                // ANZ -->
+                val videoFile = coroutineScope {
+                    val subtitleDeferred = async {
+                        try {
+                            downloadSubtitles(download, effectiveVideo, sandboxDir, videoFilename)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logcat(LogPriority.WARN, e) { "Subtitles failed but continuing download: ${e.message}" }
+                        }
+                    }
 
-                if (download.changeDownloader) {
-                    val success = externalDownload(download, animeDir, episodeDirname)
-                    if (success) return@withLock else throw IOException("Could not open external downloader")
-                }
+                    if (download.changeDownloader) {
+                        subtitleDeferred.await()
+                        val success = externalDownload(download, animeDir, episodeDirname)
+                        if (success) {
+                            return@coroutineScope null
+                        } else {
+                            throw IOException("Could not open external downloader")
+                        }
+                    }
 
-                val videoFile = executeSelectedEngine(
-                    download = download,
-                    sandboxDir = sandboxDir,
-                    videoFilename = videoFilename,
-                    httpServerHolder = httpServerHolder,
-                )
+                    val downloaded = executeSelectedEngine(
+                        download = download,
+                        sandboxDir = sandboxDir,
+                        videoFilename = videoFilename,
+                        httpServerHolder = httpServerHolder,
+                    )
+                    subtitleDeferred.await()
+                    downloaded
+                } ?: return@withLock
+                // ANZ <--
 
                 if (videoFile.length() <= 0L || !videoFile.hasValidVideoSignature()) {
                     videoFile.delete()
@@ -2542,6 +2558,9 @@ class Downloader(
         // ANZ -->
         refreshUrlSelector: ((Video) -> String?)? = null,
         onProgressFraction: ((Float) -> Unit)? = null,
+        skipMergeToLocalPlaylist: Boolean = false,
+        sharedSemaphore: Semaphore? = null,
+        sharedBytesAdder: LongAdder? = null,
         // ANZ <--
     ): File {
         // ANZ -->
@@ -2558,7 +2577,9 @@ class Downloader(
             // ANZ <--
         )
         val initialPlaylist = selection.mediaPlaylist
-        var activeHeaders = selection.headers
+        // ANZ -->
+        val activeHeadersRef = AtomicReference(selection.headers)
+        // ANZ <--
         if (initialPlaylist.segments.isEmpty()) throw IOException("No segments found in HLS playlist")
         if (initialPlaylist.hasUnsupportedEncryption) {
             throw IOException("Unsupported HLS encryption method (SAMPLE-AES)")
@@ -2607,16 +2628,20 @@ class Downloader(
                 downloadBinarySegmentToFile(
                     download = download,
                     url = initSeg.uri,
-                    headers = activeHeaders,
+                    headers = activeHeadersRef.get(),
                     byteRangeHeader = initSeg.byteRange?.toHttpRangeHeader(),
                     expectedByteRange = initSeg.byteRange?.let { it.offset to it.length },
                     outFile = initFile,
                     secretKey = null,
                     ivBytes = null,
                     httpServerHolder = httpServerHolder,
-                    onVideoRefreshed = { refreshed, newHeaders ->
-                        activeHeaders = newHeaders
-                        refreshPlaylistIfNeeded(refreshed, newHeaders).initSegments.getOrNull(initIdx)?.uri
+                    onVideoRefreshed = if (effectiveRefreshSelector != null) {
+                        { refreshed, newHeaders ->
+                            activeHeadersRef.set(newHeaders)
+                            refreshPlaylistIfNeeded(refreshed, newHeaders).initSegments.getOrNull(initIdx)?.uri
+                        }
+                    } else {
+                        null
                     },
                 )
             }
@@ -2639,7 +2664,137 @@ class Downloader(
             download.activeThreads = initialConns
         }
 
+        val audioUri = if (trackProgress) selection.audioRendition?.uri else null
+        val externalAudioTracks = if (trackProgress) download.video?.audioTracks.orEmpty() else emptyList()
+        val hasSeparateAudio = trackProgress && (!audioUri.isNullOrBlank() || externalAudioTracks.isNotEmpty())
+        val totalAudioCount = (if (!audioUri.isNullOrBlank()) 1 else 0) + externalAudioTracks.size
+        val activeSemaphore = sharedSemaphore ?: if (hasSeparateAudio) Semaphore(baseCap) else null
+        val combinedBytesAdder = sharedBytesAdder ?: if (hasSeparateAudio) LongAdder() else null
+        val videoPermille = AtomicInteger(0)
+        val audioPermilles = Array(totalAudioCount) { AtomicInteger(0) }
+        val maxUnifiedPct = AtomicInteger(0)
+        val totalWeight = HLS_VIDEO_PROGRESS_WEIGHT + (totalAudioCount * HLS_AUDIO_PROGRESS_WEIGHT)
+
+        fun reportUnifiedDownloadProgress() {
+            if (!hasSeparateAudio) return
+            val videoFrac = videoPermille.get().toDouble() / PERMILLE_SCALE
+            var weightedDone = videoFrac * HLS_VIDEO_PROGRESS_WEIGHT
+            for (i in 0 until totalAudioCount) {
+                weightedDone += (audioPermilles[i].get().toDouble() / PERMILLE_SCALE) * HLS_AUDIO_PROGRESS_WEIGHT
+            }
+            val pct = ((weightedDone / totalWeight) * HLS_DOWNLOAD_END_PCT)
+                .toInt()
+                .coerceIn(0, HLS_DOWNLOAD_END_PCT)
+            val bytesNow = combinedBytesAdder?.sum() ?: downloadedBytes.sum()
+            download.updateSpeed(bytesNow)
+            val bestPct = maxUnifiedPct.updateAndGet { prev -> maxOf(prev, pct) }
+            if (bestPct > download.progress) {
+                download.progress = bestPct
+            }
+            store.update(download)
+            notifier.onProgressChange(download)
+        }
+
+        fun maybeReportUnifiedDownloadProgress(force: Boolean = false) {
+            if (!hasSeparateAudio) return
+            val now = System.currentTimeMillis()
+            val prev = lastUpdateMs.get()
+            if (force || (now - prev > HLS_NOTIFY_INTERVAL_MS && lastUpdateMs.compareAndSet(prev, now))) {
+                reportUnifiedDownloadProgress()
+            }
+        }
+
+        val audioFiles = mutableListOf<File>()
+        val audioLanguages = mutableListOf<String>()
+        val tempTrackFiles = CopyOnWriteArrayList<File>()
+        val tempAudioPrefixes = mutableListOf<String>()
+        // ANZ <--
+
         coroutineScope {
+            // ANZ -->
+            val hlsSubsJob = if (trackProgress && selection.subtitleRenditions.isNotEmpty()) {
+                async {
+                    downloadHlsSubtitleRenditions(
+                        download = download,
+                        renditions = selection.subtitleRenditions,
+                        headers = activeHeadersRef.get(),
+                        sandboxDir = sandboxDir,
+                        videoFilename = filename,
+                        httpServerHolder = httpServerHolder,
+                    )
+                }
+            } else {
+                null
+            }
+
+            val hlsAudioDeferred = if (hasSeparateAudio && !audioUri.isNullOrBlank()) {
+                val audioPrefix = "${filename}_audio_"
+                tempAudioPrefixes.add(audioPrefix)
+                val slot = 0
+                async {
+                    val file = downloadHlsStreamToFile(
+                        streamUrl = audioUri,
+                        headers = activeHeadersRef.get(),
+                        sandboxDir = sandboxDir,
+                        filename = "${filename}_audio_stream",
+                        download = download,
+                        partPrefix = audioPrefix,
+                        trackProgress = false,
+                        httpServerHolder = httpServerHolder,
+                        refreshUrlSelector = null,
+                        onProgressFraction = { frac ->
+                            audioPermilles[slot].set((frac.coerceIn(0f, 1f) * PERMILLE_SCALE).toInt())
+                            maybeReportUnifiedDownloadProgress()
+                        },
+                        skipMergeToLocalPlaylist = true,
+                        sharedSemaphore = activeSemaphore,
+                        sharedBytesAdder = combinedBytesAdder,
+                    )
+                    audioPermilles[slot].set(PERMILLE_SCALE)
+                    maybeReportUnifiedDownloadProgress(force = true)
+                    val renditionLabel = selection.audioRendition?.language
+                        ?: selection.audioRendition?.name.orEmpty()
+                    file to renditionLabel
+                }
+            } else {
+                null
+            }
+
+            val extAudioOffset = if (!audioUri.isNullOrBlank()) 1 else 0
+            val extAudioDeferreds = if (hasSeparateAudio) {
+                externalAudioTracks.mapIndexed { index, track ->
+                    val trackName = "${filename}_ext_audio_$index"
+                    tempAudioPrefixes.add("${trackName}_")
+                    val slot = extAudioOffset + index
+                    async {
+                        val file = resolveFFmpegInputFile(
+                            streamUrl = track.url,
+                            headers = activeHeadersRef.get(),
+                            sandboxDir = sandboxDir,
+                            trackName = trackName,
+                            download = download,
+                            tempFiles = tempTrackFiles,
+                            trackProgress = false,
+                            httpServerHolder = httpServerHolder,
+                            refreshUrlSelector = { refreshed -> refreshed.audioTracks.getOrNull(index)?.url },
+                            onProgressFraction = { frac ->
+                                audioPermilles[slot].set((frac.coerceIn(0f, 1f) * PERMILLE_SCALE).toInt())
+                                maybeReportUnifiedDownloadProgress()
+                            },
+                            skipMergeToLocalPlaylist = true,
+                            sharedSemaphore = activeSemaphore,
+                            sharedBytesAdder = combinedBytesAdder,
+                        )
+                        audioPermilles[slot].set(PERMILLE_SCALE)
+                        maybeReportUnifiedDownloadProgress(force = true)
+                        file?.takeIf { it.exists() }?.let { it to track.lang }
+                    }
+                }
+            } else {
+                emptyList()
+            }
+            // ANZ <--
+
             repeat(baseCap) { workerIdx ->
                 launch {
                     val workerCipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
@@ -2651,14 +2806,18 @@ class Downloader(
                         if (download.status == Download.State.PAUSED) break
                         val segIdx = segmentIndex.getAndIncrement()
                         if (segIdx >= totalSegments) break
-                        // ANZ <--
 
                         val segmentFile = File(sandboxDir, "${partPrefix}seg_$segIdx.part")
                         if (segmentFile.exists() && segmentFile.length() > 0L) {
+                            val existingLen = segmentFile.length()
                             downloadedCount.increment()
-                            downloadedBytes.add(segmentFile.length())
+                            downloadedBytes.add(existingLen)
+                            combinedBytesAdder?.add(existingLen)
                             if (trackProgress) {
                                 download.updateSegmentProgress(segIdx, true, totalSegments)
+                                videoPermille.set(
+                                    ((downloadedCount.sum().toDouble() / totalSegments) * PERMILLE_SCALE).toInt(),
+                                )
                             }
                             continue
                         }
@@ -2671,14 +2830,18 @@ class Downloader(
                             resolveHlsEncryptionKey(
                                 download = download,
                                 keyUri = key.uri,
-                                headers = activeHeaders,
+                                headers = activeHeadersRef.get(),
                                 keyCache = keyCache,
                                 keyMutex = keyMutex,
                                 httpServerHolder = httpServerHolder,
-                                onVideoRefreshed = { refreshed, newHeaders ->
-                                    activeHeaders = newHeaders
-                                    val freshPl = refreshPlaylistIfNeeded(refreshed, newHeaders)
-                                    freshPl.segments.getOrNull(segIdx)?.key?.uri
+                                onVideoRefreshed = if (effectiveRefreshSelector != null) {
+                                    { refreshed, newHeaders ->
+                                        activeHeadersRef.set(newHeaders)
+                                        val freshPl = refreshPlaylistIfNeeded(refreshed, newHeaders)
+                                        freshPl.segments.getOrNull(segIdx)?.key?.uri
+                                    }
+                                } else {
+                                    null
                                 },
                             )
                         } else {
@@ -2690,63 +2853,74 @@ class Downloader(
                             null
                         }
 
-                        downloadBinarySegmentToFile(
-                            download = download,
-                            url = currentSeg.uri,
-                            headers = activeHeaders,
-                            byteRangeHeader = currentSeg.byteRange?.toHttpRangeHeader(),
-                            expectedByteRange = currentSeg.byteRange?.let { it.offset to it.length },
-                            outFile = segmentFile,
-                            secretKey = secretKey,
-                            ivBytes = ivBytes,
-                            cipher = workerCipher,
-                            httpServerHolder = httpServerHolder,
-                            onRateLimit = { newLimit ->
-                                // ANZ -->
-                                val clamped = newLimit.coerceIn(1, baseCap)
-                                maxConnsLimit.updateAndGet { prev -> minOf(prev, clamped).coerceAtLeast(1) }
-                                if (trackProgress) download.activeThreads = maxConnsLimit.get()
-                                // ANZ <--
-                            },
-                            onSegmentSuccess = { newLimit ->
-                                // ANZ -->
-                                val clamped = newLimit.coerceIn(1, baseCap)
-                                val updated = maxConnsLimit.updateAndGet { prev -> maxOf(prev, clamped) }
-                                if (trackProgress && download.activeThreads != updated) {
-                                    download.activeThreads = updated
-                                }
-                                // ANZ <--
-                            },
-                            onVideoRefreshed = if (effectiveRefreshSelector != null) {
-                                { refreshed, newHeaders ->
-                                    activeHeaders = newHeaders
-                                    val freshPl = refreshPlaylistIfNeeded(refreshed, newHeaders)
-                                    val updated = freshPl.segments.getOrNull(segIdx)
-                                    if (updated != null) {
-                                        currentSeg = updated
+                        // ANZ -->
+                        val fetchSegmentBlock: suspend () -> Unit = {
+                            downloadBinarySegmentToFile(
+                                download = download,
+                                url = currentSeg.uri,
+                                headers = activeHeadersRef.get(),
+                                byteRangeHeader = currentSeg.byteRange?.toHttpRangeHeader(),
+                                expectedByteRange = currentSeg.byteRange?.let { it.offset to it.length },
+                                outFile = segmentFile,
+                                secretKey = secretKey,
+                                ivBytes = ivBytes,
+                                cipher = workerCipher,
+                                httpServerHolder = httpServerHolder,
+                                onRateLimit = { newLimit ->
+                                    val clamped = newLimit.coerceIn(1, baseCap)
+                                    maxConnsLimit.updateAndGet { prev -> minOf(prev, clamped).coerceAtLeast(1) }
+                                    if (trackProgress) download.activeThreads = maxConnsLimit.get()
+                                },
+                                onSegmentSuccess = { newLimit ->
+                                    val clamped = newLimit.coerceIn(1, baseCap)
+                                    val updated = maxConnsLimit.updateAndGet { prev -> maxOf(prev, clamped) }
+                                    if (trackProgress && download.activeThreads != updated) {
+                                        download.activeThreads = updated
                                     }
-                                    updated?.uri
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                                },
+                                onVideoRefreshed = if (effectiveRefreshSelector != null) {
+                                    { refreshed, newHeaders ->
+                                        activeHeadersRef.set(newHeaders)
+                                        val freshPl = refreshPlaylistIfNeeded(refreshed, newHeaders)
+                                        val updated = freshPl.segments.getOrNull(segIdx)
+                                        if (updated != null) {
+                                            currentSeg = updated
+                                        }
+                                        updated?.uri
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                        if (activeSemaphore != null) {
+                            activeSemaphore.withPermit { fetchSegmentBlock() }
+                        } else {
+                            fetchSegmentBlock()
+                        }
 
+                        val segLen = segmentFile.length()
                         downloadedCount.increment()
-                        downloadedBytes.add(segmentFile.length())
+                        downloadedBytes.add(segLen)
+                        combinedBytesAdder?.add(segLen)
                         val currentCount = downloadedCount.sum().toInt()
                         if (trackProgress) {
                             download.updateSegmentProgress(segIdx, true, totalSegments)
+                            val frac = (currentCount.toFloat() / totalSegments.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            videoPermille.set((frac * PERMILLE_SCALE).toInt())
                             val now = System.currentTimeMillis()
                             val prev = lastUpdateMs.get()
                             if ((now - prev > HLS_NOTIFY_INTERVAL_MS && lastUpdateMs.compareAndSet(prev, now)) ||
                                 currentCount == totalSegments
                             ) {
-                                download.update(downloadedBytes.sum(), -1L, false)
-                                store.update(download)
-                                notifier.onProgressChange(download)
+                                if (hasSeparateAudio) {
+                                    reportUnifiedDownloadProgress()
+                                } else {
+                                    download.update(downloadedBytes.sum(), -1L, false)
+                                    store.update(download)
+                                    notifier.onProgressChange(download)
+                                }
                             }
-                            // ANZ -->
                         } else if (onProgressFraction != null) {
                             val now = System.currentTimeMillis()
                             val prev = lastUpdateMs.get()
@@ -2757,11 +2931,25 @@ class Downloader(
                                     .coerceIn(0f, 1f)
                                 onProgressFraction(fraction)
                             }
-                            // ANZ <--
                         }
+                        // ANZ <--
                     }
                 }
             }
+
+            // ANZ -->
+            hlsAudioDeferred?.await()?.let { (file, label) ->
+                audioFiles.add(file)
+                audioLanguages.add(label)
+                tempTrackFiles.add(file)
+            }
+            extAudioDeferreds.awaitAll().filterNotNull().forEach { (file, label) ->
+                audioFiles.add(file)
+                audioLanguages.add(label)
+                tempTrackFiles.add(file)
+            }
+            hlsSubsJob?.await()
+            // ANZ <--
         }
 
         currentCoroutineContext().ensureActive()
@@ -2769,14 +2957,45 @@ class Downloader(
 
         val activePlaylist = playlistRef.get()
         // ANZ -->
-        val audioUri = selection.audioRendition?.uri
-        val externalAudioTracks = if (trackProgress) download.video?.audioTracks.orEmpty() else emptyList()
-        val hasSeparateAudio = trackProgress && (!audioUri.isNullOrBlank() || externalAudioTracks.isNotEmpty())
-        val videoMergeEnd = when {
-            hasSeparateAudio -> HLS_MERGE_VIDEO_END_PCT
-            trackProgress && activePlaylist.hasDiscontinuity -> HLS_MERGE_AUDIO_END_PCT
-            else -> FULL_PROGRESS
+        if (skipMergeToLocalPlaylist) {
+            return writeLocalHlsPlaylist(activePlaylist, sandboxDir, filename, partPrefix, initFilesBySeg)
         }
+
+        val useDirectFfmpegMux = (hasSeparateAudio && audioFiles.isNotEmpty()) ||
+            (trackProgress && activePlaylist.hasDiscontinuity)
+
+        if (useDirectFfmpegMux) {
+            checkFreeSpace(sandboxDir, combinedBytesAdder?.sum() ?: downloadedBytes.sum())
+            val vidLocalM3u8 = writeLocalHlsPlaylist(activePlaylist, sandboxDir, filename, partPrefix, initFilesBySeg)
+            val muxedMkv = File(sandboxDir, "$filename.mkv")
+            val muxStartPct = if (hasSeparateAudio || audioFiles.isNotEmpty()) HLS_DOWNLOAD_END_PCT else 0
+            try {
+                muxLocalTracksWithFFmpeg(
+                    download = download,
+                    videoFile = vidLocalM3u8,
+                    audioFiles = audioFiles,
+                    outputFile = muxedMkv,
+                    audioLanguages = audioLanguages,
+                    progressStart = muxStartPct,
+                    progressEnd = FULL_PROGRESS,
+                )
+                if (muxedMkv.exists() && muxedMkv.length() > 0L && muxedMkv.hasValidVideoSignature()) {
+                    return muxedMkv
+                }
+                muxedMkv.delete()
+                throw IOException("Direct FFmpeg HLS mux produced invalid output")
+            } finally {
+                if (download.status != Download.State.PAUSED) {
+                    deleteHlsPartsByPrefix(sandboxDir, partPrefix, totalSegments, initSegments.size)
+                    vidLocalM3u8.delete()
+                    tempTrackFiles.forEach { it.delete() }
+                    tempAudioPrefixes.forEach { prefix ->
+                        deleteHlsPartsByPrefix(sandboxDir, prefix)
+                    }
+                }
+            }
+        }
+
         if (trackProgress) {
             val hasEncrypted = activePlaylist.segments.any { it.key?.method == HlsKeyMethod.AES_128 }
             download.status = if (hasEncrypted) Download.State.DECRYPTING else Download.State.MERGING
@@ -2785,7 +3004,6 @@ class Downloader(
             download.progress = 0
             notifyProgress(download)
         }
-        // ANZ <--
 
         val mergeInputs = buildList {
             if (activePlaylist.hasFmp4Init && initSegments.isNotEmpty()) {
@@ -2801,7 +3019,6 @@ class Downloader(
         val rawExt = if (activePlaylist.hasFmp4Init) "mp4" else "ts"
         val mergedRawFile = File(sandboxDir, "$filename.$rawExt")
         FileOutputStream(mergedRawFile).use { outStream ->
-            // ANZ -->
             mergeChannels(
                 partFiles = mergeInputs,
                 outChannel = outStream.channel,
@@ -2809,138 +3026,84 @@ class Downloader(
                 totalSizeOverride = totalMergeSize,
                 deleteAfterMerge = false,
                 progressStart = 0,
-                progressEnd = videoMergeEnd,
+                progressEnd = FULL_PROGRESS,
                 updateProgress = trackProgress,
             )
-            // ANZ <--
         }
-        // Clean segment and init parts only after the merged raw artifact is safely written
-        for (i in 0 until totalSegments) {
-            File(sandboxDir, "${partPrefix}seg_$i.part").delete()
-            File(sandboxDir, "${partPrefix}seg_$i.part.tmp").delete()
-        }
-        for (initIdx in initSegments.indices) {
-            File(sandboxDir, "${partPrefix}init_$initIdx.part").delete()
-            File(sandboxDir, "${partPrefix}init_$initIdx.part.tmp").delete()
-        }
-
-        var outputFile = mergedRawFile
-        if (trackProgress && selection.subtitleRenditions.isNotEmpty()) {
-            downloadHlsSubtitleRenditions(
-                download = download,
-                renditions = selection.subtitleRenditions,
-                headers = activeHeaders,
-                sandboxDir = sandboxDir,
-                videoFilename = filename,
-                httpServerHolder = httpServerHolder,
-            )
-        }
-
-        // ANZ -->
-        if (hasSeparateAudio) {
-            val audioFiles = mutableListOf<File>()
-            val audioLanguages = mutableListOf<String>()
-            val tempTrackFiles = mutableListOf<File>()
-            val totalAudioCount = (if (!audioUri.isNullOrBlank()) 1 else 0) + externalAudioTracks.size
-            val audioSpan = (HLS_MERGE_AUDIO_END_PCT - HLS_MERGE_VIDEO_END_PCT).toFloat()
-            var audioDone = 0
-            fun reportAudioProgress(trackFraction: Float) {
-                val ratio = (audioDone + trackFraction.coerceIn(0f, 1f)) / totalAudioCount.coerceAtLeast(1)
-                val overall = HLS_MERGE_VIDEO_END_PCT + (ratio * audioSpan).toInt()
-                val clamped = overall.coerceIn(HLS_MERGE_VIDEO_END_PCT, HLS_MERGE_AUDIO_END_PCT)
-                if (clamped > download.progress) {
-                    download.progress = clamped
-                    notifyProgress(download)
-                    store.update(download)
-                }
-            }
-            download.status = Download.State.MERGING
-            download.speed = ""
-            download.eta = ""
-            notifyProgress(download)
-            try {
-                if (!audioUri.isNullOrBlank()) {
-                    val hlsAudioFile = downloadHlsStreamToFile(
-                        streamUrl = audioUri,
-                        headers = activeHeaders,
-                        sandboxDir = sandboxDir,
-                        filename = "${filename}_hls_audio",
-                        download = download,
-                        partPrefix = "${filename}_audio_",
-                        trackProgress = false,
-                        httpServerHolder = httpServerHolder,
-                        refreshUrlSelector = null,
-                        onProgressFraction = ::reportAudioProgress,
-                    )
-                    tempTrackFiles.add(hlsAudioFile)
-                    audioFiles.add(hlsAudioFile)
-                    val renditionLabel = selection.audioRendition?.language
-                        ?: selection.audioRendition?.name.orEmpty()
-                    audioLanguages.add(renditionLabel)
-                    audioDone++
-                    reportAudioProgress(0f)
-                }
-                externalAudioTracks.forEachIndexed { index, track ->
-                    val audioFile = resolveFFmpegInputFile(
-                        streamUrl = track.url,
-                        headers = activeHeaders,
-                        sandboxDir = sandboxDir,
-                        trackName = "${filename}_ext_audio_$index",
-                        download = download,
-                        tempFiles = tempTrackFiles,
-                        trackProgress = false,
-                        httpServerHolder = httpServerHolder,
-                        refreshUrlSelector = { refreshed -> refreshed.audioTracks.getOrNull(index)?.url },
-                        onProgressFraction = ::reportAudioProgress,
-                    )
-                    if (audioFile != null && audioFile.exists()) {
-                        audioFiles.add(audioFile)
-                        audioLanguages.add(track.lang)
-                    }
-                    audioDone++
-                    reportAudioProgress(0f)
-                }
-                if (audioFiles.isNotEmpty()) {
-                    val muxedMkv = File(sandboxDir, "$filename.mkv")
-                    muxLocalTracksWithFFmpeg(
-                        download = download,
-                        videoFile = mergedRawFile,
-                        audioFiles = audioFiles,
-                        outputFile = muxedMkv,
-                        audioLanguages = audioLanguages,
-                        progressStart = HLS_MERGE_AUDIO_END_PCT,
-                        progressEnd = FULL_PROGRESS,
-                    )
-                    mergedRawFile.delete()
-                    outputFile = muxedMkv
-                }
-            } finally {
-                tempTrackFiles.forEach { it.delete() }
-            }
-        } else if (trackProgress && activePlaylist.hasDiscontinuity) {
-            val remuxedMkv = File(sandboxDir, "$filename.mkv")
-            val ok = runCatching {
-                muxLocalTracksWithFFmpeg(
-                    download = download,
-                    videoFile = mergedRawFile,
-                    audioFiles = emptyList(),
-                    outputFile = remuxedMkv,
-                    progressStart = HLS_MERGE_AUDIO_END_PCT,
-                    progressEnd = FULL_PROGRESS,
-                )
-                true
-            }.getOrDefault(false)
-            if (ok && remuxedMkv.exists() && remuxedMkv.length() > 0L && remuxedMkv.hasValidVideoSignature()) {
-                mergedRawFile.delete()
-                outputFile = remuxedMkv
-            } else {
-                remuxedMkv.delete()
-            }
-        }
+        deleteHlsPartsByPrefix(sandboxDir, partPrefix, totalSegments, initSegments.size)
+        tempTrackFiles.forEach { it.delete() }
+        tempAudioPrefixes.forEach { prefix -> deleteHlsPartsByPrefix(sandboxDir, prefix) }
+        return mergedRawFile
         // ANZ <--
-
-        return outputFile
     }
+
+    // ANZ -->
+    private fun writeLocalHlsPlaylist(
+        playlist: HlsMediaPlaylist,
+        sandboxDir: File,
+        filename: String,
+        partPrefix: String,
+        initFilesBySeg: Map<HlsInitSegment, File>,
+    ): File {
+        val m3u8File = File(sandboxDir, "${filename}_local.m3u8")
+        val targetDuration = playlist.targetDurationSeconds
+            .takeIf { it > 0 }
+            ?: (playlist.segments.maxOfOrNull { it.durationSeconds }?.toInt()?.plus(1) ?: 1)
+        val version = if (playlist.hasFmp4Init) 7 else 3
+        var lastInit: HlsInitSegment? = null
+        val content = buildString {
+            append("#EXTM3U\n")
+            append("#EXT-X-VERSION:$version\n")
+            append("#EXT-X-TARGETDURATION:$targetDuration\n")
+            append("#EXT-X-MEDIA-SEQUENCE:0\n")
+            playlist.segments.forEachIndexed { i, seg ->
+                if (seg.discontinuityBefore) {
+                    append("#EXT-X-DISCONTINUITY\n")
+                }
+                val segInit = seg.initSegment
+                if (segInit != null && segInit != lastInit) {
+                    initFilesBySeg[segInit]?.let { initFile ->
+                        append("#EXT-X-MAP:URI=\"${initFile.name}\"\n")
+                    }
+                    lastInit = segInit
+                }
+                val dur = seg.durationSeconds.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+                append("#EXTINF:$dur,\n")
+                append("${partPrefix}seg_$i.part\n")
+            }
+            append("#EXT-X-ENDLIST\n")
+        }
+        m3u8File.writeText(content, Charsets.UTF_8)
+        return m3u8File
+    }
+
+    private fun deleteHlsPartsByPrefix(
+        sandboxDir: File,
+        partPrefix: String,
+        knownSegments: Int = 0,
+        knownInitCount: Int = 0,
+    ) {
+        if (knownSegments > 0 || knownInitCount > 0) {
+            for (i in 0 until knownSegments) {
+                File(sandboxDir, "${partPrefix}seg_$i.part").delete()
+                File(sandboxDir, "${partPrefix}seg_$i.part.tmp").delete()
+            }
+            for (i in 0 until knownInitCount) {
+                File(sandboxDir, "${partPrefix}init_$i.part").delete()
+                File(sandboxDir, "${partPrefix}init_$i.part.tmp").delete()
+            }
+            return
+        }
+        sandboxDir.listFiles()?.forEach { file ->
+            val name = file.name
+            if (name.startsWith(partPrefix) &&
+                (name.endsWith(".part") || name.endsWith(".part.tmp") || name.endsWith("_local.m3u8"))
+            ) {
+                file.delete()
+            }
+        }
+    }
+    // ANZ <--
 
     private suspend fun downloadHlsSubtitleRenditions(
         download: Download,
@@ -3965,12 +4128,22 @@ class Downloader(
 
         val args = buildList {
             add("-y")
-            add("-i")
-            add(videoFile.absolutePath)
-            audioFiles.forEach { audio ->
+            // ANZ -->
+            fun addMediaInput(file: File) {
+                if (file.extension.equals("m3u8", ignoreCase = true)) {
+                    add("-extension_picky")
+                    add("0")
+                    add("-allowed_extensions")
+                    add("ALL")
+                    add("-f")
+                    add("hls")
+                }
                 add("-i")
-                add(audio.absolutePath)
+                add(file.absolutePath)
             }
+            addMediaInput(videoFile)
+            audioFiles.forEach(::addMediaInput)
+            // ANZ <--
             add("-map")
             add("0:v")
             if (audioFiles.isEmpty()) {
@@ -4074,6 +4247,9 @@ class Downloader(
         // ANZ -->
         refreshUrlSelector: ((Video) -> String?)? = null,
         onProgressFraction: ((Float) -> Unit)? = null,
+        skipMergeToLocalPlaylist: Boolean = false,
+        sharedSemaphore: Semaphore? = null,
+        sharedBytesAdder: LongAdder? = null,
         // ANZ <--
     ): File? {
         if (!streamUrl.startsWith("http", ignoreCase = true) || streamUrl.contains(".mpd", ignoreCase = true)) {
@@ -4092,6 +4268,9 @@ class Downloader(
                 // ANZ -->
                 refreshUrlSelector = refreshUrlSelector,
                 onProgressFraction = onProgressFraction,
+                skipMergeToLocalPlaylist = skipMergeToLocalPlaylist,
+                sharedSemaphore = sharedSemaphore,
+                sharedBytesAdder = sharedBytesAdder,
                 // ANZ <--
             )
         } else {
@@ -4117,6 +4296,9 @@ class Downloader(
                     // ANZ -->
                     refreshUrlSelector = refreshUrlSelector,
                     onProgressFraction = onProgressFraction,
+                    skipMergeToLocalPlaylist = skipMergeToLocalPlaylist,
+                    sharedSemaphore = sharedSemaphore,
+                    sharedBytesAdder = sharedBytesAdder,
                     // ANZ <--
                 )
             }
@@ -4674,8 +4856,10 @@ private const val MAX_TRANSFER_RETRIES = 10
 private const val MAX_RATE_LIMIT_EPOCHS = 24
 // ANZ -->
 private const val WORKER_THROTTLE_POLL_MS = 250L
-private const val HLS_MERGE_VIDEO_END_PCT = 30
-private const val HLS_MERGE_AUDIO_END_PCT = 85
+private const val HLS_DOWNLOAD_END_PCT = 85
+private const val HLS_VIDEO_PROGRESS_WEIGHT = 100.0
+private const val HLS_AUDIO_PROGRESS_WEIGHT = 8.0
+private const val PERMILLE_SCALE = 1_000
 // ANZ <--
 private const val MAX_URL_REFRESHES = 10
 private const val DEFAULT_RETRY_TIMES = 5
