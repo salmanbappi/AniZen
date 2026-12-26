@@ -1603,7 +1603,8 @@ class Downloader(
                         val now = System.currentTimeMillis()
                         // ANZ -->
                         if (now - lastUpdate > FINALIZE_NOTIFY_INTERVAL_MS || bytesCopied == totalBytes) {
-                            download.progress = ((bytesCopied.toDouble() / totalBytes.coerceAtLeast(1L)) * FULL_PROGRESS)
+                            val ratio = bytesCopied.toDouble() / totalBytes.coerceAtLeast(1L)
+                            download.progress = (ratio * FULL_PROGRESS)
                                 .toInt()
                                 .coerceIn(0, FULL_PROGRESS - 1)
                             notifyProgress(download)
