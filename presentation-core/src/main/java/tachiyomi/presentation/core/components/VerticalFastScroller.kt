@@ -34,8 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
@@ -226,7 +226,9 @@ fun VerticalFastScroller(
                     .padding(horizontal = 8.dp)
                     .padding(end = endContentPadding)
                     .width(ThumbThickness)
-                    .alpha(alpha.value)
+                    // ANZ -->
+                    .graphicsLayer { this.alpha = alpha.value }
+                    // ANZ <--
                     .background(color = thumbColor, shape = ThumbShape),
             )
         }.map { it.measure(scrollerConstraints) }
@@ -365,17 +367,21 @@ fun VerticalGridFastScroller(
             }
 
             // When list scrolled
-            LaunchedEffect(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) {
-                if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
-                val scrollOffset = computeGridScrollOffset(state = state, columnCount = columnCount)
-                /*
-                    LazyGridItemInfo doesn't always give the accurate height of the object, so we clamp the proportion
-                    at 1 to ensure that there are no issues due to this -- ideally we would correctly compute the value
-                 */
-                val extraScrollRange = (scrollRange.toFloat() - heightPx).coerceAtLeast(1f)
-                val proportion = (scrollOffset.toFloat() / extraScrollRange).coerceIn(0f, 1f)
-                thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
-                scrolled.tryEmit(Unit)
+            LaunchedEffect(state, columnCount, scrollRange, heightPx, trackHeightPx, thumbTopPadding) {
+                snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+                    .collectLatest {
+                        if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@collectLatest
+                        val scrollOffset = computeGridScrollOffset(state = state, columnCount = columnCount)
+                        /*
+                            LazyGridItemInfo doesn't always give the accurate height of the object, so we clamp the
+                            proportion at 1 to ensure that there are no issues due to this -- ideally we would
+                            correctly compute the value
+                         */
+                        val extraScrollRange = (scrollRange.toFloat() - heightPx).coerceAtLeast(1f)
+                        val proportion = (scrollOffset.toFloat() / extraScrollRange).coerceIn(0f, 1f)
+                        thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
+                        scrolled.tryEmit(Unit)
+                    }
             }
             // ANZ <--
 
@@ -433,7 +439,9 @@ fun VerticalGridFastScroller(
                     .height(ThumbLength)
                     .padding(end = endContentPadding)
                     .width(ThumbThickness)
-                    .alpha(alpha.value)
+                    // ANZ -->
+                    .graphicsLayer { this.alpha = alpha.value }
+                    // ANZ <--
                     .background(color = thumbColor, shape = ThumbShape),
             )
         }.map { it.measure(scrollerConstraints) }
@@ -620,26 +628,36 @@ fun IrregularVerticalGridFastScroller(
             }
 
             // When list scrolled
-            LaunchedEffect(state.firstVisibleItemScrollOffset, layoutInfo) {
-                if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
-                val scrollOffset = computeScrollOffset(
-                    state = state,
-                    headerHeights = headerHeights,
-                    cachedGridItemHeight = cachedGridItemHeight,
-                )
-                val scrollRange = computeScrollRange(
-                    state = state,
-                    headerHeights = headerHeights,
-                    cachedGridItemHeight = cachedGridItemHeight,
-                )
-                // ANK -->
-                // Guarding
-                if (scrollRange <= heightPx) return@LaunchedEffect
-                // ANK <--
-                val proportion = scrollOffset.toFloat() / (scrollRange.toFloat() - heightPx)
-                thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
-                scrolled.tryEmit(Unit)
+            // ANZ -->
+            LaunchedEffect(state, heightPx, trackHeightPx, thumbTopPadding) {
+                snapshotFlow {
+                    Triple(
+                        state.firstVisibleItemIndex,
+                        state.firstVisibleItemScrollOffset,
+                        state.layoutInfo.totalItemsCount,
+                    )
+                }.collectLatest { (_, _, totalCount) ->
+                    if (totalCount == 0 || isThumbDragged) return@collectLatest
+                    val scrollOffset = computeScrollOffset(
+                        state = state,
+                        headerHeights = headerHeights,
+                        cachedGridItemHeight = cachedGridItemHeight,
+                    )
+                    val scrollRange = computeScrollRange(
+                        state = state,
+                        headerHeights = headerHeights,
+                        cachedGridItemHeight = cachedGridItemHeight,
+                    )
+                    // ANK -->
+                    // Guarding
+                    if (scrollRange <= heightPx) return@collectLatest
+                    // ANK <--
+                    val proportion = scrollOffset.toFloat() / (scrollRange.toFloat() - heightPx)
+                    thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
+                    scrolled.tryEmit(Unit)
+                }
             }
+            // ANZ <--
 
             // Thumb alpha
             val alpha = remember { Animatable(0f) }
@@ -695,7 +713,9 @@ fun IrregularVerticalGridFastScroller(
                     .height(ThumbLength)
                     .padding(end = endContentPadding)
                     .width(ThumbThickness)
-                    .alpha(alpha.value)
+                    // ANZ -->
+                    .graphicsLayer { this.alpha = alpha.value }
+                    // ANZ <--
                     .background(color = thumbColor, shape = ThumbShape),
             )
         }.map { it.measure(scrollerConstraints) }

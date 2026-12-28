@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,19 +68,20 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 // ANZ -->
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 // ANZ <--
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
@@ -152,7 +152,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.time.Instant
-import kotlin.math.roundToInt
 import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
@@ -892,9 +891,14 @@ private fun AnimeScreenSmallImpl(
                                         )
                                     }
                                 } else {
+                                    // ANZ -->
                                     val rows = seasons.chunked(columns)
-                                    rows.forEachIndexed { index, row ->
-                                        item(key = "season-row-$index") {
+                                    rows.forEach { row ->
+                                        item(
+                                            key = "season-row-${row.first().seasonAnime.anime.id}",
+                                            contentType = "season-row",
+                                        ) {
+                                    // ANZ <--
                                             Row(
                                                 modifier = Modifier
                                                     .padding(horizontal = 8.dp)
@@ -1959,23 +1963,24 @@ private fun DraggableAnimeFAB(
     )
 
     // ANZ -->
+    val latestFabWidth by rememberUpdatedState(fabWidth)
     val dragModifier = Modifier
         .onSizeChanged { fabWidth = it.width.toFloat() }
-        .offset { IntOffset(x = animatedDragOffset.roundToInt(), y = 0) }
+        .graphicsLayer { translationX = animatedDragOffset }
         .tvFocusHighlight(
             shape = RoundedCornerShape(16.dp),
             focusedScale = 1.08f,
             borderWidth = 3.dp,
             focusedBackgroundAlpha = 0.2f,
         )
-        .pointerInput(isFabOnLeft, containerWidth, fabWidth) {
+        .pointerInput(isFabOnLeft, containerWidth) {
             detectHorizontalDragGestures(
                 onDragStart = {
                     isDragging = true
                 },
                 onDragEnd = {
                     isDragging = false
-                    val maxTravel = (containerWidth - 2 * paddingPx - fabWidth).coerceAtLeast(0f)
+                    val maxTravel = (containerWidth - 2 * paddingPx - latestFabWidth).coerceAtLeast(0f)
                     val threshold = if (maxTravel > 0f) maxTravel / 3f else 100.dp.toPx()
                     val toggled = if (isFabOnLeft) {
                         dragOffset > threshold

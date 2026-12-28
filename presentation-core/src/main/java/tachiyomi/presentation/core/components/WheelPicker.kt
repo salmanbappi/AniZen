@@ -32,8 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -214,12 +214,14 @@ private fun <T> WheelPicker(
                         modifier = Modifier
                             .height(size.height / ROW_COUNT)
                             .width(size.width)
-                            .alpha(
-                                calculateAnimatedAlpha(
+                            // ANZ -->
+                            .graphicsLayer {
+                                alpha = calculateAnimatedAlpha(
                                     lazyListState = lazyListState,
                                     index = index,
-                                ),
-                            ),
+                                )
+                            },
+                            // ANZ <--
                         contentAlignment = Alignment.Center,
                     ) {
                         itemContent(item)

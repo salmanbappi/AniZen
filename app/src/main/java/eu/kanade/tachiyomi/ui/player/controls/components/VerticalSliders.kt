@@ -18,12 +18,14 @@
 package eu.kanade.tachiyomi.ui.player.controls.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,12 +37,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.style.TextAlign
@@ -106,34 +108,43 @@ private fun VerticalSliderInternal(
         modifier = modifier.height(120.dp).aspectRatio(0.45f),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        // ANZ -->
+        val fillColor = MaterialTheme.colorScheme.tertiary
+        val overflowColor = MaterialTheme.colorScheme.errorContainer
+        val targetHeightState = animateFloatAsState(percentage, label = "vsliderheight")
+        val overflowHeightState = overflowPercentage?.let {
+            animateFloatAsState(targetValue = it, label = "vslideroverflowheight")
+        }
         Box(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxWidth(fraction = 0.5f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val targetHeight by animateFloatAsState(percentage, label = "vsliderheight")
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(targetHeight)
-                    .background(MaterialTheme.colorScheme.tertiary),
-            )
-            if (overflowPercentage != null) {
-                val overflowHeight by animateFloatAsState(
-                    targetValue = overflowPercentage,
-                    label = "vslideroverflowheight",
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(overflowHeight)
-                        .background(MaterialTheme.colorScheme.errorContainer),
-                )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val mainHeight = size.height * targetHeightState.value.coerceIn(0f, 1f)
+                if (mainHeight > 0f) {
+                    drawRect(
+                        color = fillColor,
+                        topLeft = Offset(0f, size.height - mainHeight),
+                        size = Size(size.width, mainHeight),
+                    )
+                }
+                if (overflowHeightState != null) {
+                    val overHeight = size.height * overflowHeightState.value.coerceIn(0f, 1f)
+                    if (overHeight > 0f) {
+                        drawRect(
+                            color = overflowColor,
+                            topLeft = Offset(0f, size.height - overHeight),
+                            size = Size(size.width, overHeight),
+                        )
+                    }
+                }
             }
         }
+        // ANZ <--
     }
 }
 

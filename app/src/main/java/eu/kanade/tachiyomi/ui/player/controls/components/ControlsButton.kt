@@ -163,30 +163,26 @@ fun FilledControlsButton(
     val interactionSource = remember { MutableInteractionSource() }
     val clickEvent = LocalPlayerButtonsClickEvent.current
 
-    Box(
+    // ANZ -->
+    Button(
+        onClick = {
+            clickEvent()
+            onClick()
+        },
+        onLongClick = {
+            clickEvent()
+            onLongClick()
+        },
+        interactionSource = interactionSource,
         modifier = modifier
             .tvFocusHighlight(
                 shape = MaterialTheme.shapes.small,
                 focusedScale = 1.06f,
             ),
     ) {
-        Button(onClick = {}) {
-            Text(text = text)
-        }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .combinedClickable(
-                    onClick = {
-                        clickEvent()
-                        onClick()
-                    },
-                    onLongClick = onLongClick,
-                    interactionSource = interactionSource,
-                    indication = null,
-                ),
-        )
+        Text(text = text)
     }
+    // ANZ <--
 }
 
 @Preview

@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -292,8 +293,9 @@ class AiAssistantScreen : Screen() {
 
     @Composable
     private fun DiagnosticHUD(errorCount: Int) {
+        // ANZ -->
         val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-        val alpha by infiniteTransition.animateFloat(
+        val alphaState = infiniteTransition.animateFloat(
             initialValue = 0.4f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -302,6 +304,7 @@ class AiAssistantScreen : Screen() {
             ),
             label = "pulse",
         )
+        val indicatorColor = if (errorCount > 0) Color.Red else Color.Green
 
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.1f), // Secondary 30%
@@ -315,14 +318,11 @@ class AiAssistantScreen : Screen() {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (errorCount > 0) {
-                                Color.Red.copy(alpha = alpha)
-                            } else {
-                                Color.Green.copy(alpha = alpha)
-                            },
-                        ),
+                        .drawBehind {
+                            drawRect(color = indicatorColor, alpha = alphaState.value)
+                        },
                 )
+        // ANZ <--
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Status: Ready | Library: Synchronized",

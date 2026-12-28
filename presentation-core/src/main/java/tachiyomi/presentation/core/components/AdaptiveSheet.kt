@@ -2,7 +2,7 @@ package tachiyomi.presentation.core.components
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.clickable
@@ -24,16 +24,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -68,15 +67,12 @@ fun AdaptiveSheet(
     }
 
     if (isTabletUi) {
-        var targetAlpha by remember { mutableFloatStateOf(0f) }
-        val alpha by animateFloatAsState(
-            targetValue = targetAlpha,
-            animationSpec = sheetAnimationSpec,
-            label = "alpha",
-        )
+        // ANZ -->
+        val alphaAnim = remember { Animatable(0f) }
+        val isVisible by remember { derivedStateOf { alphaAnim.value > 0f } }
         val internalOnDismissRequest: () -> Unit = {
             scope.launch {
-                targetAlpha = 0f
+                alphaAnim.animateTo(0f, sheetAnimationSpec)
                 onDismissRequest()
             }
         }
@@ -88,7 +84,7 @@ fun AdaptiveSheet(
                     onClick = internalOnDismissRequest,
                 )
                 .fillMaxSize()
-                .alpha(alpha),
+                .graphicsLayer { alpha = alphaAnim.value },
             contentAlignment = Alignment.Center,
         ) {
             Surface(
@@ -105,15 +101,16 @@ fun AdaptiveSheet(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 content = {
-                    BackHandler(enabled = alpha > 0f, onBack = internalOnDismissRequest)
+                    BackHandler(enabled = isVisible, onBack = internalOnDismissRequest)
                     content()
                 },
             )
 
             LaunchedEffect(Unit) {
-                targetAlpha = 1f
+                alphaAnim.animateTo(1f, sheetAnimationSpec)
             }
         }
+        // ANZ <--
     } else {
         val decayAnimationSpec = rememberSplineBasedDecay<Float>()
         val anchoredDraggableState = remember {

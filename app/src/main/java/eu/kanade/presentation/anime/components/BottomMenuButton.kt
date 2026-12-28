@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -19,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +55,9 @@ fun RowScope.BottomMenuButton(
         Icon(
             imageVector = icon,
             contentDescription = title,
-            modifier = Modifier.alpha(if (enabled) 1f else 0.4f),
+            // ANZ -->
+            tint = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.4f),
+            // ANZ <--
         )
         AnimatedVisibility(
             visible = toConfirm,

@@ -40,9 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalContext
@@ -64,16 +65,58 @@ fun CastRow(
 ) {
     if (cast.isEmpty()) return
 
+    // ANZ -->
+    val colorScheme = MaterialTheme.colorScheme
+    val cardShape = remember {
+        RoundedCornerShape(
+            topStart = 16.dp,
+            topEnd = 8.dp,
+            bottomStart = 8.dp,
+            bottomEnd = 16.dp,
+        )
+    }
+    val borderBrush = remember(colorScheme.primary, colorScheme.secondary, colorScheme.tertiary) {
+        Brush.sweepGradient(
+            colors = listOf(
+                colorScheme.primary.copy(alpha = 0.7f),
+                colorScheme.secondary.copy(alpha = 0.7f),
+                colorScheme.tertiary.copy(alpha = 0.7f),
+                colorScheme.primary.copy(alpha = 0.7f),
+            ),
+        )
+    }
+    val cardBackgroundBrush = remember(colorScheme.surface, colorScheme.surfaceVariant, colorScheme.primary) {
+        Brush.radialGradient(
+            colors = listOf(
+                colorScheme.surface,
+                colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                colorScheme.primary.copy(alpha = 0.1f),
+                colorScheme.surface,
+            ),
+            center = Offset(0.5f, 0.2f),
+            radius = 150f,
+        )
+    }
+    // ANZ <--
+
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier,
     ) {
-        items(cast.size, key = { it }) { idx ->
+        // ANZ -->
+        items(
+            count = cast.size,
+            key = { idx ->
+                val c = cast[idx]
+                "${c.name}-${c.role.orEmpty()}-${c.character.orEmpty()}-$idx"
+            },
+            contentType = { "cast" },
+        ) { idx ->
             val credit = cast[idx]
             val interactionSource = remember { MutableInteractionSource() }
             val isPressed by interactionSource.collectIsPressedAsState()
-            val scale by animateFloatAsState(
+            val scaleState = animateFloatAsState(
                 targetValue = if (isPressed) 0.95f else 1f,
                 animationSpec = tween(durationMillis = 150),
                 label = "scale",
@@ -88,36 +131,23 @@ fun CastRow(
                 elevation = CardDefaults.cardElevation(
                     defaultElevation = elevation,
                 ),
-                shape = RoundedCornerShape(
-                    topStart = 16.dp,
-                    topEnd = 8.dp,
-                    bottomStart = 8.dp,
-                    bottomEnd = 16.dp,
-                ),
+                shape = cardShape,
                 colors = CardDefaults.cardColors(
                     containerColor = Color.Transparent,
                 ),
                 modifier = Modifier
                     .width(100.dp)
                     .height(160.dp)
-                    .scale(scale)
+                    .graphicsLayer {
+                        val s = scaleState.value
+                        scaleX = s
+                        scaleY = s
+                    }
                     .animateItem()
                     .border(
                         width = 1.5.dp,
-                        brush = Brush.sweepGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                            ),
-                        ),
-                        shape = RoundedCornerShape(
-                            topStart = 16.dp,
-                            topEnd = 8.dp,
-                            bottomStart = 8.dp,
-                            bottomEnd = 16.dp,
-                        ),
+                        brush = borderBrush,
+                        shape = cardShape,
                     )
                     .clickable(
                         interactionSource = interactionSource,
@@ -129,20 +159,10 @@ fun CastRow(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxHeight()
-                        .background(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface,
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                    MaterialTheme.colorScheme.surface,
-                                ),
-                                center = Offset(0.5f, 0.2f),
-                                radius = 150f,
-                            ),
-                        )
+                        .background(brush = cardBackgroundBrush)
                         .padding(8.dp),
                 ) {
+        // ANZ <--
                     val imageModifier = Modifier
                         .size(72.dp)
                         .clip(CircleShape)
@@ -257,8 +277,9 @@ private fun PersonPlaceholder(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ShimmerPlaceholder(modifier: Modifier = Modifier) {
+    // ANZ -->
     val transition = rememberInfiniteTransition(label = "shimmer")
-    val translateAnim by transition.animateFloat(
+    val translateAnim = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1000f,
         animationSpec = infiniteRepeatable(
@@ -267,20 +288,26 @@ private fun ShimmerPlaceholder(modifier: Modifier = Modifier) {
         ),
         label = "shimmer_translate",
     )
-
-    val shimmerBrush = Brush.linearGradient(
-        colors = listOf(
+    val shimmerColors = remember {
+        listOf(
             Color.LightGray.copy(alpha = 0.6f),
             Color.LightGray.copy(alpha = 0.2f),
             Color.LightGray.copy(alpha = 0.6f),
-        ),
-        start = Offset.Zero,
-        end = Offset(x = translateAnim, y = translateAnim),
-        tileMode = TileMode.Mirror,
-    )
+        )
+    }
 
     Box(
-        modifier = modifier
-            .background(shimmerBrush),
+        modifier = modifier.drawBehind {
+            val offset = translateAnim.value
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = shimmerColors,
+                    start = Offset.Zero,
+                    end = Offset(x = offset, y = offset),
+                    tileMode = TileMode.Mirror,
+                ),
+            )
+        },
     )
+    // ANZ <--
 }

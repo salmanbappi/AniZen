@@ -74,10 +74,14 @@ fun FolderOverlay(
     var cachedFolder by remember { mutableStateOf<LibraryFolder?>(null) }
     var cachedItems by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
 
-    if (folder != null) {
-        cachedFolder = folder
-        cachedItems = items
+    // ANZ -->
+    androidx.compose.runtime.SideEffect {
+        if (folder != null) {
+            cachedFolder = folder
+            cachedItems = items
+        }
     }
+    // ANZ <--
 
     var selectedItems by remember { mutableStateOf(emptySet<Long>()) }
 
@@ -118,8 +122,10 @@ fun FolderOverlay(
                     .padding(vertical = 48.dp)
                     .align(Alignment.Center)
                     .animateEnterExit(
-                        enter = scaleIn(initialScale = 0.9f) + fadeIn(),
-                        exit = scaleOut(targetScale = 0.9f) + fadeOut(),
+                        // ANZ -->
+                        enter = scaleIn(initialScale = 0.9f, animationSpec = tween(200)) + fadeIn(tween(200)),
+                        exit = scaleOut(targetScale = 0.9f, animationSpec = tween(200)) + fadeOut(tween(200)),
+                        // ANZ <--
                     )
                     .clickable(enabled = false) {}, // consume clicks to prevent dismiss
                 shape = RoundedCornerShape(16.dp),
@@ -351,30 +357,30 @@ fun FolderOverlay(
                             }
                         }
 
-                        if (selectedItems.isNotEmpty()) {
-                            eu.kanade.presentation.anime.components.LibraryBottomActionMenu(
-                                modifier = Modifier.padding(top = 12.dp),
-                                visible = selectedItems.isNotEmpty(),
-                                onChangeCategoryClicked = { /* Not needed for folder view */ },
-                                onMarkAsSeenClicked = { onMarkAsSeenClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
-                                onMarkAsUnseenClicked = { onMarkAsUnseenClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
-                                onFavoriteClicked = { onFavoriteClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
-                                onDownloadClicked = { action ->
-                                    onDownloadClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }, action)
-                                },
-                                onDeleteClicked = { onDeleteAnimeClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
-                                onMigrateClicked = { /* Bulk migrate from folder? */ },
-                                onMergeClicked = { },
-                                onSelectionUpdateClicked = { },
-                                onClickCollectRecommendations = { },
-                                onClickResetInfo = { },
-                                onFolderClicked = {
-                                    val selectedLibraryItems = items.filter { selectedItems.contains(it.libraryAnime.id) }
-                                    onFolderActionClicked(selectedLibraryItems)
-                                    selectedItems = emptySet()
-                                },
-                            )
-                        }
+                        // ANZ -->
+                        eu.kanade.presentation.anime.components.LibraryBottomActionMenu(
+                            modifier = Modifier.padding(top = 12.dp),
+                            visible = selectedItems.isNotEmpty(),
+                            onChangeCategoryClicked = { /* Not needed for folder view */ },
+                            onMarkAsSeenClicked = { onMarkAsSeenClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
+                            onMarkAsUnseenClicked = { onMarkAsUnseenClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
+                            onFavoriteClicked = { onFavoriteClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
+                            onDownloadClicked = { action ->
+                                onDownloadClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }, action)
+                            },
+                            onDeleteClicked = { onDeleteAnimeClicked(items.filter { selectedItems.contains(it.libraryAnime.id) }) },
+                            onMigrateClicked = { /* Bulk migrate from folder? */ },
+                            onMergeClicked = { },
+                            onSelectionUpdateClicked = { },
+                            onClickCollectRecommendations = { },
+                            onClickResetInfo = { },
+                            onFolderClicked = {
+                                val selectedLibraryItems = items.filter { selectedItems.contains(it.libraryAnime.id) }
+                                onFolderActionClicked(selectedLibraryItems)
+                                selectedItems = emptySet()
+                            },
+                        )
+                        // ANZ <--
                     }
                 }
             }

@@ -140,9 +140,11 @@ fun SourcesScreen(
                             val itemModifier = remember { Modifier.animateItem() }
                             if (useContainer) {
                                 Surface(
-                                    modifier = Modifier
+                                    // ANZ -->
+                                    modifier = itemModifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 12.dp, vertical = 2.dp),
+                                    // ANZ <--
                                     shape = MaterialTheme.shapes.large,
                                     color = MaterialTheme.colorScheme.surfaceVariant,
                                     tonalElevation = 2.dp,
@@ -153,7 +155,6 @@ fun SourcesScreen(
                                         onLongClickItem = onLongClickItem,
                                         onClickPin = onClickPin,
                                         hideLatest = state.hideLatest,
-                                        modifier = itemModifier,
                                     )
                                 }
                             } else {
@@ -173,14 +174,16 @@ fun SourcesScreen(
         }
 
         // Animated floating search bar on top
+        // ANZ -->
         androidx.compose.animation.AnimatedVisibility(
             visible = lazyListState.isScrollingUp(),
-            enter = androidx.compose.animation.expandVertically(),
-            exit = androidx.compose.animation.shrinkVertically(),
+            enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter),
         ) {
+        // ANZ <--
             Row(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.surface)

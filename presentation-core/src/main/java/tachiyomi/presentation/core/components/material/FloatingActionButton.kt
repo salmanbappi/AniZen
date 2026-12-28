@@ -55,10 +55,12 @@ fun ExtendedFloatingActionButton(
         contentColor = contentColor,
         elevation = elevation,
     ) {
+        // ANZ -->
+        val durationMs = if (expanded) 300 else 250
         val minWidth by animateDpAsState(
             targetValue = if (expanded) ExtendedFabMinimumWidth else FabContainerWidth,
             animationSpec = tween(
-                durationMillis = 500,
+                durationMillis = durationMs,
                 easing = EasingEmphasizedCubicBezier,
             ),
             label = "minWidth",
@@ -66,11 +68,12 @@ fun ExtendedFloatingActionButton(
         val startPadding by animateDpAsState(
             targetValue = if (expanded) ExtendedFabIconSize / 2 else 0.dp,
             animationSpec = tween(
-                durationMillis = if (expanded) 300 else 900,
+                durationMillis = durationMs,
                 easing = EasingEmphasizedCubicBezier,
             ),
             label = "startPadding",
         )
+        // ANZ <--
 
         Row(
             modifier = Modifier
@@ -101,14 +104,15 @@ private val ExtendedFabIconSize = 24.0.dp
 private val ExtendedFabIconPadding = 12.dp
 private val ExtendedFabTextPadding = 20.dp
 
+// ANZ -->
 private val ExtendedFabCollapseAnimation = fadeOut(
     animationSpec = tween(
-        durationMillis = 100,
-        easing = EasingLinearCubicBezier,
+        durationMillis = 120,
+        easing = EasingEmphasizedCubicBezier,
     ),
 ) + shrinkHorizontally(
     animationSpec = tween(
-        durationMillis = 500,
+        durationMillis = 250,
         easing = EasingEmphasizedCubicBezier,
     ),
     shrinkTowards = Alignment.Start,
@@ -117,15 +121,16 @@ private val ExtendedFabCollapseAnimation = fadeOut(
 private val ExtendedFabExpandAnimation = fadeIn(
     animationSpec = tween(
         durationMillis = 200,
-        delayMillis = 100,
+        delayMillis = 60,
         easing = EasingLinearCubicBezier,
     ),
 ) + expandHorizontally(
     animationSpec = tween(
-        durationMillis = 500,
+        durationMillis = 300,
         easing = EasingEmphasizedCubicBezier,
     ),
     expandFrom = Alignment.Start,
 )
+// ANZ <--
 
 private val FabContainerWidth = 56.0.dp

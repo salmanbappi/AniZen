@@ -6,14 +6,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -193,8 +193,10 @@ object HomeScreen : Screen() {
 
                             AnimatedVisibility(
                                 visible = bottomNavVisible, // ANZ
-                                enter = expandVertically(),
-                                exit = shrinkVertically(),
+                                // ANZ -->
+                                enter = slideInVertically { it } + fadeIn(tween(180)),
+                                exit = slideOutVertically { it } + fadeOut(tween(140)),
+                                // ANZ <--
                             ) {
                                 NavigationBar(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -225,27 +227,30 @@ object HomeScreen : Screen() {
                                     animationSpec = tween(durationMillis = tabFadeDuration),
                                 ) togetherWith
                                     fadeOut(
-                                        animationSpec = tween(durationMillis = tabFadeDuration / 2),
+                                        animationSpec = tween(durationMillis = tabFadeDuration),
                                     )
                             },
                             label = "tabContent",
                             contentKey = { it.key },
                         ) {
-                            // ANZ <--
-                            key(it.key) {
-                                tabNavigator.saveableState(key = "tab-${it.key}", it) {
-                                    it.Content()
-                                }
+                            tabNavigator.saveableState(key = "tab-${it.key}", it) {
+                                it.Content()
                             }
                         }
 
                         // Explainability Layer (Smart Suggestions)
-                        adaptiveDecision?.let { decision ->
+                        AnimatedVisibility(
+                            visible = adaptiveDecision != null,
+                            enter = slideInVertically { it } + fadeIn(tween(200)),
+                            exit = slideOutVertically { it } + fadeOut(tween(150)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(16.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            val decision = adaptiveDecision ?: return@AnimatedVisibility
                             Surface(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(16.dp)
-                                    .fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.primaryContainer,
                                 tonalElevation = 4.dp,
@@ -278,6 +283,7 @@ object HomeScreen : Screen() {
                                 }
                             }
                         }
+                        // ANZ <--
                     }
                 }
             }

@@ -32,7 +32,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -182,11 +182,26 @@ fun PlayerControls(
         }
     }
 
-    val transparentOverlay by animateFloatAsState(
-        if (controlsShown && !areControlsLocked) .8f else 0f,
-        animationSpec = playerControlsExitAnimationSpec(),
+    // ANZ -->
+    val overlayVisible = controlsShown && !areControlsLocked
+    val transparentOverlay = animateFloatAsState(
+        targetValue = if (overlayVisible) .8f else 0f,
+        animationSpec = if (overlayVisible) {
+            playerControlsEnterAnimationSpec()
+        } else {
+            playerControlsExitAnimationSpec()
+        },
         label = "controls_transparent_overlay",
     )
+    val scrimBrush = remember {
+        Brush.verticalGradient(
+            Pair(0f, Color.Black),
+            Pair(.2f, Color.Transparent),
+            Pair(.7f, Color.Transparent),
+            Pair(1f, Color.Black),
+        )
+    }
+    // ANZ <--
     GestureHandler(
         viewModel = viewModel,
         interactionSource = interactionSource,
@@ -210,15 +225,11 @@ fun PlayerControls(
             ConstraintLayout(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            Pair(0f, Color.Black),
-                            Pair(.2f, Color.Transparent),
-                            Pair(.7f, Color.Transparent),
-                            Pair(1f, Color.Black),
-                        ),
-                        alpha = transparentOverlay,
-                    )
+                    // ANZ -->
+                    .drawBehind {
+                        drawRect(brush = scrimBrush, alpha = transparentOverlay.value)
+                    }
+                    // ANZ <--
                     .padding(horizontal = MaterialTheme.padding.medium),
             ) {
                 val (

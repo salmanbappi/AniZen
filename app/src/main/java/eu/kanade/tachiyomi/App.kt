@@ -330,7 +330,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
 
             // ANZ -->
-            crossfade((300 * this@App.animatorDurationScale).toInt()) // ANZ
+            crossfade((150 * this@App.animatorDurationScale).toInt()) // ANZ
             allowRgb565(DeviceUtil.isLowRamDevice(this@App))
             // ANZ <--
             if (networkPreferences.verboseLogging().get()) logger(DebugLogger())
@@ -477,7 +477,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     // ANZ -->
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
             runCatching {
                 SingletonImageLoader.get(this).memoryCache?.clear()
             }

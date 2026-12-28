@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import kotlin.math.abs
 
 @Composable
 fun LazyListState.shouldExpandFAB(): Boolean {
@@ -42,6 +43,10 @@ fun LazyListState.isScrolledToEnd(): Boolean {
     }.value
 }
 
+// ANZ -->
+private const val SCROLL_HYSTERESIS_PX = 20
+// ANZ <--
+
 @Composable
 fun LazyListState.isScrollingUp(): Boolean {
     var isScrollingUp by remember { mutableStateOf(true) }
@@ -58,13 +63,16 @@ fun LazyListState.isScrollingUp(): Boolean {
             val currentIndex = (packed shr 32).toInt()
             val currentOffset = packed.toInt()
 
+            // ANZ -->
             if (previousIndex != currentIndex) {
                 isScrollingUp = previousIndex > currentIndex
-            } else if (previousScrollOffset != currentOffset) {
+                previousIndex = currentIndex
+                previousScrollOffset = currentOffset
+            } else if (abs(previousScrollOffset - currentOffset) >= SCROLL_HYSTERESIS_PX) {
                 isScrollingUp = previousScrollOffset > currentOffset
+                previousScrollOffset = currentOffset
             }
-            previousIndex = currentIndex
-            previousScrollOffset = currentOffset
+            // ANZ <--
         }
     }
 

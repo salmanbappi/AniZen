@@ -140,7 +140,12 @@ fun DoubleSpeedIndicator(
                             color = if (index == activeStopIndex) accentColor else contentColor,
                             fontSize = LABEL_FONT_SIZE_SP.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.offset(x = trackWidth * labelProgress - LABEL_HALF_WIDTH_DP.dp),
+                            // ANZ -->
+                            modifier = Modifier.offset {
+                                val xPx = (trackWidth * labelProgress - LABEL_HALF_WIDTH_DP.dp).roundToPx()
+                                androidx.compose.ui.unit.IntOffset(xPx, 0)
+                            },
+                            // ANZ <--
                         )
                     }
                 }
@@ -240,7 +245,14 @@ private fun SpeedValueText(
     fontSizeSp: Int,
     color: Color,
 ) {
-    val formatted = String.format(Locale.US, "%.2fx", speedProvider())
+    // ANZ -->
+    val speedCents by remember {
+        derivedStateOf { (speedProvider() * 100f).toInt() }
+    }
+    val formatted = remember(speedCents) {
+        String.format(Locale.US, "%.2fx", speedCents / 100f)
+    }
+    // ANZ <--
     Text(
         text = if (suffix.isEmpty()) formatted else "$formatted$suffix",
         color = color,

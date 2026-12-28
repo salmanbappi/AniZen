@@ -69,7 +69,11 @@ fun ThumbnailPreview(
             }
         }
 
-    val seekingChapter = chapters.lastOrNull { it.start <= positionS }
+    // ANZ -->
+    val seekingChapter = remember(chapters, positionS) {
+        chapters.lastOrNull { it.start <= positionS }
+    }
+    // ANZ <--
 
     val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
     val startInset = safeDrawingPadding.calculateStartPadding(layoutDirection)
@@ -106,7 +110,11 @@ fun ThumbnailPreview(
 
                 Card(
                     modifier = Modifier
-                        .offset(x = constrainedX)
+                        // ANZ -->
+                        .offset {
+                            androidx.compose.ui.unit.IntOffset(constrainedX.roundToPx(), 0)
+                        }
+                        // ANZ <--
                         .size(previewWidth, previewHeight),
                     colors = CardDefaults.cardColors(containerColor = Color.Black),
                     shape = RoundedCornerShape(8.dp),

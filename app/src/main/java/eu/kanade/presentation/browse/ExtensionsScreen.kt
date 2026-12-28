@@ -280,10 +280,10 @@ private fun ExtensionContent(
                 items = items,
                 // ANZ -->
                 key = { _, item ->
-                    when (item.extension) {
-                        is Extension.Untrusted -> "extension-untrusted-${item.hashCode()}"
-                        is Extension.Installed -> "extension-installed-${item.hashCode()}"
-                        is Extension.Available -> "extension-available-${item.hashCode()}"
+                    when (val ext = item.extension) {
+                        is Extension.Untrusted -> "extension-untrusted-${ext.pkgName}"
+                        is Extension.Installed -> "extension-installed-${ext.pkgName}"
+                        is Extension.Available -> "extension-available-${ext.pkgName}-${ext.versionCode}"
                     }
                 }, // ANZ
                 contentType = { _, _ -> "extension_item" },

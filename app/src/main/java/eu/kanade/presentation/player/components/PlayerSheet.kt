@@ -22,7 +22,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
@@ -53,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -92,11 +92,13 @@ fun PlayerSheet(
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * .95f
 
     var backgroundAlpha by remember { mutableFloatStateOf(0f) }
-    val alpha by animateFloatAsState(
+    // ANZ -->
+    val alphaState = animateFloatAsState(
         backgroundAlpha,
         animationSpec = sheetAnimationSpec,
         label = "alpha",
     )
+    // ANZ <--
 
     val decayAnimationSpec = rememberSplineBasedDecay<Float>()
     val anchoredDraggableState = remember {
@@ -133,7 +135,11 @@ fun PlayerSheet(
                 onClick = internalOnDismissRequest,
             )
             .fillMaxSize()
-            .background(Color.Black.copy(alpha))
+            // ANZ -->
+            .drawBehind {
+                drawRect(Color.Black, alpha = alphaState.value)
+            }
+            // ANZ <--
             .onSizeChanged {
                 val anchors = DraggableAnchors {
                     0 at 0f

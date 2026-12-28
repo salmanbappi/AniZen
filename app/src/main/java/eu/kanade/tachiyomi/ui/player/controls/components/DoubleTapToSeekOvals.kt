@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.player.controls.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -15,9 +17,13 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -37,15 +43,28 @@ fun DoubleTapToSeekOvals(
     interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier,
 ) {
-    val alpha by animateFloatAsState(if (amount == 0) 0f else 0.2f, label = "double_tap_animation_alpha")
+    // ANZ -->
+    var lastForward by remember { mutableStateOf(true) }
+    var lastText by remember { mutableStateOf<String?>(null) }
+    if (amount != 0) {
+        lastForward = amount > 0
+        lastText = text ?: pluralStringResource(MR.plurals.seconds, amount, amount)
+    } else if (text != null) {
+        lastText = text
+    }
+    val visible = amount != 0 || text != null
     Box(
         modifier = modifier.fillMaxSize(),
-        contentAlignment = if (amount > 0) Alignment.CenterEnd else Alignment.CenterStart,
+        contentAlignment = if (lastForward) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         CompositionLocalProvider(
             LocalRippleConfiguration provides playerRippleConfiguration,
         ) {
-            if (amount != 0 || text != null) {
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(220)),
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -56,18 +75,18 @@ fun DoubleTapToSeekOvals(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(if (amount > 0) RightSideOvalShape else LeftSideOvalShape)
-                                .background(Color.White.copy(alpha))
+                                .clip(if (lastForward) RightSideOvalShape else LeftSideOvalShape)
+                                .drawBehind { drawRect(Color.White, alpha = 0.2f) }
                                 .indication(interactionSource, ripple()),
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (showSeekIcon) {
-                            DoubleTapSeekTriangles(isForward = amount > 0)
+                            DoubleTapSeekTriangles(isForward = lastForward)
                         }
                         if (showSeekTime) {
                             Text(
-                                text = text ?: pluralStringResource(MR.plurals.seconds, amount, amount),
+                                text = lastText.orEmpty(),
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
                                 color = Color.White,
@@ -78,4 +97,5 @@ fun DoubleTapToSeekOvals(
             }
         }
     }
+    // ANZ <--
 }

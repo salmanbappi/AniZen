@@ -1,6 +1,5 @@
 package eu.kanade.presentation.library.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -484,11 +483,12 @@ fun AnimeListItem(
             .then(modifier)
             .selectedBackground(isSelected)
             .height(height)
-            .clickable(
-                onClick = {
-                    onClick()
-                },
+            // ANZ -->
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
             )
+            // ANZ <--
             .padding(horizontal = 16.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

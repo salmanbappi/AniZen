@@ -2,8 +2,10 @@ package eu.kanade.presentation.anime.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -25,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,8 +81,10 @@ fun AnimeBottomActionMenu(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = expandVertically(expandFrom = Alignment.Bottom),
-        exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
+        // ANZ -->
+        enter = slideInVertically { it } + fadeIn(tween(180)),
+        exit = slideOutVertically { it } + fadeOut(tween(140)),
+        // ANZ <--
     ) {
         val scope = rememberCoroutineScope()
         val playerPreferences: PlayerPreferences = Injekt.get()
@@ -247,8 +250,10 @@ fun LibraryBottomActionMenu(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = expandVertically(animationSpec = tween(delayMillis = 300)),
-        exit = shrinkVertically(animationSpec = tween()),
+        // ANZ -->
+        enter = slideInVertically { it } + fadeIn(tween(180)),
+        exit = slideOutVertically { it } + fadeOut(tween(140)),
+        // ANZ <--
     ) {
         val scope = rememberCoroutineScope()
         Surface(

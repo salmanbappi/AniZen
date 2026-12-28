@@ -1,5 +1,10 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -76,7 +81,9 @@ fun LibraryContent(
         ) { categories.size }
 
         val scope = rememberCoroutineScope()
-        var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
+        // ANZ -->
+        var isRefreshing by remember { mutableStateOf(false) }
+        // ANZ <--
 
         LaunchedEffect(categories.size) {
             if (pagerState.currentPage >= categories.size && categories.isNotEmpty()) {
@@ -84,13 +91,19 @@ fun LibraryContent(
             }
         }
 
-        if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
+        // ANZ -->
+        AnimatedVisibility(
+            visible = showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory),
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
             LibraryTabs(
                 categories = categories,
                 pagerState = pagerState,
                 getNumberOfItemsForCategory = getNumberOfAnimeForCategory,
             ) { scope.launch { pagerState.animateScrollToPage(it) } }
         }
+        // ANZ <--
 
         val notSelectionMode = selection.isEmpty()
         // ANZ -->

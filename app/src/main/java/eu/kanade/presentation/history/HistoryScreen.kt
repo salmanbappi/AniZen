@@ -1,5 +1,10 @@
 package eu.kanade.presentation.history
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -109,10 +114,22 @@ fun HistoryScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
-        state.list.let {
-            if (it == null) {
+        // ANZ -->
+        AnimatedContent(
+            targetState = state.list,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+            contentKey = { list ->
+                when {
+                    list == null -> 0
+                    list.isEmpty() -> 1
+                    else -> 2
+                }
+            },
+            label = "historyContentState",
+        ) { list ->
+            if (list == null) {
                 LoadingScreen(Modifier.padding(contentPadding))
-            } else if (it.isEmpty()) {
+            } else if (list.isEmpty()) {
                 val msg = if (!searchQuery.isNullOrEmpty()) {
                     MR.strings.no_results_found
                 } else {
@@ -124,18 +141,17 @@ fun HistoryScreen(
                 )
             } else {
                 HistoryScreenContent(
-                    history = it,
+                    history = list,
                     contentPadding = contentPadding,
                     onClickCover = { history -> onClickCover(history.animeId) },
                     onClickResume = { history -> onClickResume(history.animeId, history.episodeId) },
                     onClickDelete = { item -> onDialogChange(HistoryScreenModel.Dialog.Delete(item)) },
-                    // ANZ -->
                     onClickFavorite = { history -> onClickFavorite(history.animeId) },
-                    // ANZ <--
                     usePanorama = effectivePanorama,
                 )
             }
         }
+        // ANZ <--
     }
 }
 
@@ -182,13 +198,18 @@ private fun HistoryScreenContent(
                 when (model) {
                     is HistoryUiModel.Header -> {
                         ListGroupHeader(
-                            modifier = Modifier,
+                            // ANZ -->
+                            modifier = Modifier.animateItem(),
+                            // ANZ <--
                             text = relativeDateText(model.date),
                         )
                     }
                     is HistoryUiModel.Item -> {
                         Surface(
                             modifier = Modifier
+                                // ANZ -->
+                                .animateItem()
+                                // ANZ <--
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                                 .fillMaxWidth(),
                             shape = MaterialTheme.shapes.large,
@@ -240,7 +261,9 @@ private fun HistoryScreenContent(
                     }
                     is HistoryUiModel.Item -> {
                         HistoryItem(
-                            modifier = Modifier,
+                            // ANZ -->
+                            modifier = Modifier.animateItem(),
+                            // ANZ <--
                             history = model.item,
                             onClickCover = { onClickCover(model.item) },
                             onClickResume = { onClickResume(model.item) },

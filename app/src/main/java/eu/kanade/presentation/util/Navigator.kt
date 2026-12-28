@@ -3,13 +3,12 @@ package eu.kanade.presentation.util
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.core.model.ScreenModel
@@ -92,14 +91,16 @@ fun DefaultNavigatorScreenTransition(
     ScreenTransition(
         navigator = navigator,
         transition = {
+            // ANZ -->
             if (animatedTransitions) {
                 materialSharedAxisX(
                     forward = navigator.lastEvent != StackEvent.Pop,
                     slideDistance = slideDistance,
                 )
             } else {
-                fadeIn() togetherWith fadeOut()
+                EnterTransition.None togetherWith ExitTransition.None
             }
+            // ANZ <--
         },
         modifier = modifier,
     )
@@ -119,10 +120,10 @@ fun ScreenTransition(
         label = "transition",
         contentKey = { it.key },
     ) { screen ->
-        key(screen.key) {
-            navigator.saveableState("transition", screen) {
-                content(screen)
-            }
+        // ANZ -->
+        navigator.saveableState("transition", screen) {
+            content(screen)
         }
+        // ANZ <--
     }
 }
