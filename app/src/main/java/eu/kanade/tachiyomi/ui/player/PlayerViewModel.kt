@@ -309,6 +309,9 @@ class PlayerViewModel @JvmOverloads constructor(
             getAdjacentEpisodeId = { previous -> getAdjacentEpisodeId(previous) },
             getEffectiveDefaultStreamSelector = { getEffectiveDefaultStreamSelector() },
             hasLoadedTracks = { hasLoadedTracks.value },
+            // ANZ -->
+            isPaused = { isPaused },
+            // ANZ <--
             saveCurrentProgress = { saveCurrentEpisodeWatchingProgress() },
             onCommitEpisode = { switching -> commitSwitchingEpisode(switching) },
             onEnsureTracksLoaded = { ensureTracksLoadedIfNeeded() },

@@ -9,21 +9,25 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantReadWriteLock
 
 // ANZ -->
 /**
  * Single owner of AniZen's retained [MPV] engine lifecycle, lock serialization, and surface state.
  *
- * All surface callbacks, observer registration, async property/command writes, `loadfile`, and
- * native teardown serialize through [lifecycleLock] so [AniyomiMPVView], [PlayerActivity], and
- * [PlayerViewModel] cannot race each other on the native handle.
+ * Uses a [ReentrantReadWriteLock] ([nativeLock]) so concurrent thread-safe libmpv operations never
+ * race native teardown (`mpv.close()`), while main-thread surface/observer callbacks never stall
+ * behind async commands or off-thread `nativeDestroy`. Java-side surface and observer state use
+ * tiny dedicated monitors that are never held during blocking native calls.
  *
  * Audio (`aid`) and subtitle (`sid`) track selection deliberately remains in [PlayerViewModel].
  */
 class MpvSessionController(
     val mpv: MPV,
 ) {
-    private val lifecycleLock = Any()
+    private val nativeLock = ReentrantReadWriteLock()
+    private val surfaceStateLock = Any()
+    private val observerLock = Any()
     private val isClosed = AtomicBoolean(false)
     private val commandDispatcher = Dispatchers.IO.limitedParallelism(1)
 
@@ -38,22 +42,24 @@ class MpvSessionController(
 
     fun <T> withSession(default: T, block: (MPV) -> T): T {
         if (isClosed.get()) return default
-        return synchronized(lifecycleLock) {
+        val readLock = nativeLock.readLock()
+        if (!readLock.tryLock()) return default
+        return try {
             if (!isClosed.get() && mpv.isInitialized) {
                 block(mpv)
             } else {
                 default
             }
+        } finally {
+            readLock.unlock()
         }
     }
 
     fun runAsync(scope: CoroutineScope, block: (MPV) -> Unit) {
         if (!isActive) return
         scope.launch(commandDispatcher) {
-            synchronized(lifecycleLock) {
-                if (!isClosed.get() && mpv.isInitialized) {
-                    runCatching { block(mpv) }
-                }
+            withSession(Unit) { inst ->
+                runCatching { block(inst) }
             }
         }
     }
@@ -71,35 +77,61 @@ class MpvSessionController(
     }
 
     fun attachObserver(observer: PlayerObserver) {
-        synchronized(lifecycleLock) {
+        if (isClosed.get()) return
+        val readLock = nativeLock.readLock()
+        if (!readLock.tryLock()) return
+        try {
             if (!isClosed.get()) {
-                mpv.addLogObserver(observer)
-                mpv.addObserver(observer)
+                synchronized(observerLock) {
+                    mpv.addLogObserver(observer)
+                    mpv.addObserver(observer)
+                }
             }
+        } finally {
+            readLock.unlock()
         }
     }
 
     fun detachObserver(observer: PlayerObserver) {
-        synchronized(lifecycleLock) {
+        // Detach Java-side callbacks immediately so Activity destruction never blocks on
+        // off-thread native teardown (`pthread_join`) or delivers late events.
+        observer.detach()
+        if (isClosed.get()) return
+        val readLock = nativeLock.readLock()
+        if (!readLock.tryLock()) return
+        try {
             if (!isClosed.get()) {
-                runCatching { mpv.removeLogObserver(observer) }
-                runCatching { mpv.removeObserver(observer) }
+                synchronized(observerLock) {
+                    runCatching { mpv.removeLogObserver(observer) }
+                    runCatching { mpv.removeObserver(observer) }
+                }
             }
+        } finally {
+            readLock.unlock()
         }
     }
 
     fun attachSurface(holder: SurfaceHolder, onAttach: (SurfaceHolder) -> Unit) {
-        synchronized(lifecycleLock) {
+        if (isClosed.get()) return
+        val readLock = nativeLock.readLock()
+        if (!readLock.tryLock()) return
+        try {
             if (isClosed.get()) return
             onAttach(holder)
             val active = mpv.isInitialized
-            isSurfaceAttached = active
+            val vidToRestore = synchronized(surfaceStateLock) {
+                isSurfaceAttached = active
+                val vid = savedVid
+                savedVid = null
+                vid
+            }
             if (active) {
-                savedVid?.takeIf { it.isNotBlank() && it != "no" }?.let { vid ->
+                vidToRestore?.takeIf { it.isNotBlank() && it != "no" }?.let { vid ->
                     runCatching { mpv.setPropertyString("vid", vid) }
                 }
             }
-            savedVid = null
+        } finally {
+            readLock.unlock()
         }
     }
 
@@ -110,21 +142,35 @@ class MpvSessionController(
     }
 
     fun detachSurface() {
-        synchronized(lifecycleLock) {
-            if (!isSurfaceAttached) return
-            isSurfaceAttached = false
+        val shouldDetach = synchronized(surfaceStateLock) {
+            if (!isSurfaceAttached) {
+                false
+            } else {
+                isSurfaceAttached = false
+                true
+            }
+        }
+        if (!shouldDetach || isClosed.get()) return
+        val readLock = nativeLock.readLock()
+        if (!readLock.tryLock()) return
+        try {
             if (isClosed.get() || !mpv.isInitialized) return
             // Stop active video decoding before tearing down VO so `vo=null` does not race an
             // in-flight decoder/render frame. Audio (`aid`) and subtitle (`sid`) stay untouched.
             if (isExiting) {
                 runCatching { mpv.setPropertyBoolean("pause", true) }
             } else {
-                savedVid = runCatching { mpv.getPropertyString("vid") }.getOrNull()
+                val currentVid = runCatching { mpv.getPropertyString("vid") }.getOrNull()
+                synchronized(surfaceStateLock) {
+                    savedVid = currentVid
+                }
             }
             runCatching { mpv.setPropertyString("vid", "no") }
             runCatching { mpv.setPropertyString("vo", "null") }
             runCatching { mpv.setPropertyString("force-window", "no") }
             runCatching { mpv.detachSurface() }
+        } finally {
+            readLock.unlock()
         }
     }
 
@@ -137,16 +183,18 @@ class MpvSessionController(
     fun destroy() {
         if (!isClosed.compareAndSet(false, true)) return
         val mpvToClose = mpv
-        // Destroy native MPV off the main thread so pthread_join during demux/network teardown
-        // cannot trigger an ANR in Activity.performDestroy().
+        // Destroy native MPV off the main thread; writeLock waits for any in-flight native call
+        // to finish while new callers skip immediately via isClosed/tryLock.
         Thread(
             {
-                synchronized(lifecycleLock) {
-                    try {
-                        mpvToClose.close()
-                    } catch (e: Exception) {
-                        logcat(LogPriority.ERROR, e) { "Failed to close MPV instance" }
-                    }
+                val writeLock = nativeLock.writeLock()
+                writeLock.lock()
+                try {
+                    mpvToClose.close()
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to close MPV instance" }
+                } finally {
+                    writeLock.unlock()
                 }
             },
             "mpv-destroy",

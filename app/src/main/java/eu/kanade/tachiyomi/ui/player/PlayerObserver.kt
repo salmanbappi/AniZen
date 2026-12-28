@@ -4,45 +4,65 @@ import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
 import logcat.LogPriority
 import logcat.logcat
+import java.lang.ref.WeakReference
 
 // ANZ -->
-class PlayerObserver(val activity: PlayerActivity) :
+class PlayerObserver(activity: PlayerActivity) :
     MPV.EventObserver,
     MPV.LogObserver {
 
+    private val activityRef = WeakReference(activity)
+
+    @Volatile
+    private var isDetached = false
+
+    fun detach() {
+        isDetached = true
+        activityRef.clear()
+    }
+
+    private inline fun withActivity(block: (PlayerActivity) -> Unit) {
+        if (isDetached) return
+        val active = activityRef.get() ?: return
+        if (!active.isDestroyed) {
+            block(active)
+        }
+    }
+
     override fun eventProperty(property: String) {
-        activity.runOnUiThread { activity.onObserverEvent(property) }
+        withActivity { act -> act.runOnUiThread { if (!isDetached) act.onObserverEvent(property) } }
     }
 
     override fun eventProperty(property: String, value: Long) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        withActivity { act -> act.runOnUiThread { if (!isDetached) act.onObserverEvent(property, value) } }
     }
 
     override fun eventProperty(property: String, value: Boolean) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        withActivity { act -> act.runOnUiThread { if (!isDetached) act.onObserverEvent(property, value) } }
     }
 
     override fun eventProperty(property: String, value: String) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        withActivity { act -> act.runOnUiThread { if (!isDetached) act.onObserverEvent(property, value) } }
     }
 
     override fun eventProperty(property: String, value: Double) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        withActivity { act -> act.runOnUiThread { if (!isDetached) act.onObserverEvent(property, value) } }
     }
 
     override fun eventProperty(property: String, value: MPVNode) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        withActivity { act -> act.runOnUiThread { if (!isDetached) act.onObserverEvent(property, value) } }
     }
 
     override fun event(eventId: Int, data: MPVNode) {
-        activity.event(eventId, data)
+        withActivity { it.event(eventId, data) }
     }
 
     override fun logMessage(prefix: String, level: Int, text: String) {
+        if (isDetached) return
         if (level == MPV.mpvLogLevel.MPV_LOG_LEVEL_ERROR) {
             if (text.startsWith(TRACK_LOAD_FAILURE)) {
                 val url = text.removePrefix(TRACK_LOAD_FAILURE).substringBeforeLast(".")
-                activity.onTrackLoadedFailure(url)
+                withActivity { it.onTrackLoadedFailure(url) }
             }
         }
 

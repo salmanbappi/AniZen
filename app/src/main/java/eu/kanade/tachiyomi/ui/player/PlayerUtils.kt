@@ -19,7 +19,6 @@ package eu.kanade.tachiyomi.ui.player
 
 import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
@@ -34,20 +33,35 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
+import logcat.asLog
 import logcat.logcat
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 
 internal fun Uri.openContentFd(context: Context): String? {
-    return context.contentResolver.openFileDescriptor(this, "r")?.detachFd()?.let { fd ->
-        val path = Utils.findRealPath(fd)
-        if (path != null && java.io.File(path).canRead()) {
-            ParcelFileDescriptor.adoptFd(fd).close()
-            path
-        } else {
-            "fd://$fd"
+    // ANZ -->
+    return try {
+        val pfd = context.contentResolver.openFileDescriptor(this, "r") ?: return null
+        var detached = false
+        try {
+            val path = Utils.findRealPath(pfd.fd)
+            if (path != null && java.io.File(path).canRead()) {
+                path
+            } else {
+                val fd = pfd.detachFd()
+                detached = true
+                "fd://$fd"
+            }
+        } finally {
+            if (!detached) {
+                runCatching { pfd.close() }
+            }
         }
+    } catch (e: Exception) {
+        logcat(LogPriority.WARN) { "Failed to open content URI: $this\n${e.asLog()}" }
+        null
     }
+    // ANZ <--
 }
 
 internal fun Uri.resolveUri(context: Context): String? {

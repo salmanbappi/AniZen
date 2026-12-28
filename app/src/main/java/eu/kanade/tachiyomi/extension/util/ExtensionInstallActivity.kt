@@ -64,7 +64,12 @@ class ExtensionInstallActivity : Activity() {
     }
 
     private fun checkInstallationResult(resultCode: Int) {
-        val downloadId = intent.extras!!.getLong(ExtensionInstaller.EXTRA_DOWNLOAD_ID)
+        // ANZ -->
+        val downloadId = intent
+            ?.takeIf { it.hasExtra(ExtensionInstaller.EXTRA_DOWNLOAD_ID) }
+            ?.getLongExtra(ExtensionInstaller.EXTRA_DOWNLOAD_ID, -1L)
+            ?: return
+        // ANZ <--
         val extensionManager = Injekt.get<ExtensionManager>()
         val newStep = when (resultCode) {
             RESULT_OK -> InstallStep.Installed

@@ -10,10 +10,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.tachiyomi.util.system.openInBrowser
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -26,7 +27,9 @@ internal class GuidesStep(
 
     @Composable
     override fun Content() {
-        val handler = LocalUriHandler.current
+        // ANZ -->
+        val context = LocalContext.current
+        // ANZ <--
 
         Column(
             modifier = Modifier.padding(16.dp),
@@ -35,7 +38,9 @@ internal class GuidesStep(
             Text(stringResource(MR.strings.onboarding_guides_new_user, stringResource(MR.strings.app_name)))
             Button(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { handler.openUri(GETTING_STARTED_URL) },
+                // ANZ -->
+                onClick = { context.openInBrowser(GETTING_STARTED_URL) },
+                // ANZ <--
             ) {
                 Text(stringResource(MR.strings.getting_started_guide))
             }

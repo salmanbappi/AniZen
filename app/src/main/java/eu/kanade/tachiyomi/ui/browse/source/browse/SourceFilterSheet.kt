@@ -236,11 +236,14 @@ private fun FilterItem(
                             sortDescending = filter.state?.ascending?.not()
                                 ?.takeIf { index == filter.state?.index },
                         ) {
-                            val ascending = if (index == filter.state?.index) {
-                                !filter.state!!.ascending
+                            // ANZ -->
+                            val current = filter.state
+                            val ascending = if (current != null && index == current.index) {
+                                !current.ascending
                             } else {
-                                filter.state!!.ascending
+                                current?.ascending ?: false
                             }
+                            // ANZ <--
                             filter.state = AnimeFilter.Sort.Selection(
                                 index = index,
                                 ascending = ascending,

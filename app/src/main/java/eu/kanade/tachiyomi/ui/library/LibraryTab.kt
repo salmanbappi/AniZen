@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -51,6 +50,7 @@ import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -263,7 +263,9 @@ data object LibraryTab : Tab {
                 when {
                     state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
                     state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                        val handler = LocalUriHandler.current
+                        // ANZ -->
+                        val context = LocalContext.current
+                        // ANZ <--
                         EmptyScreen(
                             stringRes = MR.strings.information_empty_library,
                             modifier = Modifier.padding(contentPadding),
@@ -271,7 +273,9 @@ data object LibraryTab : Tab {
                                 EmptyScreenAction(
                                     stringRes = MR.strings.getting_started_guide,
                                     icon = MaterialSymbols.AutoMirroredRounded.Help,
-                                    onClick = { handler.openUri(GETTING_STARTED_URL) },
+                                    // ANZ -->
+                                    onClick = { context.openInBrowser(GETTING_STARTED_URL) },
+                                    // ANZ <--
                                 ),
                             ),
                         )

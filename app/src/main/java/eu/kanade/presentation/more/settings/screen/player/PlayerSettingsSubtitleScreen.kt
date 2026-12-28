@@ -5,27 +5,21 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
+import eu.kanade.tachiyomi.ui.player.domain.isRecognizedLanguageCode
+import eu.kanade.tachiyomi.ui.player.domain.parseLocaleCandidate
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.Locale
-import java.util.MissingResourceException
 
 // ANZ -->
 internal fun findInvalidLanguageCode(pref: String): String? {
     val langs = pref.split(",").map(String::trim).filter(String::isNotEmpty)
     for (lang in langs) {
-        try {
-            val locale = Locale(lang)
-            if (locale.isO3Language == locale.language &&
-                locale.language == locale.getDisplayName(Locale.ENGLISH)
-            ) {
-                return lang
-            }
-        } catch (_: MissingResourceException) {
+        val locale = parseLocaleCandidate(lang)
+        if (locale == null || !locale.isRecognizedLanguageCode()) {
             return lang
         }
     }

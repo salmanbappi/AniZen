@@ -15,9 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
+import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.collectLatest
 import tachiyomi.domain.storage.service.StorageManager.Companion.allowAccessStorage
@@ -44,7 +44,6 @@ internal class StorageStep : OnboardingStep {
     @Composable
     override fun Content() {
         val context = LocalContext.current
-        val handler = LocalUriHandler.current
 
         val pickStorageLocation = SettingsDataScreen.storageLocationPicker(storagePref)
 
@@ -98,7 +97,9 @@ internal class StorageStep : OnboardingStep {
                 modifier = Modifier
                     .fillMaxWidth()
                     .tvGlowFocusHighlight(),
-                onClick = { handler.openUri(SettingsDataScreen.HELP_URL) },
+                // ANZ -->
+                onClick = { context.openInBrowser(SettingsDataScreen.HELP_URL) },
+                // ANZ <--
             ) {
                 Text(stringResource(MR.strings.onboarding_storage_help_action))
             }

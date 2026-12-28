@@ -72,6 +72,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
@@ -85,6 +86,7 @@ import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -2597,7 +2599,10 @@ class Downloader(
                             throw HttpException(res.code)
                         }
                         if (!res.isSuccessful) throw IOException("Failed to fetch manifest/playlist: HTTP ${res.code}")
-                        val bodyBytes = res.body?.bytes() ?: throw IOException("Empty playlist body")
+                        // ANZ -->
+                        val body = res.body ?: throw IOException("Empty playlist body")
+                        val bodyBytes = readBoundedBytes(body, MAX_PLAYLIST_BYTES, "playlist/manifest")
+                        // ANZ <--
                         if (DownloadHttpPolicy.isLikelyHtml(res.header("Content-Type"), bodyBytes, bodyBytes.size)) {
                             throw CaptivePortalException("Captive portal / HTML returned for playlist")
                         }
@@ -2630,6 +2635,10 @@ class Downloader(
                 delay(SourceCooldownRegistry.shared.jitteredBackoffMs(attempt - 1))
             } catch (e: LongRateLimitException) {
                 throw e
+            // ANZ -->
+            } catch (e: PlaylistTooLargeException) {
+                throw e
+            // ANZ <--
             } catch (e: IOException) {
                 attempt++
                 if (attempt >= DEFAULT_RETRY_TIMES) throw e
@@ -3422,7 +3431,10 @@ class Downloader(
                             throw RateLimitedHttpException(res.code, host)
                         }
                         if (!res.isSuccessful) throw IOException("Failed to fetch AES key: ${res.code}")
-                        val bytes = res.body?.bytes() ?: throw IOException("Empty AES key body")
+                        // ANZ -->
+                        val body = res.body ?: throw IOException("Empty AES key body")
+                        val bytes = readBoundedBytes(body, MAX_AES_KEY_BYTES, "AES key")
+                        // ANZ <--
                         if (bytes.size != AES_128_KEY_BYTES) {
                             throw IOException("Invalid AES-128 key length: ${bytes.size}")
                         }
@@ -4892,7 +4904,13 @@ class Downloader(
             val req = Request.Builder().url(url).apply {
                 if (headers != null) headers(headers)
             }.build()
-            val body = networkHelper.client.newCall(req).execute().use { it.body?.string() } ?: return 0L
+            // ANZ -->
+            val body = networkHelper.client.newCall(req).execute().use { res ->
+                res.body?.let {
+                    String(readBoundedBytes(it, MAX_PLAYLIST_BYTES, "MPD manifest"), Charsets.UTF_8)
+                }
+            } ?: return 0L
+            // ANZ <--
             DashManifestParser.parse(url, body).extractDurationSeconds()
         } catch (_: Exception) {
             0L
@@ -5086,6 +5104,11 @@ private const val MULTI_RANGE_MIN_SIZE = 2L * 1024L * 1024L
 private const val PROBE_SNIFF_BYTES = 512
 private const val PROBE_RANGE_HEADER = "bytes=0-511"
 private const val MAX_MANIFEST_PROBE_BYTES = 1024L * 1024L
+// ANZ -->
+private const val MAX_PLAYLIST_BYTES = 10L * 1024L * 1024L
+private const val MAX_AES_KEY_BYTES = 64L * 1024L
+private const val PLAYLIST_READ_CHUNK_BYTES = 8 * 1024
+// ANZ <--
 private const val SKIP_SCRATCH_BYTES = 8 * 1024
 private const val AES_128_KEY_BYTES = 16
 private const val MAX_MASTER_PLAYLIST_DEPTH = 4
@@ -5148,12 +5171,41 @@ private class UrlExpiredHttpException(val code: Int, val epoch: Int) : IOExcepti
 private class RateLimitedHttpException(val code: Int, val host: String?) : IOException("HTTP $code rate limited")
 // ANZ -->
 private class LongRateLimitException(message: String) : IOException(message)
+private class PlaylistTooLargeException(message: String) : IOException(message)
 // ANZ <--
 private class CaptivePortalException(message: String) : IOException(message)
 private class RangeIgnoredException : IOException("Server ignored Range header and returned 200 OK")
 private class RetryFromScratchException(message: String) : IOException(message)
 private class RerouteEngineException(val newEngineType: String) : IOException("Reroute to $newEngineType")
 private class TorrentStallException(message: String) : IOException(message)
+
+// ANZ -->
+private fun readBoundedBytes(body: ResponseBody, maxBytes: Long, label: String): ByteArray {
+    val contentLength = body.contentLength()
+    if (contentLength > maxBytes) {
+        throw PlaylistTooLargeException(
+            "Refusing to buffer $label: Content-Length $contentLength exceeds $maxBytes bytes",
+        )
+    }
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(PLAYLIST_READ_CHUNK_BYTES)
+    var total = 0L
+    body.source().inputStream().use { input ->
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw PlaylistTooLargeException(
+                    "Refusing to buffer $label: response exceeded $maxBytes bytes",
+                )
+            }
+            output.write(buffer, 0, read)
+        }
+    }
+    return output.toByteArray()
+}
+// ANZ <--
 
 private val ACTIVE_OR_QUEUED_STATES = setOf(
     Download.State.QUEUE,

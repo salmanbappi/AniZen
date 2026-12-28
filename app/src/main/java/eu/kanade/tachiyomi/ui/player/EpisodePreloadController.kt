@@ -67,6 +67,9 @@ internal class EpisodePreloadController(
     private val getAdjacentEpisodeId: (previous: Boolean) -> Long,
     private val getEffectiveDefaultStreamSelector: () -> String,
     private val hasLoadedTracks: () -> Boolean,
+    // ANZ -->
+    private val isPaused: () -> Boolean,
+    // ANZ <--
     private val saveCurrentProgress: () -> Unit,
     private val onCommitEpisode: (EpisodeHandoff.Switching) -> Unit,
     private val onEnsureTracksLoaded: suspend () -> Unit,
@@ -306,8 +309,9 @@ internal class EpisodePreloadController(
         if (!playerPreferences.preloadNextEpisode().get()) return
 
         val isWithinLeadWindow = progress > PRELOAD_LEAD_PROGRESS || remainingSeconds <= PRELOAD_LEAD_SECONDS
-        val isPaused = session.withSession(true) { it.getPropertyBoolean("pause") == true }
-        if (!isWithinLeadWindow || !session.isActive || isPaused) return
+        // ANZ -->
+        if (!isWithinLeadWindow || !session.isActive || isPaused()) return
+        // ANZ <--
 
         val nextEpisodeId = getAdjacentEpisodeId(false)
         if (nextEpisodeId == -1L) {

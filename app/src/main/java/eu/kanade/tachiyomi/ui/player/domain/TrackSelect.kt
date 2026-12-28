@@ -13,6 +13,44 @@ import java.util.MissingResourceException
 private fun String.parseCommaSeparatedList(): List<String> =
     split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+internal fun parseLocaleCandidate(raw: String): Locale? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    if ('-' in trimmed || '_' in trimmed) {
+        val tagCandidate = Locale.forLanguageTag(trimmed.replace('_', '-'))
+        if (!tagCandidate.language.isNullOrBlank()) {
+            return tagCandidate
+        }
+    }
+    return Locale(trimmed)
+}
+
+internal fun Locale.safeIso3Language(): String? {
+    if (language.isNullOrBlank()) return null
+    return try {
+        isO3Language?.takeIf { it.isNotBlank() }
+    } catch (_: MissingResourceException) {
+        null
+    } catch (_: NullPointerException) {
+        // Android 16 Locale.getISO3Language() can throw NPE calling String.isEmpty() on null.
+        null
+    }
+}
+
+internal fun Locale.isRecognizedLanguageCode(): Boolean {
+    val lang = language
+    if (lang.isNullOrBlank()) return false
+    val iso3 = safeIso3Language() ?: return false
+    val displayName = try {
+        getDisplayName(Locale.ENGLISH)
+    } catch (_: MissingResourceException) {
+        null
+    } catch (_: NullPointerException) {
+        null
+    }
+    return !(iso3 == lang && lang == displayName)
+}
+
 class TrackSelect(
     private val subtitlePreferences: SubtitlePreferences = Injekt.get(),
     private val audioPreferences: AudioPreferences = Injekt.get(),
@@ -37,7 +75,7 @@ class TrackSelect(
         }.parseCommaSeparatedList()
 
         val locales = prefLangs.map { resolveLocale(it) }.ifEmpty {
-            listOf(LocaleListCompat.getDefault()[0]!!)
+            listOfNotNull(LocaleListCompat.getDefault()[0]).ifEmpty { listOf(Locale.getDefault()) }
         }
 
         val chosenLocale = locales.firstOrNull { locale ->
@@ -65,12 +103,8 @@ class TrackSelect(
         raw.parseCommaSeparatedList()
             .flatMap { token ->
                 val locale = resolveLocale(token)
-                val iso3 = try {
-                    locale.isO3Language.takeIf { it.isNotBlank() }
-                } catch (_: MissingResourceException) {
-                    null
-                }
-                val iso2 = locale.language.takeIf { it.isNotBlank() }
+                val iso3 = locale.safeIso3Language()
+                val iso2 = locale.language?.takeIf { it.isNotBlank() }
                 listOfNotNull(iso3, iso2).ifEmpty { listOf(token) }
             }
             .distinct()
@@ -78,36 +112,37 @@ class TrackSelect(
             .takeIf { it.isNotEmpty() }
 
     private fun resolveLocale(raw: String): Locale {
-        val candidate = Locale(raw)
-        val isRecognizedCode = try {
-            !(
-                candidate.isO3Language == candidate.language &&
-                    candidate.language == candidate.getDisplayName(Locale.ENGLISH)
-                )
-        } catch (_: MissingResourceException) {
-            false
-        }
-        if (isRecognizedCode) return candidate
+        val candidate = parseLocaleCandidate(raw) ?: Locale.getDefault()
+        if (candidate.isRecognizedLanguageCode()) return candidate
 
         return Locale.getAvailableLocales().firstOrNull { locale ->
-            locale.getDisplayName(Locale.ENGLISH).equals(raw, ignoreCase = true) ||
-                locale.getDisplayLanguage(Locale.ENGLISH).equals(raw, ignoreCase = true) ||
-                locale.getDisplayName(locale).equals(raw, ignoreCase = true)
+            runCatching {
+                locale.getDisplayName(Locale.ENGLISH).equals(raw, ignoreCase = true) ||
+                    locale.getDisplayLanguage(Locale.ENGLISH).equals(raw, ignoreCase = true) ||
+                    locale.getDisplayName(locale).equals(raw, ignoreCase = true)
+            }.getOrDefault(false)
         } ?: candidate
     }
 
     private fun containsLang(track: VideoTrack, locale: Locale): Boolean {
-        try {
+        val iso3 = locale.safeIso3Language() ?: return false
+        val lang = locale.language?.takeIf { it.isNotBlank() } ?: return false
+        return try {
             val localName = locale.getDisplayName(locale)
             val englishName = locale.getDisplayName(Locale.ENGLISH).substringBefore(" (")
-            val langRegex = Regex("""\b${locale.isO3Language}|\b${locale.language}\b""", RegexOption.IGNORE_CASE)
+            val langRegex = Regex(
+                """\b${Regex.escape(iso3)}|\b${Regex.escape(lang)}\b""",
+                RegexOption.IGNORE_CASE,
+            )
             val trackTitle = track.title
 
-            return trackTitle.contains(localName, true) ||
+            trackTitle.contains(localName, true) ||
                 trackTitle.contains(englishName, true) ||
                 (track.lang?.let { langRegex.find(it) != null } ?: false)
         } catch (_: MissingResourceException) {
-            return false
+            false
+        } catch (_: NullPointerException) {
+            false
         }
     }
 }
