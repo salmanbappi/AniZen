@@ -60,7 +60,7 @@ private fun DoubleTapArrow(
             .size(width = 16.dp, height = 20.dp)
             // ANZ -->
             .graphicsLayer { alpha = alphaProvider() },
-            // ANZ <--
+        // ANZ <--
         tint = Color.White,
     )
 }

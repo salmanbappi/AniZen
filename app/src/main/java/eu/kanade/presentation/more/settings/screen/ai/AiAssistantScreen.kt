@@ -322,7 +322,7 @@ class AiAssistantScreen : Screen() {
                             drawRect(color = indicatorColor, alpha = alphaState.value)
                         },
                 )
-        // ANZ <--
+                // ANZ <--
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Status: Ready | Library: Synchronized",

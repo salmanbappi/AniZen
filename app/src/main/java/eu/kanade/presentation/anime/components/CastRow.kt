@@ -43,9 +43,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,7 +162,7 @@ fun CastRow(
                         .background(brush = cardBackgroundBrush)
                         .padding(8.dp),
                 ) {
-        // ANZ <--
+                    // ANZ <--
                     val imageModifier = Modifier
                         .size(72.dp)
                         .clip(CircleShape)
