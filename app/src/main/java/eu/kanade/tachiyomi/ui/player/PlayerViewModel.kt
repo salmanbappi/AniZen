@@ -1142,24 +1142,24 @@ class PlayerViewModel @JvmOverloads constructor(
                     }
                 } else {
                     pendingPreferredSubIndex = null
-                    hasLoadedSubs.update { _ -> true }
-                    checkFileLoaded()
                     if (toggle) {
                         selectSubById(track.id)
                     } else {
                         setSubTrackId(track.id)
                     }
+                    hasLoadedSubs.update { _ -> true }
+                    checkFileLoaded()
                 }
             }
             is VideoTrack.Internal -> {
                 pendingPreferredSubIndex = null
-                hasLoadedSubs.update { _ -> true }
-                checkFileLoaded()
                 if (toggle) {
                     selectSubById(track.data.id)
                 } else {
                     setSubTrackId(track.data.id)
                 }
+                hasLoadedSubs.update { _ -> true }
+                checkFileLoaded()
             }
         }
     }
@@ -1190,24 +1190,24 @@ class PlayerViewModel @JvmOverloads constructor(
                     }
                 } else {
                     pendingPreferredAudioIndex = null
-                    hasLoadedAudio.update { _ -> true }
-                    checkFileLoaded()
                     if (toggle) {
                         selectAudioById(track.id)
                     } else {
                         setAudioTrackId(track.id)
                     }
+                    hasLoadedAudio.update { _ -> true }
+                    checkFileLoaded()
                 }
             }
             is VideoTrack.Internal -> {
                 pendingPreferredAudioIndex = null
-                hasLoadedAudio.update { _ -> true }
-                checkFileLoaded()
                 if (toggle) {
                     selectAudioById(track.data.id)
                 } else {
                     setAudioTrackId(track.data.id)
                 }
+                hasLoadedAudio.update { _ -> true }
+                checkFileLoaded()
             }
         }
     }
@@ -2955,8 +2955,10 @@ class PlayerViewModel @JvmOverloads constructor(
         cancelHosterVideoLinksJob()
         isLoading.update { _ -> false }
         setIsStopped(false)
-        // keep-open=always sets pause=yes on eof-reached; resume playback for the new episode
-        unpause()
+        // keep-open=always sets pause=yes on eof-reached; defer unpause until checkFileLoaded()
+        // finishes selecting tracks (including aid) so video does not run ahead of audio.
+        _pausedState.update { _ -> false }
+        _isLoadingEpisode.update { _ -> true }
 
         val preservePos = playerPreferences.preserveWatchingPosition().get()
         episodePosition = if (chosenEpisode.seen && !preservePos) 0L else chosenEpisode.last_second_seen
