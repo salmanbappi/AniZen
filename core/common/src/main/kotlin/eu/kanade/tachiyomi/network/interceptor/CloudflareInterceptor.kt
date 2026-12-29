@@ -35,6 +35,7 @@ import java.io.IOException
 import java.util.concurrent.CountDownLatch
 // ANZ -->
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 // ANZ <--
 
 class CloudflareInterceptor(
@@ -157,8 +158,7 @@ class CloudflareInterceptor(
         var cloudflareBypassed = false
         var isWebViewOutdated = false
         // ANZ -->
-        @Volatile
-        var interactiveChallenge: CloudflareChallenge? = null
+        val interactiveChallenge = AtomicReference<CloudflareChallenge?>(null)
         val host = originalRequest.url.host
         val cancelsBefore = CloudflareChallengeQueue.cancelCount(host)
         // ANZ <--
@@ -211,7 +211,7 @@ class CloudflareInterceptor(
                     }
                     val edges = data.split(',').mapNotNull { it.toIntOrNull() }
                     if (edges.size == 4) {
-                        interactiveChallenge?.widget?.value = Rect(edges[0], edges[1], edges[2], edges[3])
+                        interactiveChallenge.get()?.widget?.value = Rect(edges[0], edges[1], edges[2], edges[3])
                     }
                 }
                 widgetScriptHandler = WebViewCompat.addJavaScriptOnEvent(
@@ -325,14 +325,14 @@ class CloudflareInterceptor(
                                 }
                                 delay(500)
                             }
-                        } else if (showChallengesProvider() && !cloudflareBypassed && interactiveChallenge == null) {
+                        } else if (showChallengesProvider() && !cloudflareBypassed && interactiveChallenge.get() == null) {
                             // Automated solving failed: hand the WebView to the user in a dialog.
                             if (CloudflareChallengeQueue.cancelCount(host) != cancelsBefore) {
                                 latch.countDown()
                                 return@launch
                             }
                             executor.execute {
-                                if (cloudflareBypassed || interactiveChallenge != null) return@execute
+                                if (cloudflareBypassed || interactiveChallenge.get() != null) return@execute
                                 val target = webview ?: return@execute
                                 if (attachedToWindow) {
                                     try {
@@ -345,7 +345,7 @@ class CloudflareInterceptor(
                                     latch.countDown()
                                 }
                                 if (CloudflareChallengeQueue.add(challenge)) {
-                                    interactiveChallenge = challenge
+                                    interactiveChallenge.set(challenge)
                                 } else {
                                     latch.countDown()
                                 }
@@ -445,7 +445,7 @@ class CloudflareInterceptor(
         try {
             latch.awaitFor30Seconds()
             // ANZ -->
-            if (interactiveChallenge != null) {
+            if (interactiveChallenge.get() != null) {
                 latch.await(3, TimeUnit.MINUTES)
             }
             // ANZ <--
@@ -455,7 +455,7 @@ class CloudflareInterceptor(
 
         executor.execute {
             // ANZ -->
-            interactiveChallenge?.let(CloudflareChallengeQueue::remove)
+            interactiveChallenge.getAndSet(null)?.let(CloudflareChallengeQueue::remove)
             widgetScriptHandler?.remove()
             // ANZ <--
             if (!cloudflareBypassed) {
