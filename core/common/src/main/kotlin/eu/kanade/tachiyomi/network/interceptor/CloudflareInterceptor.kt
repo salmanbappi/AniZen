@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 // ANZ -->
 import android.graphics.Rect
-import android.view.View
 import android.view.ViewGroup
 // ANZ <--
 import android.webkit.JavascriptInterface
@@ -34,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 // ANZ -->
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 // ANZ <--
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
@@ -45,7 +43,6 @@ class CloudflareInterceptor(
     private val cookieManager: AndroidCookieJar,
     defaultUserAgentProvider: () -> String,
     // ANZ -->
-    @Suppress("unused")
     private val showChallengesProvider: () -> Boolean = { true },
     // ANZ <--
 ) : WebViewInterceptor(context, defaultUserAgentProvider) {
@@ -55,6 +52,11 @@ class CloudflareInterceptor(
     // Requests to a host share its lock while a challenge is solved under it alone, so concurrent requests wait for
     // one WebView instead of each opening their own
     private val hostLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
+
+    // ANZ -->
+    // How often the user cancelled a host's challenge
+    private val hostCancels = ConcurrentHashMap<String, Int>()
+    // ANZ <--
 
     private val listenerScript = """
         addEventListener("message", ({data}) => {
@@ -82,27 +84,18 @@ class CloudflareInterceptor(
     // ANZ <--
 
     override fun shouldIntercept(response: Response): Boolean {
-        // ANZ -->
-        val host = response.request.url.host
-        if (host == "127.0.0.1" || host.equals("localhost", ignoreCase = true) || host == "::1" || host == "[::1]") {
-            return false
-        }
-        // ANZ <--
         // Check if Cloudflare anti-bot is on
         // Checking the cf-mitigated header is the official way to detect a Cloudflare challenge:
         // https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
-        // ANZ -->
-        val isChallenge = response.header("cf-mitigated")?.trim().equals("challenge", ignoreCase = true)
-        val server = response.header("Server")?.trim()?.lowercase()
-        val isCloudflare = server != null && server in SERVER_CHECK
-        val isErrorCode = response.code in ERROR_CODES
-        return (isChallenge && (isCloudflare || server == null)) || (isErrorCode && isCloudflare)
-        // ANZ <--
+        return response.header("cf-mitigated") == "challenge" && response.header("Server") in SERVER_CHECK
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val lock = hostLocks.computeIfAbsent(request.url.host) { ReentrantReadWriteLock() }
+        // ANZ -->
+        val cancels = hostCancels[request.url.host]
+        // ANZ <--
 
         val (response, clearance) = lock.read {
             val response = chain.proceed(request)
@@ -117,6 +110,13 @@ class CloudflareInterceptor(
             if (isCleared(request.url, clearance)) {
                 response.close()
             } else {
+                // ANZ -->
+                // The user was asked while this one waited, don't ask again
+                if (hostCancels[request.url.host] != cancels) {
+                    response.close()
+                    throw bypassFailure(CloudflareBypassException())
+                }
+                // ANZ <--
                 if (!prepareWebView()) return response
                 solve(request, response, clearance)
             }
@@ -148,11 +148,19 @@ class CloudflareInterceptor(
         // Because OkHttp's enqueue only handles IOExceptions, wrap the exception so that
         // we don't crash the entire app
         catch (e: CloudflareBypassException) {
-            throw IOException(context.stringResource(MR.strings.information_cloudflare_bypass_failure), e)
+            // ANZ -->
+            throw bypassFailure(e)
+            // ANZ <--
         } catch (e: Exception) {
             throw IOException(e)
         }
     }
+
+    // ANZ -->
+    private fun bypassFailure(cause: CloudflareBypassException): IOException {
+        return IOException(context.stringResource(MR.strings.information_cloudflare_bypass_failure), cause)
+    }
+    // ANZ <--
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun resolveWithWebView(originalRequest: Request, originalClearance: String?) {
@@ -161,6 +169,9 @@ class CloudflareInterceptor(
         val latch = CountDownLatch(1)
 
         var webview: WebView? = null
+        // ANZ -->
+        var challenge: CloudflareChallenge? = null
+        // ANZ <--
         var listenerScriptHandler: ScriptHandler? = null
         val useIsolatedWorld = WebViewFeature.isFeatureSupported(WebViewFeature.JS_INJECTION_IN_FRAME_AND_WORLD)
 
@@ -168,11 +179,6 @@ class CloudflareInterceptor(
         var cloudflareBypassed = false
         var challengeFailed = false
         var isRenderProcessGone = false
-        // ANZ -->
-        val interactiveChallenge = AtomicReference<CloudflareChallenge?>(null)
-        val host = originalRequest.url.host
-        val cancelsBefore = CloudflareChallengeQueue.cancelCount(host)
-        // ANZ <--
 
         val origRequestUrl = originalRequest.url.toString()
         // A WebView can only load a page with GET, and loading the url of another method usually reaches an
@@ -186,62 +192,31 @@ class CloudflareInterceptor(
         val headers = parseHeaders(originalRequest.headers)
 
         executor.execute {
-            // ANZ -->
-            val displayMetrics = context.resources.displayMetrics
-            val webViewContext = ActivityTracker.activeActivity?.get() ?: context
-            webview = createWebView(originalRequest, webViewContext).apply {
-                val width = displayMetrics.widthPixels.coerceAtLeast(1)
-                val height = displayMetrics.heightPixels.coerceAtLeast(1)
-                layoutParams = ViewGroup.LayoutParams(width, height)
-                measure(
-                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-                )
-                layout(0, 0, width, height)
-                onResume()
-                resumeTimers()
-            }
-            // ANZ <--
+            webview = createWebView(originalRequest)
             val createdWebView = webview ?: run {
                 latch.countDown()
                 return@execute
             }
 
-            // ANZ -->
-            fun showInteractiveChallenge(reason: String) {
-                if (interactiveChallenge.get() != null || cloudflareBypassed || challengeFailed || isRenderProcessGone) {
-                    return
-                }
-                if (!showChallengesProvider() || CloudflareChallengeQueue.cancelCount(host) != cancelsBefore) {
-                    logcat(LogPriority.WARN) { "Cloudflare: not showing overlay (reason=$reason, host=$host)" }
-                    latch.countDown()
-                    return
-                }
-                val challenge = CloudflareChallenge(host, createdWebView) {
-                    CloudflareChallengeQueue.recordCancel(host)
-                    latch.countDown()
-                }
-                if (CloudflareChallengeQueue.add(challenge)) {
-                    logcat(LogPriority.INFO) { "Cloudflare: opened interactive overlay (reason=$reason, host=$host)" }
-                    interactiveChallenge.set(challenge)
-                } else {
-                    logcat(LogPriority.WARN) { "Cloudflare: failed to enqueue overlay (no foreground collector, host=$host)" }
-                    latch.countDown()
-                }
-            }
-            // ANZ <--
-
             fun onChallengeEvent(event: String) {
                 when (event) {
                     // ANZ -->
+                    // The challenge cannot be solved non-interactively, leave it to the user or abort.
                     "interactiveBegin" -> {
-                        showInteractiveChallenge("interactiveBegin")
+                        if (challenge != null) return
+                        val host = originalRequest.url.host
+                        val interactive = CloudflareChallenge(host, createdWebView) {
+                            hostCancels.merge(host, 1, Int::plus)
+                            latch.countDown()
+                        }
+                        if (CloudflareChallengeQueue.add(interactive, showChallengesProvider())) {
+                            challenge = interactive
+                        } else {
+                            latch.countDown()
+                        }
                     }
                     // ANZ <--
                     "fail" -> {
-                        // ANZ -->
-                        logcat(LogPriority.WARN) { "Cloudflare: challenge reported fail (host=$host)" }
-                        // ANZ <--
                         challengeFailed = true
                         latch.countDown()
                     }
@@ -249,7 +224,7 @@ class CloudflareInterceptor(
                     else -> {
                         val edges = event.split(',').mapNotNull { it.toIntOrNull() }
                         if (edges.size == 4) {
-                            interactiveChallenge.get()?.widget?.value = Rect(edges[0], edges[1], edges[2], edges[3])
+                            challenge?.widget?.value = Rect(edges[0], edges[1], edges[2], edges[3])
                         }
                     }
                     // ANZ <--
@@ -285,11 +260,6 @@ class CloudflareInterceptor(
 
             createdWebView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    // ANZ -->
-                    logcat(LogPriority.DEBUG) {
-                        "Cloudflare: onPageFinished url=$url title=${view.title} challengeFound=$challengeFound"
-                    }
-                    // ANZ <--
                     if (!challengeFailed && isCleared(originalRequest.url, originalClearance)) {
                         cloudflareBypassed = true
                         latch.countDown()
@@ -311,24 +281,13 @@ class CloudflareInterceptor(
                     errorResponse: WebResourceResponse?,
                 ) {
                     if (request?.isForMainFrame == true) {
-                        // ANZ -->
-                        val statusCode = errorResponse?.statusCode
-                        val cfMitigated = errorResponse?.responseHeaders?.entries?.firstOrNull { (name, _) ->
-                            name.equals("cf-mitigated", ignoreCase = true)
-                        }?.value
-                        logcat(LogPriority.DEBUG) {
-                            "Cloudflare: onReceivedHttpError status=$statusCode cf-mitigated=$cfMitigated url=${request.url}"
-                        }
-                        val isChallenge = (statusCode != null && statusCode in ERROR_CODES) ||
-                            cfMitigated?.trim().equals("challenge", ignoreCase = true)
-                        if (isChallenge) {
+                        if (errorResponse?.responseHeaders["cf-mitigated"] == "challenge") {
                             // Found the Cloudflare challenge page.
                             challengeFound = true
                         } else {
                             // Unlock thread, the challenge wasn't found.
                             latch.countDown()
                         }
-                        // ANZ <--
                     }
                 }
 
@@ -347,17 +306,16 @@ class CloudflareInterceptor(
             createdWebView.loadUrl(challengeUrl, headers)
         }
 
+        latch.awaitFor30Seconds()
         // ANZ -->
-        val resolved = latch.await(30, TimeUnit.SECONDS)
-        if (!resolved && interactiveChallenge.get() != null) {
-            latch.await(3, TimeUnit.MINUTES)
-        }
+        if (challenge != null) latch.await(3, TimeUnit.MINUTES)
         // ANZ <--
 
         executor.execute {
             // ANZ -->
-            interactiveChallenge.getAndSet(null)?.let(CloudflareChallengeQueue::remove)
+            challenge?.let(CloudflareChallengeQueue::remove)
             // ANZ <--
+
             // Only destroy can be called on a WebView whose renderer is gone
             if (!cloudflareBypassed && !isRenderProcessGone && webview?.isOutdated() == true) {
                 // Prompt user to update WebView if it seems too outdated
@@ -399,31 +357,7 @@ private fun HttpUrl.origin(): String {
     return if (port == HttpUrl.defaultPort(scheme)) "$scheme://$host" else "$scheme://$host:$port"
 }
 
-// ANZ -->
-private val ERROR_CODES = listOf(403, 503)
-
-// ANZ <--
 private val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
 private val COOKIE_NAMES = listOf("cf_clearance")
 
 private class CloudflareBypassException : Exception()
-
-// ANZ -->
-object ActivityTracker : android.app.Application.ActivityLifecycleCallbacks {
-    var activeActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
-
-    override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {}
-    override fun onActivityStarted(activity: android.app.Activity) {}
-    override fun onActivityResumed(activity: android.app.Activity) {
-        activeActivity = java.lang.ref.WeakReference(activity)
-    }
-    override fun onActivityPaused(activity: android.app.Activity) {
-        if (activeActivity?.get() == activity) {
-            activeActivity = null
-        }
-    }
-    override fun onActivityStopped(activity: android.app.Activity) {}
-    override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) {}
-    override fun onActivityDestroyed(activity: android.app.Activity) {}
-}
-// ANZ <--

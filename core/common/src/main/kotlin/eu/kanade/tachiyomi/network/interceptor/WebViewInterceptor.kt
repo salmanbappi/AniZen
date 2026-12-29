@@ -98,14 +98,13 @@ abstract class WebViewInterceptor(
         await(30, TimeUnit.SECONDS)
     }
 
-    fun createWebView(request: Request, webViewContext: Context = context): WebView {
+    fun createWebView(request: Request): WebView {
         // ANZ -->
-        return WebView(themedContext(webViewContext)).apply {
+        return WebView(themedContext()).apply {
             // ANZ <--
             setDefaultSettings()
             // ANZ -->
             // Avoid sending empty User-Agent, Chromium WebView will reset to default if empty
-            // Set User-Agent and sync Client Hints metadata
             setUserAgent(request.header("User-Agent") ?: defaultUserAgentProvider())
             // ANZ <--
         }
@@ -113,17 +112,17 @@ abstract class WebViewInterceptor(
 
     // ANZ -->
     // Pages are light or dark by the theme of the context, and the application's is always light
-    private fun themedContext(baseContext: Context): Context {
+    private fun themedContext(): Context {
         val isDark = when (AppCompatDelegate.getDefaultNightMode()) {
             AppCompatDelegate.MODE_NIGHT_YES -> true
             AppCompatDelegate.MODE_NIGHT_NO -> false
             else -> {
-                val nightMode = baseContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
                 nightMode == Configuration.UI_MODE_NIGHT_YES
             }
         }
         val theme = if (isDark) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
-        return ContextThemeWrapper(baseContext, theme)
+        return ContextThemeWrapper(context, theme)
     }
     // ANZ <--
 }
