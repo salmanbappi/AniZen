@@ -332,6 +332,10 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         mpv?.setOptionString("audio-delay", (audioPreferences.audioDelay().get() / 1000.0).toString())
         mpv?.setOptionString("audio-pitch-correction", audioPreferences.enablePitchCorrection().get().toString())
         mpv?.setOptionString("volume-max", (audioPreferences.volumeBoostCap().get() + 100).toString())
+        // ANZ -->
+        // Give AudioTrack extra headroom so GC pauses and proxy cache-fill bursts don't underrun
+        setSafeOptionString("audio-buffer", "0.75")
+        // ANZ <--
     }
 
     private fun setupSubtitlesOptions() {
