@@ -65,7 +65,13 @@ class CloudflareInterceptor(
         // Check if Cloudflare anti-bot is on
         // Checking the cf-mitigated header is the official way to detect a Cloudflare challenge:
         // https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
-        return response.header("cf-mitigated") == "challenge" && response.header("Server") in SERVER_CHECK
+        // ANZ -->
+        val isChallenge = response.header("cf-mitigated")?.trim().equals("challenge", ignoreCase = true)
+        val server = response.header("Server")?.trim()?.lowercase()
+        val isCloudflare = server != null && server in SERVER_CHECK
+        val isErrorCode = response.code in ERROR_CODES
+        return (isChallenge && (isCloudflare || server == null)) || (isErrorCode && isCloudflare)
+        // ANZ <--
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -214,13 +220,21 @@ class CloudflareInterceptor(
                     errorResponse: WebResourceResponse?,
                 ) {
                     if (request?.isForMainFrame == true) {
-                        if (errorResponse?.responseHeaders?.get("cf-mitigated") == "challenge") {
+                        // ANZ -->
+                        val statusCode = errorResponse?.statusCode
+                        val isChallenge = (statusCode != null && statusCode in ERROR_CODES) ||
+                            errorResponse?.responseHeaders?.any { (name, value) ->
+                                name.equals("cf-mitigated", ignoreCase = true) &&
+                                    value.trim().equals("challenge", ignoreCase = true)
+                            } == true
+                        if (isChallenge) {
                             // Found the Cloudflare challenge page.
                             challengeFound = true
                         } else {
                             // Unlock thread, the challenge wasn't found.
                             latch.countDown()
                         }
+                        // ANZ <--
                     }
                 }
 
@@ -280,6 +294,9 @@ private fun HttpUrl.origin(): String {
     return if (port == HttpUrl.defaultPort(scheme)) "$scheme://$host" else "$scheme://$host:$port"
 }
 
+// ANZ -->
+private val ERROR_CODES = listOf(403, 503)
+// ANZ <--
 private val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
 private val COOKIE_NAMES = listOf("cf_clearance")
 
