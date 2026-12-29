@@ -296,6 +296,7 @@ private fun HttpUrl.origin(): String {
 
 // ANZ -->
 private val ERROR_CODES = listOf(403, 503)
+
 // ANZ <--
 private val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
 private val COOKIE_NAMES = listOf("cf_clearance")
