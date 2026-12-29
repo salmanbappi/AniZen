@@ -27,5 +27,9 @@ class NetworkPreferences(
     fun redactSensitiveHeaders(): Preference<Boolean> {
         return preferenceStore.getBoolean("pref_redact_sensitive_headers", true)
     }
+
+    fun showCloudflareChallenges(): Preference<Boolean> {
+        return preferenceStore.getBoolean("show_cloudflare_challenges", true)
+    }
     // ANZ <--
 }

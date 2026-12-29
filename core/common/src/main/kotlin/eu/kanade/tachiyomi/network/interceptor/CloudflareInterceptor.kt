@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.network.interceptor
 
 import android.content.Context
+// ANZ -->
+import android.graphics.Rect
+// ANZ <--
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -8,6 +11,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+// ANZ -->
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+// ANZ <--
 import eu.kanade.tachiyomi.network.AndroidCookieJar
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.system.isOutdated
@@ -25,11 +33,17 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
+// ANZ -->
+import java.util.concurrent.TimeUnit
+// ANZ <--
 
 class CloudflareInterceptor(
     private val context: Context,
     private val cookieManager: AndroidCookieJar,
     private val defaultUserAgentProvider: () -> String,
+    // ANZ -->
+    private val showChallengesProvider: () -> Boolean = { true },
+    // ANZ <--
 ) : WebViewInterceptor(context, defaultUserAgentProvider) {
 
     private val executor = ContextCompat.getMainExecutor(context)
@@ -135,10 +149,19 @@ class CloudflareInterceptor(
         var webview: WebView? = null
         var attachedToWindow = false
         var parentView: android.view.ViewGroup? = null
+        // ANZ -->
+        var widgetScriptHandler: ScriptHandler? = null
+        // ANZ <--
 
         var challengeFound = false
         var cloudflareBypassed = false
         var isWebViewOutdated = false
+        // ANZ -->
+        @Volatile
+        var interactiveChallenge: CloudflareChallenge? = null
+        val host = originalRequest.url.host
+        val cancelsBefore = CloudflareChallengeQueue.cancelCount(host)
+        // ANZ <--
 
         val origRequestUrl = originalRequest.url.toString()
         val headers = parseHeaders(originalRequest.headers)
@@ -166,6 +189,40 @@ class CloudflareInterceptor(
             webview = createdWebView
 
             // ANZ -->
+            val useIsolatedWorld = WebViewFeature.isFeatureSupported(WebViewFeature.JS_INJECTION_IN_FRAME_AND_WORLD)
+            if (useIsolatedWorld) {
+                val url = originalRequest.url
+                val defaultPort = okhttp3.HttpUrl.defaultPort(url.scheme)
+                val origin = if (url.port == defaultPort) {
+                    "${url.scheme}://${url.host}"
+                } else {
+                    "${url.scheme}://${url.host}:${url.port}"
+                }
+                val origins = setOf(origin)
+                // An isolated world keeps the bridge and widget query out of the page's own world
+                // so Cloudflare does not fail the challenge.
+                val world = WebViewCompat.getExecutionWorld(createdWebView, "anizen_cf")
+                WebViewCompat.addWebMessageListener(createdWebView, "anizenCf", origins, world) { _, message, _, isMainFrame, _ ->
+                    if (!isMainFrame) return@addWebMessageListener
+                    val data = message.data ?: return@addWebMessageListener
+                    if (data == "interactiveBegin") {
+                        challengeFound = true
+                        return@addWebMessageListener
+                    }
+                    val edges = data.split(',').mapNotNull { it.toIntOrNull() }
+                    if (edges.size == 4) {
+                        interactiveChallenge?.widget?.value = Rect(edges[0], edges[1], edges[2], edges[3])
+                    }
+                }
+                widgetScriptHandler = WebViewCompat.addJavaScriptOnEvent(
+                    createdWebView,
+                    WIDGET_SCRIPT,
+                    WebViewCompat.INJECTION_EVENT_DOCUMENT_START,
+                    origins,
+                    world,
+                )
+            }
+
             createdWebView.addJavascriptInterface(
                 object {
                     @android.webkit.JavascriptInterface
@@ -268,6 +325,31 @@ class CloudflareInterceptor(
                                 }
                                 delay(500)
                             }
+                        } else if (showChallengesProvider() && !cloudflareBypassed && interactiveChallenge == null) {
+                            // Automated solving failed: hand the WebView to the user in a dialog.
+                            if (CloudflareChallengeQueue.cancelCount(host) != cancelsBefore) {
+                                latch.countDown()
+                                return@launch
+                            }
+                            executor.execute {
+                                if (cloudflareBypassed || interactiveChallenge != null) return@execute
+                                val target = webview ?: return@execute
+                                if (attachedToWindow) {
+                                    try {
+                                        parentView?.removeView(target)
+                                    } catch (_: Exception) {}
+                                    attachedToWindow = false
+                                }
+                                val challenge = CloudflareChallenge(host, target) {
+                                    CloudflareChallengeQueue.recordCancel(host)
+                                    latch.countDown()
+                                }
+                                if (CloudflareChallengeQueue.add(challenge)) {
+                                    interactiveChallenge = challenge
+                                } else {
+                                    latch.countDown()
+                                }
+                            }
                         }
                     }
                     // ANZ <--
@@ -362,11 +444,20 @@ class CloudflareInterceptor(
 
         try {
             latch.awaitFor30Seconds()
+            // ANZ -->
+            if (interactiveChallenge != null) {
+                latch.await(3, TimeUnit.MINUTES)
+            }
+            // ANZ <--
         } finally {
             pollTimer.cancel()
         }
 
         executor.execute {
+            // ANZ -->
+            interactiveChallenge?.let(CloudflareChallengeQueue::remove)
+            widgetScriptHandler?.remove()
+            // ANZ <--
             if (!cloudflareBypassed) {
                 isWebViewOutdated = webview?.isOutdated() == true
             }
@@ -401,6 +492,22 @@ private val COOKIE_NAMES = listOf("cf_clearance")
 
 // ANZ -->
 private const val SOLVE_GRACE_MS = 90_000L // ANZ
+
+// Runs in an isolated world so querying the Turnstile widget does not fail Cloudflare's check.
+private val WIDGET_SCRIPT = """
+    addEventListener("message", ({data}) => {
+        if (data?.source !== "cloudflare-challenge" || data.event !== "interactiveBegin") return;
+        anizenCf.postMessage("interactiveBegin");
+        setInterval(() => {
+            const widget = document.querySelector("input[name=cf-turnstile-response]")?.parentElement;
+            if (!widget) return;
+            widget.scrollIntoView({block: "center"});
+            const {left, top, width, height} = widget.getBoundingClientRect();
+            const rect = [left, top, left + Math.min(width, 300), top + height];
+            anizenCf.postMessage(rect.map(edge => Math.round(edge * devicePixelRatio)).join());
+        }, 200);
+    })
+""".trimIndent()
 // ANZ <--
 
 // Hoisted out of the interceptor body: these previously recompiled on every request.

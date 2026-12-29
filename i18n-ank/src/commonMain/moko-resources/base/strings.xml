@@ -359,4 +359,11 @@
     <string name="player_pref_subtitle_black_bars">Render on black bars</string>
     <string name="player_pref_subtitle_black_bars_summary">Display subtitles on black bars when available</string>
     <string name="player_pref_subtitle_system_fonts">Include system fonts</string>
+
+    <!-- Cloudflare Challenge Dialog -->
+    <string name="pref_show_cloudflare_challenges">Show Cloudflare verification dialog</string>
+    <string name="pref_show_cloudflare_challenges_summary">Prompt with an interactive dialog when automatic verification fails</string>
+    <string name="cloudflare_challenge_title">Verification required</string>
+    <string name="cloudflare_challenge_message">Complete the Cloudflare check for %s</string>
+    <string name="cloudflare_challenge_waiting">Waiting (%1$d): %2$s</string>
 </resources>

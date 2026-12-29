@@ -75,6 +75,7 @@ import com.hippo.unifile.UniFile
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.DynamicTachiyomiTheme
+import eu.kanade.presentation.webview.CloudflareChallengeDialog
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.HttpServer
@@ -512,6 +513,9 @@ class PlayerActivity : BaseActivity() {
                         onBackPress = { backPressed() },
                         // ANZ <--
                     )
+                    // ANZ -->
+                    CloudflareChallengeDialog()
+                    // ANZ <--
                 }
                 // ANZ -->
             }

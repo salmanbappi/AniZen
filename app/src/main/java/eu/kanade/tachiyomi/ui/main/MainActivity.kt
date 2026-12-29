@@ -69,6 +69,7 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.presentation.util.LocalBackPress
+import eu.kanade.presentation.webview.CloudflareChallengeDialog
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -358,6 +359,9 @@ class MainActivity : BaseActivity() {
 
                 CheckForUpdates()
                 ShowOnboarding()
+                // ANZ -->
+                CloudflareChallengeDialog()
+                // ANZ <--
             }
 
             var showChangelog by remember { mutableStateOf(didMigration && !isDebugBuildType) }

@@ -388,6 +388,11 @@ object SettingsAdvancedScreen : SearchableSettings {
                         true
                     },
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = networkPreferences.showCloudflareChallenges(),
+                    title = stringResource(AMR.strings.pref_show_cloudflare_challenges),
+                    subtitle = stringResource(AMR.strings.pref_show_cloudflare_challenges_summary),
+                ),
                 // ANZ <--
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_reset_user_agent_string),

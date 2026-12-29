@@ -42,7 +42,9 @@ sqlite-ktx = { module = "androidx.sqlite:sqlite-ktx", version.ref = "sqlite" }
 sqlite-android = "com.github.requery:sqlite-android:665608662e"
 
 preferencektx = "androidx.preference:preference-ktx:1.2.1"
-webkit = "androidx.webkit:webkit:1.14.0"
+# ANZ -->
+webkit = "androidx.webkit:webkit:1.18.0"
+# ANZ <--
 
 injekt = "com.github.mihonapp:injekt:91edab2317"
 

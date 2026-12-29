@@ -125,7 +125,14 @@ open /* SY <-- */ class NetworkHelper(
         // ANZ <--
 
         builder.addInterceptor(
-            CloudflareInterceptor(context, cookieJar, ::defaultUserAgentProvider),
+            // ANZ -->
+            CloudflareInterceptor(
+                context,
+                cookieJar,
+                ::defaultUserAgentProvider,
+                showChallengesProvider = { preferences.showCloudflareChallenges().get() },
+            ),
+            // ANZ <--
         )
 
         // ANZ -->
