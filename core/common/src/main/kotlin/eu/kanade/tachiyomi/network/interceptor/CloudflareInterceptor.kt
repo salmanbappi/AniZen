@@ -87,7 +87,11 @@ class CloudflareInterceptor(
         // Check if Cloudflare anti-bot is on
         // Checking the cf-mitigated header is the official way to detect a Cloudflare challenge:
         // https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
-        return response.header("cf-mitigated") == "challenge" && response.header("Server") in SERVER_CHECK
+        // ANZ -->
+        val isCloudflare = response.header("Server")?.trim()?.lowercase() in SERVER_CHECK
+        val isChallenge = response.header("cf-mitigated")?.trim().equals("challenge", ignoreCase = true)
+        return (isChallenge || response.code in ERROR_CODES) && isCloudflare
+        // ANZ <--
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -281,13 +285,20 @@ class CloudflareInterceptor(
                     errorResponse: WebResourceResponse?,
                 ) {
                     if (request?.isForMainFrame == true) {
-                        if (errorResponse?.responseHeaders["cf-mitigated"] == "challenge") {
+                        // ANZ -->
+                        val cfMitigated = errorResponse?.responseHeaders?.entries?.firstOrNull { (name, _) ->
+                            name.equals("cf-mitigated", ignoreCase = true)
+                        }?.value
+                        val isChallenge = cfMitigated?.trim().equals("challenge", ignoreCase = true) ||
+                            errorResponse?.statusCode in ERROR_CODES
+                        if (isChallenge) {
                             // Found the Cloudflare challenge page.
                             challengeFound = true
                         } else {
                             // Unlock thread, the challenge wasn't found.
                             latch.countDown()
                         }
+                        // ANZ <--
                     }
                 }
 
@@ -357,6 +368,10 @@ private fun HttpUrl.origin(): String {
     return if (port == HttpUrl.defaultPort(scheme)) "$scheme://$host" else "$scheme://$host:$port"
 }
 
+// ANZ -->
+private val ERROR_CODES = listOf(403, 503)
+
+// ANZ <--
 private val SERVER_CHECK = arrayOf("cloudflare-nginx", "cloudflare")
 private val COOKIE_NAMES = listOf("cf_clearance")
 
