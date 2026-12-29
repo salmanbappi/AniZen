@@ -58,21 +58,27 @@ class CloudflareInterceptor(
     // one WebView instead of each opening their own
     private val hostLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
 
-    // ANZ -->
     private val listenerScript = """
         addEventListener("message", ({data}) => {
-            if (data?.source !== "cloudflare-challenge") return;
-            anizen?.postMessage(data.event);
-            if (data.event === "interactiveBegin") {
-                setInterval(() => {
-                    const widget = document.querySelector("input[name=cf-turnstile-response]")?.parentElement;
-                    if (!widget) return;
-                    widget.scrollIntoView({block: "center"});
-                    const {left, top, width, height} = widget.getBoundingClientRect();
-                    const rect = [left, top, left + Math.min(width, 300), top + height];
-                    anizen?.postMessage(rect.map(edge => Math.round(edge * devicePixelRatio)).join());
-                }, 200);
+            if (data?.source === "cloudflare-challenge") {
+                anizen?.postMessage(data.event);
             }
+        })
+    """.trimIndent()
+
+    // ANZ -->
+    // Only for an isolated world: Cloudflare fails a challenge whose page is queried for the widget from its own world
+    private val widgetScript = """
+        addEventListener("message", ({data}) => {
+            if (data?.source !== "cloudflare-challenge" || data.event !== "interactiveBegin") return;
+            setInterval(() => {
+                const widget = document.querySelector("input[name=cf-turnstile-response]")?.parentElement;
+                if (!widget) return;
+                widget.scrollIntoView({block: "center"});
+                const {left, top, width, height} = widget.getBoundingClientRect();
+                const rect = [left, top, left + Math.min(width, 300), top + height];
+                anizen.postMessage(rect.map(edge => Math.round(edge * devicePixelRatio)).join());
+            }, 200);
         })
     """.trimIndent()
     // ANZ <--
@@ -264,7 +270,9 @@ class CloudflareInterceptor(
                 }
                 listenerScriptHandler = WebViewCompat.addJavaScriptOnEvent(
                     createdWebView,
-                    listenerScript,
+                    // ANZ -->
+                    listenerScript + "\n" + widgetScript,
+                    // ANZ <--
                     WebViewCompat.INJECTION_EVENT_DOCUMENT_START,
                     origins,
                     world,
@@ -385,6 +393,9 @@ class CloudflareInterceptor(
                     listenerScriptHandler?.remove()
                     stopLoading()
                 }
+                // ANZ -->
+                (parent as? ViewGroup)?.removeView(this)
+                // ANZ <--
                 destroy()
             }
         }

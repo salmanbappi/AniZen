@@ -1,10 +1,15 @@
 package eu.kanade.tachiyomi.network.interceptor
 
 import android.content.Context
+// ANZ -->
+import android.content.res.Configuration
 import android.os.Build
+import android.view.ContextThemeWrapper
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
+// ANZ <--
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
@@ -94,7 +99,9 @@ abstract class WebViewInterceptor(
     }
 
     fun createWebView(request: Request, webViewContext: Context = context): WebView {
-        return WebView(webViewContext).apply {
+        // ANZ -->
+        return WebView(themedContext(webViewContext)).apply {
+            // ANZ <--
             setDefaultSettings()
             // ANZ -->
             // Avoid sending empty User-Agent, Chromium WebView will reset to default if empty
@@ -103,6 +110,22 @@ abstract class WebViewInterceptor(
             // ANZ <--
         }
     }
+
+    // ANZ -->
+    // Pages are light or dark by the theme of the context, and the application's is always light
+    private fun themedContext(baseContext: Context): Context {
+        val isDark = when (AppCompatDelegate.getDefaultNightMode()) {
+            AppCompatDelegate.MODE_NIGHT_YES -> true
+            AppCompatDelegate.MODE_NIGHT_NO -> false
+            else -> {
+                val nightMode = baseContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                nightMode == Configuration.UI_MODE_NIGHT_YES
+            }
+        }
+        val theme = if (isDark) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
+        return ContextThemeWrapper(baseContext, theme)
+    }
+    // ANZ <--
 }
 
 // Based on [IsRequestHeaderSafe] in
