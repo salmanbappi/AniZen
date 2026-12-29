@@ -3,6 +3,7 @@ package eu.kanade.presentation.webview
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.Message
+import android.view.ViewGroup
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.WebResourceRequest
@@ -62,11 +63,19 @@ import tachiyomi.presentation.core.i18n.stringResource
 class WebViewWindow(webContent: WebContent, val navigator: WebViewNavigator) { // ANZ
     var state by mutableStateOf(WebViewState(webContent))
     var popupMessage: Message? = null
-        private set
     var webView: WebView? = null
 
     constructor(popupMessage: Message, navigator: WebViewNavigator) : this(WebContent.NavigatorOnly, navigator) {
         this.popupMessage = popupMessage
+    }
+
+    fun destroyWebView() {
+        popupMessage = null
+        val view = webView ?: return
+        webView = null
+        view.stopLoading()
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
     }
 }
 // ANZ <--
@@ -107,7 +116,10 @@ fun WebViewScreenContent(
     var isActive by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
-        onDispose { isActive = false }
+        onDispose {
+            isActive = false
+            windowStack.items.forEach { it.destroyWebView() }
+        }
     }
     // ANZ <--
 
@@ -234,7 +246,9 @@ fun WebViewScreenContent(
             if (windowStack.size == 1) {
                 onNavigateUp()
             } else {
+                val popped = windowStack.lastItemOrNull
                 windowStack.pop()
+                popped?.destroyWebView()
             }
         }
     }
@@ -381,22 +395,22 @@ fun WebViewScreenContent(
                 },
                 onDispose = { webView ->
                     val window = windowStack.items.find { it.webView == webView }
-                    if (window == null) {
-                        webView.destroy()
-                    } else {
+                    if (window != null) {
+                        (webView.parent as? ViewGroup)?.removeView(webView)
                         window.state.content = WebContent.NavigatorOnly
                     }
                 },
                 client = webClient,
                 chromeClient = webChromeClient,
                 factory = { context ->
-                    currentWindow.webView
-                        ?: WebView(context).also { webView ->
-                            currentWindow.webView = webView
-                            currentWindow.popupMessage?.let {
-                                initializePopup(webView, it)
-                            }
+                    currentWindow.webView?.also { webView ->
+                        (webView.parent as? ViewGroup)?.removeView(webView)
+                    } ?: WebView(context).also { webView ->
+                        currentWindow.webView = webView
+                        currentWindow.popupMessage?.let {
+                            initializePopup(webView, it)
                         }
+                    }
                 },
             )
         }
