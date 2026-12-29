@@ -168,20 +168,26 @@ fun WebViewScreenContent(
                 request: WebResourceRequest?,
             ): Boolean {
                 request?.let {
+                    val requestUrl = it.url.toString()
                     // Don't attempt to open blobs as webpages
-                    if (it.url.toString().startsWith("blob:http")) {
+                    if (requestUrl.startsWith("blob:http")) {
                         return false
                     }
 
                     // Ignore intents urls
-                    if (it.url.toString().startsWith("intent://")) {
+                    if (requestUrl.startsWith("intent://")) {
                         return true
                     }
 
-                    // Continue with request, but with custom headers
-                    view?.loadUrl(it.url.toString(), headers)
+                    // ANZ -->
+                    // Avoid re-entrant loadUrl inside shouldOverrideUrlLoading (triggers Chromium SIGTRAP on redirects).
+                    if (it.isForMainFrame && headers.isNotEmpty() && view != null) {
+                        view.post { view.loadUrl(requestUrl, headers) }
+                        return true
+                    }
+                    // ANZ <--
                 }
-                return super.shouldOverrideUrlLoading(view, request)
+                return false
             }
         }
     }
