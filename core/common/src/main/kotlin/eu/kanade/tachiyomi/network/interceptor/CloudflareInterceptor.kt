@@ -304,17 +304,8 @@ class CloudflareInterceptor(
                         if (!challengeFound) {
                             // The first request didn't return the challenge, abort.
                             latch.countDown()
-                        } else {
-                            if (!useIsolatedWorld) {
-                                view.evaluateJavascript(listenerScript, null)
-                            }
-                            // ANZ -->
-                            if (interactiveChallenge.get() == null && fallbackRunnable == null) {
-                                fallbackRunnable = Runnable {
-                                    showInteractiveChallenge("fallback-timeout")
-                                }.also { mainHandler.postDelayed(it, FALLBACK_OVERLAY_DELAY_MS) }
-                            }
-                            // ANZ <--
+                        } else if (!useIsolatedWorld) {
+                            view.evaluateJavascript(listenerScript, null)
                         }
                     }
                 }
@@ -415,7 +406,6 @@ private fun HttpUrl.origin(): String {
 }
 
 // ANZ -->
-private const val FALLBACK_OVERLAY_DELAY_MS = 6_000L
 private val ERROR_CODES = listOf(403, 503)
 
 // ANZ <--

@@ -114,7 +114,9 @@ fun WebView.setDefaultSettings() {
 
     val cookieManager = CookieManager.getInstance()
     cookieManager.setAcceptCookie(true)
-    cookieManager.acceptThirdPartyCookies(this)
+    // ANZ -->
+    cookieManager.setAcceptThirdPartyCookies(this, true)
+    // ANZ <--
 }
 
 private fun WebView.getWebViewMajorVersion(): Int {
@@ -158,25 +160,23 @@ fun WebView.setUserAgent(userAgent: String) { // ANZ
 
     try {
         val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
-        val brandVersionList = metadata.brandVersionList.map { brandVersion ->
-            val brand = when (brandVersion.brand) {
-                WEBVIEW_BRAND -> CHROME_BRAND
-                CHROMIUM_BRAND -> CHROMIUM_BRAND
-                else -> return@map brandVersion
-            }
-
+        // Chrome reduces the user agent to "<major>.0.0.0", but its client hints keep the exact version
+        val hintFullVersion = metadata.fullVersion?.takeIf { it.substringBefore('.') == majorVersion } ?: fullVersion
+        val brandVersionList = chromeBrandVersions(majorVersion.toInt(), hintFullVersion).map { (brand, major, full) ->
             UserAgentMetadata.BrandVersion.Builder()
                 .setBrand(brand)
-                .setMajorVersion(majorVersion)
-                .setFullVersion(fullVersion)
+                .setMajorVersion(major)
+                .setFullVersion(full)
                 .build()
         }
 
         WebSettingsCompat.setUserAgentMetadata(
             settings,
             UserAgentMetadata.Builder(metadata)
+                .setDevice(cleanUa)
+                .setFormFactor(cleanUa)
                 .setBrandVersionList(brandVersionList)
-                .setFullVersion(fullVersion)
+                .setFullVersion(hintFullVersion)
                 .build(),
         )
     } catch (e: Exception) {
@@ -184,8 +184,76 @@ fun WebView.setUserAgent(userAgent: String) { // ANZ
     }
 }
 
-private const val WEBVIEW_BRAND = "Android WebView"
-private const val CHROMIUM_BRAND = "Chromium"
-private const val CHROME_BRAND = "Google Chrome"
+/**
+ * Sets the hints describing the device to those Chrome sends with [userAgent], since the WebView's own always describe
+ * this device. The values follow components/embedder_support/user_agent_utils.cc in Chromium.
+ */
+internal fun UserAgentMetadata.Builder.setDevice(userAgent: String): UserAgentMetadata.Builder {
+    // A tablet's user agent has no "Mobile", and its hints aren't mobile either
+    setMobile("Mobile" in userAgent)
+
+    when {
+        "Windows" in userAgent -> {
+            setPlatform("Windows")
+            setPlatformVersion(WINDOWS_PLATFORM_VERSION)
+            setArchitecture("x86")
+        }
+        "Macintosh" in userAgent -> {
+            setPlatform("macOS")
+            setPlatformVersion(MACOS_PLATFORM_VERSION)
+            setArchitecture("arm")
+        }
+        "X11; Linux" in userAgent -> {
+            setPlatform("Linux")
+            setPlatformVersion("")
+            setArchitecture(if ("aarch64" in userAgent) "arm" else "x86")
+        }
+        else -> return this
+    }
+    return setModel("").setBitness(64)
+}
+
+private fun UserAgentMetadata.Builder.setFormFactor(userAgent: String): UserAgentMetadata.Builder {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA_FORM_FACTORS)) return this
+
+    // Chrome sends "Desktop" for tablets too
+    val isMobile = "Mobile" in userAgent
+    val formFactor = if (isMobile) UserAgentMetadata.FORM_FACTOR_MOBILE else UserAgentMetadata.FORM_FACTOR_DESKTOP
+    return setFormFactors(listOf(formFactor))
+}
+
+/**
+ * The brands Chrome [major] sends, as (brand, major version, full version), in Chrome's order. Chromium derives the
+ * GREASE brand, its version and the order from the major version (`GenerateBrandVersionList` in
+ * components/embedder_support/user_agent_utils.cc), so they can't be the engine's.
+ */
+internal fun chromeBrandVersions(major: Int, fullVersion: String): List<Triple<String, String, String>> {
+    val greaseVersion = GREASED_VERSIONS[major % GREASED_VERSIONS.size]
+    val first = GREASEY_CHARS[major % GREASEY_CHARS.size]
+    val second = GREASEY_CHARS[(major + 1) % GREASEY_CHARS.size]
+    val grease = "Not${first}A${second}Brand"
+    val order = BRAND_ORDERS[major % BRAND_ORDERS.size]
+    val brands = arrayOfNulls<Triple<String, String, String>>(3)
+    brands[order[0]] = Triple(grease, greaseVersion, "$greaseVersion.0.0.0")
+    brands[order[1]] = Triple("Chromium", "$major", fullVersion)
+    brands[order[2]] = Triple("Google Chrome", "$major", fullVersion)
+    return brands.requireNoNulls().toList()
+}
+
+private val GREASEY_CHARS = listOf(" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_")
+private val GREASED_VERSIONS = listOf("8", "99", "24")
+private val BRAND_ORDERS = listOf(
+    intArrayOf(0, 1, 2),
+    intArrayOf(0, 2, 1),
+    intArrayOf(1, 0, 2),
+    intArrayOf(1, 2, 0),
+    intArrayOf(2, 0, 1),
+    intArrayOf(2, 1, 0),
+)
+
+// Chrome's user agent says "Windows NT 10.0" and "Mac OS X 10_15_7" on every version, but its hints have the real one
+private const val WINDOWS_PLATFORM_VERSION = "19.0.0"
+private const val MACOS_PLATFORM_VERSION = "15.5.0"
+
 private val CHROME_VERSION_REGEX = """Chrome/(\d+)(\.[\d.]+)?""".toRegex()
 // ANZ <--
