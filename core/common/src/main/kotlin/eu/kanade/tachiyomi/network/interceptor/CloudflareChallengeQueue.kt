@@ -46,9 +46,20 @@ object CloudflareChallengeQueue {
 class CloudflareChallenge(
     val host: String,
     val webView: WebView,
-    val cancel: () -> Unit,
+    private val cancelAction: () -> Unit,
 ) {
     /** Bounds of the Turnstile widget in [webView] pixels, or null until reported. */
     val widget = MutableStateFlow<Rect?>(null)
+
+    // ANZ -->
+    /**
+     * Cancels the challenge and removes it from the queue right away. Removal used to depend on
+     * the interceptor's cleanup callback, which never runs for a challenge queued after a timeout.
+     */
+    val cancel: () -> Unit = {
+        CloudflareChallengeQueue.remove(this)
+        cancelAction()
+    }
+    // ANZ <--
 }
 // ANZ <--

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.webkit.WebView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -28,12 +29,8 @@ object CloudflareSolver { // ANZ
     private const val POST_CLICK_DELAY = 2000L
     private const val VERIFY_CHECK_DELAY = 1500L
     private const val MAX_VERIFY_CHECKS = 20
-    private val isSolving = java.util.concurrent.atomic.AtomicBoolean(false)
 
     suspend fun solve(webView: WebView): Boolean {
-        if (!isSolving.compareAndSet(false, true)) {
-            return false
-        }
         return try {
             val hasChallenge = detectChallenge(webView)
             if (!hasChallenge) {
@@ -91,10 +88,11 @@ object CloudflareSolver { // ANZ
                 if (solved) return true
             }
             false
+        } catch (e: CancellationException) {
+            // Cancellation is the interceptor taking the challenge away for the interactive fallback.
+            throw e
         } catch (_: Exception) {
             false
-        } finally {
-            isSolving.set(false)
         }
     }
 
