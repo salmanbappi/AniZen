@@ -2,6 +2,9 @@ package eu.kanade.tachiyomi.network.interceptor
 
 import android.annotation.SuppressLint
 import android.content.Context
+// ANZ -->
+import android.graphics.Rect
+// ANZ <--
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -27,6 +30,10 @@ import tachiyomi.i18n.MR
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+// ANZ -->
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+// ANZ <--
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
@@ -47,13 +54,24 @@ class CloudflareInterceptor(
     // one WebView instead of each opening their own
     private val hostLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
 
+    // ANZ -->
     private val listenerScript = """
         addEventListener("message", ({data}) => {
-            if (data?.source === "cloudflare-challenge") {
-                anizen?.postMessage(data.event);
+            if (data?.source !== "cloudflare-challenge") return;
+            anizen?.postMessage(data.event);
+            if (data.event === "interactiveBegin") {
+                setInterval(() => {
+                    const widget = document.querySelector("input[name=cf-turnstile-response]")?.parentElement;
+                    if (!widget) return;
+                    widget.scrollIntoView({block: "center"});
+                    const {left, top, width, height} = widget.getBoundingClientRect();
+                    const rect = [left, top, left + Math.min(width, 300), top + height];
+                    anizen?.postMessage(rect.map(edge => Math.round(edge * devicePixelRatio)).join());
+                }, 200);
             }
         })
     """.trimIndent()
+    // ANZ <--
 
     override fun shouldIntercept(response: Response): Boolean {
         // ANZ -->
@@ -142,6 +160,11 @@ class CloudflareInterceptor(
         var cloudflareBypassed = false
         var challengeFailed = false
         var isRenderProcessGone = false
+        // ANZ -->
+        val interactiveChallenge = AtomicReference<CloudflareChallenge?>(null)
+        val host = originalRequest.url.host
+        val cancelsBefore = CloudflareChallengeQueue.cancelCount(host)
+        // ANZ <--
 
         val origRequestUrl = originalRequest.url.toString()
         // A WebView can only load a page with GET, and loading the url of another method usually reaches an
@@ -163,12 +186,36 @@ class CloudflareInterceptor(
 
             fun onChallengeEvent(event: String) {
                 when (event) {
-                    // The challenge cannot be solved non-interactively, abort.
-                    "interactiveBegin" -> latch.countDown()
+                    // ANZ -->
+                    "interactiveBegin" -> {
+                        if (interactiveChallenge.get() != null) return
+                        if (!showChallengesProvider() || CloudflareChallengeQueue.cancelCount(host) != cancelsBefore) {
+                            latch.countDown()
+                            return
+                        }
+                        val challenge = CloudflareChallenge(host, createdWebView) {
+                            CloudflareChallengeQueue.recordCancel(host)
+                            latch.countDown()
+                        }
+                        if (CloudflareChallengeQueue.add(challenge)) {
+                            interactiveChallenge.set(challenge)
+                        } else {
+                            latch.countDown()
+                        }
+                    }
+                    // ANZ <--
                     "fail" -> {
                         challengeFailed = true
                         latch.countDown()
                     }
+                    // ANZ -->
+                    else -> {
+                        val edges = event.split(',').mapNotNull { it.toIntOrNull() }
+                        if (edges.size == 4) {
+                            interactiveChallenge.get()?.widget?.value = Rect(edges[0], edges[1], edges[2], edges[3])
+                        }
+                    }
+                    // ANZ <--
                 }
             }
 
@@ -253,9 +300,17 @@ class CloudflareInterceptor(
             createdWebView.loadUrl(challengeUrl, headers)
         }
 
-        latch.awaitFor30Seconds()
+        // ANZ -->
+        val resolved = latch.await(30, TimeUnit.SECONDS)
+        if (!resolved && interactiveChallenge.get() != null) {
+            latch.await(3, TimeUnit.MINUTES)
+        }
+        // ANZ <--
 
         executor.execute {
+            // ANZ -->
+            interactiveChallenge.getAndSet(null)?.let(CloudflareChallengeQueue::remove)
+            // ANZ <--
             // Only destroy can be called on a WebView whose renderer is gone
             if (!cloudflareBypassed && !isRenderProcessGone && webview?.isOutdated() == true) {
                 // Prompt user to update WebView if it seems too outdated
