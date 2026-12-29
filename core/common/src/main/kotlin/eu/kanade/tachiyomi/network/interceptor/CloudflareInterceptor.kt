@@ -4,6 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 // ANZ -->
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
 // ANZ <--
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -164,6 +168,8 @@ class CloudflareInterceptor(
         val interactiveChallenge = AtomicReference<CloudflareChallenge?>(null)
         val host = originalRequest.url.host
         val cancelsBefore = CloudflareChallengeQueue.cancelCount(host)
+        val mainHandler = Handler(Looper.getMainLooper())
+        var fallbackRunnable: Runnable? = null
         // ANZ <--
 
         val origRequestUrl = originalRequest.url.toString()
@@ -178,33 +184,63 @@ class CloudflareInterceptor(
         val headers = parseHeaders(originalRequest.headers)
 
         executor.execute {
-            webview = createWebView(originalRequest)
+            // ANZ -->
+            val displayMetrics = context.resources.displayMetrics
+            val webViewContext = ActivityTracker.activeActivity?.get() ?: context
+            webview = createWebView(originalRequest, webViewContext).apply {
+                val width = displayMetrics.widthPixels.coerceAtLeast(1)
+                val height = displayMetrics.heightPixels.coerceAtLeast(1)
+                layoutParams = ViewGroup.LayoutParams(width, height)
+                measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+                )
+                layout(0, 0, width, height)
+                onResume()
+                resumeTimers()
+            }
+            // ANZ <--
             val createdWebView = webview ?: run {
                 latch.countDown()
                 return@execute
             }
 
+            // ANZ -->
+            fun showInteractiveChallenge(reason: String) {
+                if (interactiveChallenge.get() != null || cloudflareBypassed || challengeFailed || isRenderProcessGone) {
+                    return
+                }
+                if (!showChallengesProvider() || CloudflareChallengeQueue.cancelCount(host) != cancelsBefore) {
+                    logcat(LogPriority.WARN) { "Cloudflare: not showing overlay (reason=$reason, host=$host)" }
+                    latch.countDown()
+                    return
+                }
+                val challenge = CloudflareChallenge(host, createdWebView) {
+                    CloudflareChallengeQueue.recordCancel(host)
+                    latch.countDown()
+                }
+                if (CloudflareChallengeQueue.add(challenge)) {
+                    logcat(LogPriority.INFO) { "Cloudflare: opened interactive overlay (reason=$reason, host=$host)" }
+                    interactiveChallenge.set(challenge)
+                } else {
+                    logcat(LogPriority.WARN) { "Cloudflare: failed to enqueue overlay (no foreground collector, host=$host)" }
+                    latch.countDown()
+                }
+            }
+            // ANZ <--
+
             fun onChallengeEvent(event: String) {
                 when (event) {
                     // ANZ -->
                     "interactiveBegin" -> {
-                        if (interactiveChallenge.get() != null) return
-                        if (!showChallengesProvider() || CloudflareChallengeQueue.cancelCount(host) != cancelsBefore) {
-                            latch.countDown()
-                            return
-                        }
-                        val challenge = CloudflareChallenge(host, createdWebView) {
-                            CloudflareChallengeQueue.recordCancel(host)
-                            latch.countDown()
-                        }
-                        if (CloudflareChallengeQueue.add(challenge)) {
-                            interactiveChallenge.set(challenge)
-                        } else {
-                            latch.countDown()
-                        }
+                        fallbackRunnable?.let(mainHandler::removeCallbacks)
+                        showInteractiveChallenge("interactiveBegin")
                     }
                     // ANZ <--
                     "fail" -> {
+                        // ANZ -->
+                        logcat(LogPriority.WARN) { "Cloudflare: challenge reported fail (host=$host)" }
+                        // ANZ <--
                         challengeFailed = true
                         latch.countDown()
                     }
@@ -246,6 +282,11 @@ class CloudflareInterceptor(
 
             createdWebView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
+                    // ANZ -->
+                    logcat(LogPriority.DEBUG) {
+                        "Cloudflare: onPageFinished url=$url title=${view.title} challengeFound=$challengeFound"
+                    }
+                    // ANZ <--
                     if (!challengeFailed && isCleared(originalRequest.url, originalClearance)) {
                         cloudflareBypassed = true
                         latch.countDown()
@@ -255,8 +296,17 @@ class CloudflareInterceptor(
                         if (!challengeFound) {
                             // The first request didn't return the challenge, abort.
                             latch.countDown()
-                        } else if (!useIsolatedWorld) {
-                            view.evaluateJavascript(listenerScript, null)
+                        } else {
+                            if (!useIsolatedWorld) {
+                                view.evaluateJavascript(listenerScript, null)
+                            }
+                            // ANZ -->
+                            if (interactiveChallenge.get() == null && fallbackRunnable == null) {
+                                fallbackRunnable = Runnable {
+                                    showInteractiveChallenge("fallback-timeout")
+                                }.also { mainHandler.postDelayed(it, FALLBACK_OVERLAY_DELAY_MS) }
+                            }
+                            // ANZ <--
                         }
                     }
                 }
@@ -269,11 +319,14 @@ class CloudflareInterceptor(
                     if (request?.isForMainFrame == true) {
                         // ANZ -->
                         val statusCode = errorResponse?.statusCode
+                        val cfMitigated = errorResponse?.responseHeaders?.entries?.firstOrNull { (name, _) ->
+                            name.equals("cf-mitigated", ignoreCase = true)
+                        }?.value
+                        logcat(LogPriority.DEBUG) {
+                            "Cloudflare: onReceivedHttpError status=$statusCode cf-mitigated=$cfMitigated url=${request.url}"
+                        }
                         val isChallenge = (statusCode != null && statusCode in ERROR_CODES) ||
-                            errorResponse?.responseHeaders?.any { (name, value) ->
-                                name.equals("cf-mitigated", ignoreCase = true) &&
-                                    value.trim().equals("challenge", ignoreCase = true)
-                            } == true
+                            cfMitigated?.trim().equals("challenge", ignoreCase = true)
                         if (isChallenge) {
                             // Found the Cloudflare challenge page.
                             challengeFound = true
@@ -309,6 +362,7 @@ class CloudflareInterceptor(
 
         executor.execute {
             // ANZ -->
+            fallbackRunnable?.let(mainHandler::removeCallbacks)
             interactiveChallenge.getAndSet(null)?.let(CloudflareChallengeQueue::remove)
             // ANZ <--
             // Only destroy can be called on a WebView whose renderer is gone
@@ -350,6 +404,7 @@ private fun HttpUrl.origin(): String {
 }
 
 // ANZ -->
+private const val FALLBACK_OVERLAY_DELAY_MS = 6_000L
 private val ERROR_CODES = listOf(403, 503)
 
 // ANZ <--
