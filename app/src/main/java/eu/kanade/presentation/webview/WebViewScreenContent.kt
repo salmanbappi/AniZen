@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import cafe.adriel.voyager.core.stack.mutableStateStackOf
 import com.kevinnzou.web.AccompanistWebChromeClient
 import com.kevinnzou.web.AccompanistWebViewClient
@@ -85,6 +86,9 @@ fun WebViewScreenContent(
     onNavigateUp: () -> Unit,
     initialTitle: String?,
     url: String,
+    // ANZ -->
+    defaultUserAgentProvider: () -> String = { "" },
+    // ANZ <--
     onShare: (String) -> Unit,
     onOpenInBrowser: (String) -> Unit,
     onClearCookies: (String) -> Unit,
@@ -113,6 +117,7 @@ fun WebViewScreenContent(
     var currentUrl by remember { mutableStateOf(url) }
     var showCloudflareHelp by remember { mutableStateOf(false) }
     // ANZ -->
+    val headersHost = remember { url.toUri().host }
     var isActive by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
@@ -180,8 +185,12 @@ fun WebViewScreenContent(
                     }
 
                     // ANZ -->
+                    // Only send source headers to the source itself
+                    if (!it.url.host.equals(headersHost, ignoreCase = true)) {
+                        return false
+                    }
                     // Avoid re-entrant loadUrl inside shouldOverrideUrlLoading (triggers Chromium SIGTRAP on redirects).
-                    if (it.isForMainFrame && headers.isNotEmpty() && view != null) {
+                    if (it.isForMainFrame && headers.isNotEmpty() && view != null && requestUrl != view.url) {
                         view.post { view.loadUrl(requestUrl, headers) }
                         return true
                     }
@@ -395,9 +404,16 @@ fun WebViewScreenContent(
                         WebView.setWebContentsDebuggingEnabled(true)
                     }
 
-                    headers["user-agent"]?.let {
-                        webView.setUserAgent(it)
+                    // ANZ -->
+                    // Header names keep the source's case, e.g. "User-Agent"
+                    val userAgent = headers.entries
+                        .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+                        ?.value
+                        ?: defaultUserAgentProvider()
+                    if (userAgent.isNotBlank()) {
+                        webView.setUserAgent(userAgent)
                     }
+                    // ANZ <--
                 },
                 onDispose = { webView ->
                     val window = windowStack.items.find { it.webView == webView }

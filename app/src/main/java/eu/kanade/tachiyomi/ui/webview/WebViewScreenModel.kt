@@ -52,4 +52,8 @@ class WebViewScreenModel(
             logcat { "Cleared $cleared cookies for: $url" }
         }
     }
+
+    // ANZ -->
+    fun defaultUserAgentProvider(): String = network.defaultUserAgentProvider()
+    // ANZ <--
 }

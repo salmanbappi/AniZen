@@ -75,6 +75,9 @@ class WebViewActivity : BaseActivity() {
                 onNavigateUp = { finish() },
                 initialTitle = intent.extras?.getString(TITLE_KEY),
                 url = url,
+                // ANZ -->
+                defaultUserAgentProvider = network::defaultUserAgentProvider,
+                // ANZ <--
                 headers = headers,
                 onUrlChange = { assistUrl = it },
                 onShare = this::shareWebpage,

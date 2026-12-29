@@ -29,6 +29,9 @@ class WebViewScreen(
             onNavigateUp = { navigator.pop() },
             initialTitle = initialTitle,
             url = url,
+            // ANZ -->
+            defaultUserAgentProvider = screenModel::defaultUserAgentProvider,
+            // ANZ <--
             headers = screenModel.headers,
             onUrlChange = { assistUrl = it },
             onShare = { screenModel.shareWebpage(context, it) },

@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 // ANZ -->
 import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 // ANZ <--
@@ -174,8 +172,6 @@ class CloudflareInterceptor(
         val interactiveChallenge = AtomicReference<CloudflareChallenge?>(null)
         val host = originalRequest.url.host
         val cancelsBefore = CloudflareChallengeQueue.cancelCount(host)
-        val mainHandler = Handler(Looper.getMainLooper())
-        var fallbackRunnable: Runnable? = null
         // ANZ <--
 
         val origRequestUrl = originalRequest.url.toString()
@@ -239,7 +235,6 @@ class CloudflareInterceptor(
                 when (event) {
                     // ANZ -->
                     "interactiveBegin" -> {
-                        fallbackRunnable?.let(mainHandler::removeCallbacks)
                         showInteractiveChallenge("interactiveBegin")
                     }
                     // ANZ <--
@@ -361,7 +356,6 @@ class CloudflareInterceptor(
 
         executor.execute {
             // ANZ -->
-            fallbackRunnable?.let(mainHandler::removeCallbacks)
             interactiveChallenge.getAndSet(null)?.let(CloudflareChallengeQueue::remove)
             // ANZ <--
             // Only destroy can be called on a WebView whose renderer is gone
