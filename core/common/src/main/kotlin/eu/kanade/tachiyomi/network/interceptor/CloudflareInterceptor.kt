@@ -288,16 +288,19 @@ class CloudflareInterceptor(
 
             createdWebView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (!challengeFailed && isCleared(originalRequest.url, originalClearance)) {
-                        // ANZ -->
+                    // ANZ -->
+                    val isInterstitial = url.contains("__cf_chl_") ||
+                        url.contains("__cf_") ||
+                        view.title?.trim().equals("Just a moment...", ignoreCase = true)
+                    if (!challengeFailed && isCleared(originalRequest.url, originalClearance) && !isInterstitial) {
                         NetworkHelper.rememberSolveUa(originalRequest.url.host, view.settings.userAgentString)
                         logcat(LogPriority.DEBUG) {
-                            "Cloudflare: cleared (host=${originalRequest.url.host}, url=$url)"
+                            "Cloudflare: cleared (host=${originalRequest.url.host}, url=$url, title=${view.title})"
                         }
-                        // ANZ <--
                         cloudflareBypassed = true
                         latch.countDown()
                     }
+                    // ANZ <--
 
                     if (url == challengeUrl) {
                         if (!challengeFound) {
