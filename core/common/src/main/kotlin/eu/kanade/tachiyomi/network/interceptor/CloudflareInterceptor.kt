@@ -18,6 +18,9 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import eu.kanade.tachiyomi.network.AndroidCookieJar
+// ANZ -->
+import eu.kanade.tachiyomi.network.NetworkHelper
+// ANZ <--
 import eu.kanade.tachiyomi.util.system.isOutdated
 import eu.kanade.tachiyomi.util.system.toast
 import logcat.LogPriority
@@ -126,12 +129,30 @@ class CloudflareInterceptor(
             }
         }
 
-        return chain.proceed(request)
+        // ANZ -->
+        val retryResponse = chain.proceed(request)
+        if (shouldIntercept(retryResponse)) {
+            logcat(LogPriority.WARN) {
+                "Cloudflare: retry still challenged (host=${request.url.host}, code=${retryResponse.code}, " +
+                    "cf-mitigated=${retryResponse.header("cf-mitigated")})"
+            }
+        }
+        return retryResponse
+        // ANZ <--
     }
 
     override fun intercept(chain: Interceptor.Chain, request: Request, response: Response): Response {
         solve(request, response, clearance(request.url))
-        return chain.proceed(request)
+        // ANZ -->
+        val retryResponse = chain.proceed(request)
+        if (shouldIntercept(retryResponse)) {
+            logcat(LogPriority.WARN) {
+                "Cloudflare: retry still challenged (host=${request.url.host}, code=${retryResponse.code}, " +
+                    "cf-mitigated=${retryResponse.header("cf-mitigated")})"
+            }
+        }
+        return retryResponse
+        // ANZ <--
     }
 
     private fun clearance(url: HttpUrl): String? {
@@ -203,6 +224,9 @@ class CloudflareInterceptor(
             }
 
             fun onChallengeEvent(event: String) {
+                // ANZ -->
+                logcat(LogPriority.DEBUG) { "Cloudflare: event=$event (host=${originalRequest.url.host})" }
+                // ANZ <--
                 when (event) {
                     // ANZ -->
                     // The challenge cannot be solved non-interactively, leave it to the user or abort.
@@ -265,6 +289,12 @@ class CloudflareInterceptor(
             createdWebView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     if (!challengeFailed && isCleared(originalRequest.url, originalClearance)) {
+                        // ANZ -->
+                        NetworkHelper.rememberSolveUa(originalRequest.url.host, view.settings.userAgentString)
+                        logcat(LogPriority.DEBUG) {
+                            "Cloudflare: cleared (host=${originalRequest.url.host}, url=$url)"
+                        }
+                        // ANZ <--
                         cloudflareBypassed = true
                         latch.countDown()
                     }
@@ -291,6 +321,10 @@ class CloudflareInterceptor(
                         }?.value
                         val isChallenge = cfMitigated?.trim().equals("challenge", ignoreCase = true) ||
                             errorResponse?.statusCode in ERROR_CODES
+                        logcat(LogPriority.DEBUG) {
+                            "Cloudflare: onReceivedHttpError status=${errorResponse?.statusCode} " +
+                                "cf-mitigated=$cfMitigated url=${request.url} isChallenge=$isChallenge"
+                        }
                         if (isChallenge) {
                             // Found the Cloudflare challenge page.
                             challengeFound = true
