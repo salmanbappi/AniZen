@@ -78,10 +78,6 @@ private const val SPEED_SNAP_STEP_DIVISOR = 2.0
 private const val SPEED_RELEASE_RAMP_MS = 160L
 private const val LONG_PRESS_MOVE_SLOP_MULTIPLIER = 1.5f
 private const val MIN_DRAG_PIXEL_DELTA = 1f
-private const val SLOW_DRAG_VELOCITY_DP_PER_MS = 0.22f
-private const val DRAG_VELOCITY_EMA_PREV = 0.6f
-private const val DRAG_VELOCITY_EMA_CURR = 0.4f
-private const val DRAG_SETTLE_DELAY_MS = 75L
 // ANZ <--
 
 @Composable
@@ -138,7 +134,6 @@ fun GestureHandler(
 
     // ANZ -->
     var speedUiHideJob by remember { mutableStateOf<Job?>(null) }
-    var speedSettleJob by remember { mutableStateOf<Job?>(null) }
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var originalSpeed by remember { mutableFloatStateOf(1f) }
     var wasPaused by remember { mutableStateOf(false) }
@@ -150,10 +145,9 @@ fun GestureHandler(
         originalSpeed = currentSpeed
         isSpeedLongPress = true
         speedUiHideJob?.cancel()
-        speedSettleJob?.cancel()
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         viewModel.isLongPressing.update { true }
-        viewModel.setSpeed(targetSpeed, ramp = true)
+        viewModel.setSpeed(targetSpeed)
         viewModel.playerUpdate.update {
             PlayerUpdates.DoubleSpeed(
                 speed = targetSpeed,
@@ -167,8 +161,7 @@ fun GestureHandler(
         val wasPausedOriginally = wasPaused
         viewModel.isLongPressing.update { false }
         isSpeedLongPress = false
-        speedSettleJob?.cancel()
-        viewModel.setSpeed(originalSpeed, ramp = animateDown)
+        viewModel.setSpeed(originalSpeed)
         if (wasPausedOriginally) viewModel.pause()
         speedUiHideJob?.cancel()
         if (animateDown) {
@@ -188,7 +181,6 @@ fun GestureHandler(
         onDispose {
             longPressJob?.cancel()
             speedUiHideJob?.cancel()
-            speedSettleJob?.cancel()
             if (viewModel.isLongPressing.value) {
                 viewModel.isLongPressing.update { false }
                 isSpeedLongPress = false
@@ -350,12 +342,9 @@ fun GestureHandler(
 
                         var up: PointerInputChange? = null
                         var lastX = down.position.x
-                        var lastEventTimeMs = down.uptimeMillis
-                        var smoothedVelocityDpPerMs = 0f
                         var unsnappedCurrentSpeed = originalSpeed.toDouble()
                         var hasInitializedDragSpeed = false
                         var currentSnappedSpeed = playerPreferences.playerSpeedLongPress().get()
-                        var lastCommittedSpeed = currentSnappedSpeed
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -389,11 +378,8 @@ fun GestureHandler(
                                             unsnappedCurrentSpeed = activeLongPressSpeed.toDouble()
                                                 .coerceIn(MIN_SPEED.toDouble(), MAX_SPEED.toDouble())
                                             currentSnappedSpeed = activeLongPressSpeed
-                                            lastCommittedSpeed = activeLongPressSpeed
                                             hasInitializedDragSpeed = true
                                             lastX = pointer.position.x
-                                            lastEventTimeMs = pointer.uptimeMillis
-                                            smoothedVelocityDpPerMs = 0f
                                             viewModel.playerUpdate.update {
                                                 PlayerUpdates.DoubleSpeed(currentSnappedSpeed, isDragging = true)
                                             }
@@ -401,16 +387,6 @@ fun GestureHandler(
                                         val diffX = pointer.position.x - lastX
                                         if (abs(diffX) > MIN_DRAG_PIXEL_DELTA) {
                                             val diffDp = diffX / density
-                                            val dtMs = (pointer.uptimeMillis - lastEventTimeMs).coerceAtLeast(1L)
-                                            val instantVelocity = abs(diffDp) / dtMs.toFloat()
-                                            smoothedVelocityDpPerMs = if (smoothedVelocityDpPerMs == 0f) {
-                                                instantVelocity
-                                            } else {
-                                                smoothedVelocityDpPerMs * DRAG_VELOCITY_EMA_PREV +
-                                                    instantVelocity * DRAG_VELOCITY_EMA_CURR
-                                            }
-                                            lastEventTimeMs = pointer.uptimeMillis
-
                                             val nextSpeed = unsnappedCurrentSpeed +
                                                 diffDp * SPEED_GESTURE_SENSITIVITY_DP
                                             unsnappedCurrentSpeed = nextSpeed.coerceIn(
@@ -424,33 +400,9 @@ fun GestureHandler(
                                             if (snappedSpeed != currentSnappedSpeed) {
                                                 currentSnappedSpeed = snappedSpeed
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                viewModel.setSpeed(snappedSpeed)
                                                 viewModel.playerUpdate.update {
                                                     PlayerUpdates.DoubleSpeed(snappedSpeed, isDragging = true)
-                                                }
-                                            }
-                                            if (smoothedVelocityDpPerMs <= SLOW_DRAG_VELOCITY_DP_PER_MS) {
-                                                speedSettleJob?.cancel()
-                                                if (currentSnappedSpeed != lastCommittedSpeed) {
-                                                    lastCommittedSpeed = currentSnappedSpeed
-                                                    viewModel.setSpeed(
-                                                        currentSnappedSpeed,
-                                                        ramp = true,
-                                                        deferHighSpeedMode = true,
-                                                    )
-                                                }
-                                            } else {
-                                                speedSettleJob?.cancel()
-                                                val pendingSpeed = currentSnappedSpeed
-                                                speedSettleJob = scope.launch {
-                                                    delay(DRAG_SETTLE_DELAY_MS)
-                                                    if (isSpeedLongPress && pendingSpeed != lastCommittedSpeed) {
-                                                        lastCommittedSpeed = pendingSpeed
-                                                        viewModel.setSpeed(
-                                                            pendingSpeed,
-                                                            ramp = true,
-                                                            deferHighSpeedMode = true,
-                                                        )
-                                                    }
                                                 }
                                             }
                                             lastX = pointer.position.x
