@@ -73,12 +73,11 @@ import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 // ANZ -->
 private const val MIN_SPEED = 0.5f
 private const val MAX_SPEED = 4.0f
-private const val SPEED_GESTURE_SENSITIVITY_DP = 0.01f
 private const val SPEED_SNAP_STEP_DIVISOR = 2.0
-private const val SPEED_MPV_STEP_DIVISOR = 100.0
+private const val ANIMIRU_SPEED_SCALE_CAP = 2.5
+private const val ANIMIRU_SPEED_DIVISOR = 1000.0
 private const val SPEED_RELEASE_RAMP_MS = 160L
 private const val LONG_PRESS_MOVE_SLOP_MULTIPLIER = 1.5f
-private const val MIN_DRAG_PIXEL_DELTA = 1f
 // ANZ <--
 
 @Composable
@@ -345,8 +344,8 @@ fun GestureHandler(
                         var lastX = down.position.x
                         var unsnappedCurrentSpeed = originalSpeed.toDouble()
                         var hasInitializedDragSpeed = false
+                        var hasShownDragBar = false
                         var currentSnappedSpeed = playerPreferences.playerSpeedLongPress().get()
-                        var lastMpvSpeed = currentSnappedSpeed
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -374,51 +373,42 @@ fun GestureHandler(
                                 pointer.consume()
                                 if (longPressSliding && isSpeedLongPress) {
                                     val dragDistance = abs(pointer.position.x - startPosition.x)
-                                    if (hasInitializedDragSpeed || dragDistance > viewConfiguration.touchSlop) {
-                                        if (!hasInitializedDragSpeed) {
-                                            val activeLongPressSpeed = playerPreferences.playerSpeedLongPress().get()
-                                            unsnappedCurrentSpeed = activeLongPressSpeed.toDouble()
-                                                .coerceIn(MIN_SPEED.toDouble(), MAX_SPEED.toDouble())
-                                            currentSnappedSpeed = activeLongPressSpeed
-                                            lastMpvSpeed = unsnappedCurrentSpeed.toFloat()
-                                            hasInitializedDragSpeed = true
-                                            lastX = pointer.position.x
-                                            viewModel.playerUpdate.update {
-                                                PlayerUpdates.DoubleSpeed(currentSnappedSpeed, isDragging = true)
-                                            }
-                                        }
-                                        val diffX = pointer.position.x - lastX
-                                        if (abs(diffX) > MIN_DRAG_PIXEL_DELTA) {
-                                            val diffDp = diffX / density
-                                            val nextSpeed = unsnappedCurrentSpeed +
-                                                diffDp * SPEED_GESTURE_SENSITIVITY_DP
-                                            unsnappedCurrentSpeed = nextSpeed.coerceIn(
-                                                MIN_SPEED.toDouble(),
-                                                MAX_SPEED.toDouble(),
-                                            )
-                                            val mpvSpeed = (
-                                                round(unsnappedCurrentSpeed * SPEED_MPV_STEP_DIVISOR) /
-                                                    SPEED_MPV_STEP_DIVISOR
-                                                ).toFloat().coerceIn(MIN_SPEED, MAX_SPEED)
-                                            if (mpvSpeed != lastMpvSpeed) {
-                                                lastMpvSpeed = mpvSpeed
-                                                viewModel.setSpeed(mpvSpeed)
-                                            }
-                                            val snappedSpeed = (
-                                                round(unsnappedCurrentSpeed * SPEED_SNAP_STEP_DIVISOR) /
-                                                    SPEED_SNAP_STEP_DIVISOR
-                                                ).toFloat().coerceIn(MIN_SPEED, MAX_SPEED)
-                                            if (snappedSpeed != currentSnappedSpeed) {
-                                                currentSnappedSpeed = snappedSpeed
-                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                viewModel.playerUpdate.update {
-                                                    PlayerUpdates.DoubleSpeed(snappedSpeed, isDragging = true)
-                                                }
-                                            }
-                                            lastX = pointer.position.x
-                                        }
-                                    } else {
+                                    if (!hasInitializedDragSpeed) {
+                                        val activeLongPressSpeed = playerPreferences.playerSpeedLongPress().get()
+                                        unsnappedCurrentSpeed = activeLongPressSpeed.toDouble()
+                                            .coerceIn(MIN_SPEED.toDouble(), MAX_SPEED.toDouble())
+                                        currentSnappedSpeed = activeLongPressSpeed
+                                        hasInitializedDragSpeed = true
                                         lastX = pointer.position.x
+                                    }
+                                    val diffX = pointer.position.x - lastX
+                                    if (diffX != 0f) {
+                                        val speedScale = unsnappedCurrentSpeed.coerceAtMost(ANIMIRU_SPEED_SCALE_CAP)
+                                        unsnappedCurrentSpeed = (
+                                            unsnappedCurrentSpeed +
+                                                diffX * speedScale / ANIMIRU_SPEED_DIVISOR
+                                            ).coerceIn(MIN_SPEED.toDouble(), MAX_SPEED.toDouble())
+                                        viewModel.setSpeed(unsnappedCurrentSpeed.toFloat())
+                                        lastX = pointer.position.x
+                                    }
+                                    if (!hasShownDragBar && dragDistance > viewConfiguration.touchSlop) {
+                                        hasShownDragBar = true
+                                        viewModel.playerUpdate.update {
+                                            PlayerUpdates.DoubleSpeed(currentSnappedSpeed, isDragging = true)
+                                        }
+                                    }
+                                    if (hasShownDragBar) {
+                                        val snappedSpeed = (
+                                            round(unsnappedCurrentSpeed * SPEED_SNAP_STEP_DIVISOR) /
+                                                SPEED_SNAP_STEP_DIVISOR
+                                            ).toFloat().coerceIn(MIN_SPEED, MAX_SPEED)
+                                        if (snappedSpeed != currentSnappedSpeed) {
+                                            currentSnappedSpeed = snappedSpeed
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            viewModel.playerUpdate.update {
+                                                PlayerUpdates.DoubleSpeed(snappedSpeed, isDragging = true)
+                                            }
+                                        }
                                     }
                                 }
                             }

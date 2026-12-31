@@ -436,7 +436,6 @@ class PlayerViewModel @JvmOverloads constructor(
     val session = MpvSessionController(mpv)
     val playbackSpeed: kotlinx.coroutines.flow.StateFlow<Float?> = mpv.propFlow<Float>("speed")
     private val speedChannel = Channel<Float>(Channel.CONFLATED)
-    private var isHighSpeedMode = playerPreferences.playerSpeed().get() > HIGH_SPEED_THRESHOLD
     // ANZ <--
     val readAhead = MutableStateFlow(0f)
     val videoZoom = MutableStateFlow(0f)
@@ -700,45 +699,7 @@ class PlayerViewModel @JvmOverloads constructor(
         viewModelScope.launch(Dispatchers.IO) {
             for (targetSpeed in speedChannel) {
                 session.withSession(Unit) { mpvInst ->
-                    if (targetSpeed > HIGH_SPEED_THRESHOLD) {
-                        if (!isHighSpeedMode) {
-                            isHighSpeedMode = true
-                            if (mpvInst.getPropertyString("hwdec-current") == "no") {
-                                mpvInst.setPropertyString("framedrop", "decoder+vo")
-                            }
-                            if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
-                                mpvInst.setPropertyString(
-                                    "vf",
-                                    buildVFChain(decoderPreferences, bypassCpuDeband = true),
-                                )
-                            }
-                            if (decoderPreferences.smoothMotion().get()) {
-                                mpvInst.setPropertyString("interpolation", "no")
-                                mpvInst.setPropertyString("video-sync", "audio")
-                            }
-                        }
-                        mpvInst.setPropertyDouble("speed", targetSpeed.toDouble())
-                    } else {
-                        mpvInst.setPropertyDouble("speed", targetSpeed.toDouble())
-                        if (isHighSpeedMode) {
-                            isHighSpeedMode = false
-                            mpvInst.setPropertyString("framedrop", "vo")
-                            if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
-                                mpvInst.setPropertyString(
-                                    "vf",
-                                    buildVFChain(decoderPreferences, bypassCpuDeband = false),
-                                )
-                            }
-                            if (decoderPreferences.smoothMotion().get()) {
-                                mpvInst.setPropertyString("video-sync", "display-resample")
-                                mpvInst.setPropertyString(
-                                    "tscale",
-                                    decoderPreferences.interpolationMode().get().value,
-                                )
-                                mpvInst.setPropertyString("interpolation", "yes")
-                            }
-                        }
-                    }
+                    mpvInst.setPropertyDouble("speed", targetSpeed.toDouble())
                 }
             }
         }
