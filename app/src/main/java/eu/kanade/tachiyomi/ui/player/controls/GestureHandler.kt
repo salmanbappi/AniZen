@@ -75,6 +75,7 @@ private const val MIN_SPEED = 0.5f
 private const val MAX_SPEED = 4.0f
 private const val SPEED_GESTURE_SENSITIVITY_DP = 0.01f
 private const val SPEED_SNAP_STEP_DIVISOR = 2.0
+private const val SPEED_MPV_STEP_DIVISOR = 100.0
 private const val SPEED_RELEASE_RAMP_MS = 160L
 private const val LONG_PRESS_MOVE_SLOP_MULTIPLIER = 1.5f
 private const val MIN_DRAG_PIXEL_DELTA = 1f
@@ -345,6 +346,7 @@ fun GestureHandler(
                         var unsnappedCurrentSpeed = originalSpeed.toDouble()
                         var hasInitializedDragSpeed = false
                         var currentSnappedSpeed = playerPreferences.playerSpeedLongPress().get()
+                        var lastMpvSpeed = currentSnappedSpeed
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -378,6 +380,7 @@ fun GestureHandler(
                                             unsnappedCurrentSpeed = activeLongPressSpeed.toDouble()
                                                 .coerceIn(MIN_SPEED.toDouble(), MAX_SPEED.toDouble())
                                             currentSnappedSpeed = activeLongPressSpeed
+                                            lastMpvSpeed = unsnappedCurrentSpeed.toFloat()
                                             hasInitializedDragSpeed = true
                                             lastX = pointer.position.x
                                             viewModel.playerUpdate.update {
@@ -393,6 +396,14 @@ fun GestureHandler(
                                                 MIN_SPEED.toDouble(),
                                                 MAX_SPEED.toDouble(),
                                             )
+                                            val mpvSpeed = (
+                                                round(unsnappedCurrentSpeed * SPEED_MPV_STEP_DIVISOR) /
+                                                    SPEED_MPV_STEP_DIVISOR
+                                                ).toFloat().coerceIn(MIN_SPEED, MAX_SPEED)
+                                            if (mpvSpeed != lastMpvSpeed) {
+                                                lastMpvSpeed = mpvSpeed
+                                                viewModel.setSpeed(mpvSpeed)
+                                            }
                                             val snappedSpeed = (
                                                 round(unsnappedCurrentSpeed * SPEED_SNAP_STEP_DIVISOR) /
                                                     SPEED_SNAP_STEP_DIVISOR
@@ -400,7 +411,6 @@ fun GestureHandler(
                                             if (snappedSpeed != currentSnappedSpeed) {
                                                 currentSnappedSpeed = snappedSpeed
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                viewModel.setSpeed(snappedSpeed)
                                                 viewModel.playerUpdate.update {
                                                     PlayerUpdates.DoubleSpeed(snappedSpeed, isDragging = true)
                                                 }
