@@ -73,9 +73,8 @@ import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 // ANZ -->
 private const val MIN_SPEED = 0.5f
 private const val MAX_SPEED = 4.0f
+private const val SPEED_GESTURE_SENSITIVITY_DP = 0.01f
 private const val SPEED_SNAP_STEP_DIVISOR = 2.0
-private const val ANIMIRU_SPEED_SCALE_CAP = 2.5
-private const val ANIMIRU_SPEED_DIVISOR = 1000.0
 private const val SPEED_RELEASE_RAMP_MS = 160L
 private const val LONG_PRESS_MOVE_SLOP_MULTIPLIER = 1.5f
 // ANZ <--
@@ -383,10 +382,10 @@ fun GestureHandler(
                                     }
                                     val diffX = pointer.position.x - lastX
                                     if (diffX != 0f) {
-                                        val speedScale = unsnappedCurrentSpeed.coerceAtMost(ANIMIRU_SPEED_SCALE_CAP)
+                                        val diffDp = diffX / density
                                         unsnappedCurrentSpeed = (
                                             unsnappedCurrentSpeed +
-                                                diffX * speedScale / ANIMIRU_SPEED_DIVISOR
+                                                diffDp * SPEED_GESTURE_SENSITIVITY_DP
                                             ).coerceIn(MIN_SPEED.toDouble(), MAX_SPEED.toDouble())
                                         viewModel.setSpeed(unsnappedCurrentSpeed.toFloat())
                                         lastX = pointer.position.x
