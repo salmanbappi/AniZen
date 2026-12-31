@@ -127,6 +127,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -164,6 +165,7 @@ import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import tachiyomi.domain.episode.model.Episode as DomainEpisode
 
 class PlayerViewModel @JvmOverloads constructor(
@@ -435,7 +437,7 @@ class PlayerViewModel @JvmOverloads constructor(
     // ANZ -->
     val session = MpvSessionController(mpv)
     val playbackSpeed: kotlinx.coroutines.flow.StateFlow<Float?> = mpv.propFlow<Float>("speed")
-    private val speedChannel = Channel<Float>(Channel.CONFLATED)
+    private val speedChannel = Channel<SpeedCommand>(Channel.CONFLATED)
     private var isHighSpeedMode = playerPreferences.playerSpeed().get() > HIGH_SPEED_THRESHOLD
     // ANZ <--
     val readAhead = MutableStateFlow(0f)
@@ -698,49 +700,7 @@ class PlayerViewModel @JvmOverloads constructor(
         // ANZ -->
         mpv.setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
         viewModelScope.launch(Dispatchers.IO) {
-            for (targetSpeed in speedChannel) {
-                session.withSession(Unit) { mpvInst ->
-                    if (targetSpeed > HIGH_SPEED_THRESHOLD) {
-                        if (!isHighSpeedMode) {
-                            isHighSpeedMode = true
-                            if (mpvInst.getPropertyString("hwdec-current") == "no") {
-                                mpvInst.setPropertyString("framedrop", "decoder+vo")
-                            }
-                            if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
-                                mpvInst.setPropertyString(
-                                    "vf",
-                                    buildVFChain(decoderPreferences, bypassCpuDeband = true),
-                                )
-                            }
-                            if (decoderPreferences.smoothMotion().get()) {
-                                mpvInst.setPropertyString("interpolation", "no")
-                                mpvInst.setPropertyString("video-sync", "audio")
-                            }
-                        }
-                        mpvInst.setPropertyDouble("speed", targetSpeed.toDouble())
-                    } else {
-                        mpvInst.setPropertyDouble("speed", targetSpeed.toDouble())
-                        if (isHighSpeedMode) {
-                            isHighSpeedMode = false
-                            mpvInst.setPropertyString("framedrop", "vo")
-                            if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
-                                mpvInst.setPropertyString(
-                                    "vf",
-                                    buildVFChain(decoderPreferences, bypassCpuDeband = false),
-                                )
-                            }
-                            if (decoderPreferences.smoothMotion().get()) {
-                                mpvInst.setPropertyString("video-sync", "display-resample")
-                                mpvInst.setPropertyString(
-                                    "tscale",
-                                    decoderPreferences.interpolationMode().get().value,
-                                )
-                                mpvInst.setPropertyString("interpolation", "yes")
-                            }
-                        }
-                    }
-                }
-            }
+            runSpeedLoop()
         }
         // ANZ <--
     }
@@ -1442,9 +1402,127 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
-    fun setSpeed(speed: Float) {
+    fun setSpeed(
+        speed: Float,
+        ramp: Boolean = false,
+        deferHighSpeedMode: Boolean = false,
+    ) {
         if (!session.isActive) return
-        speedChannel.trySend(speed)
+        speedChannel.trySend(
+            SpeedCommand(
+                targetSpeed = speed,
+                ramp = ramp,
+                deferHighSpeedMode = deferHighSpeedMode,
+            ),
+        )
+    }
+
+    private suspend fun runSpeedLoop() {
+        var pending: SpeedCommand? = speedChannel.receiveCatching().getOrNull()
+        while (pending != null) {
+            val cmd = pending
+            pending = null
+            if (cmd.ramp) {
+                val next = rampToSpeed(cmd.targetSpeed)
+                if (next != null) {
+                    pending = next
+                    continue
+                }
+            } else {
+                session.withSession(Unit) { mpvInst ->
+                    val targetHighSpeed = cmd.targetSpeed > HIGH_SPEED_THRESHOLD
+                    if (!cmd.deferHighSpeedMode && targetHighSpeed && !isHighSpeedMode) {
+                        applyHighSpeedMode(mpvInst, true)
+                    }
+                    mpvInst.setPropertyDouble("speed", cmd.targetSpeed.toDouble())
+                }
+            }
+
+            val targetHighSpeed = cmd.targetSpeed > HIGH_SPEED_THRESHOLD
+            if (targetHighSpeed != isHighSpeedMode) {
+                if (cmd.deferHighSpeedMode) {
+                    val nextResult = withTimeoutOrNull(HIGH_SPEED_MODE_SETTLE_MS) {
+                        speedChannel.receiveCatching()
+                    }
+                    if (nextResult != null) {
+                        pending = nextResult.getOrNull() ?: break
+                        continue
+                    }
+                }
+                session.withSession(Unit) { mpvInst ->
+                    applyHighSpeedMode(mpvInst, targetHighSpeed)
+                }
+            }
+            pending = speedChannel.receiveCatching().getOrNull()
+        }
+    }
+
+    private suspend fun rampToSpeed(targetSpeed: Float): SpeedCommand? {
+        val startSpeed = session.withSession(targetSpeed) { mpvInst ->
+            mpvInst.getPropertyDouble("speed")?.toFloat() ?: targetSpeed
+        }
+        val delta = targetSpeed - startSpeed
+        if (abs(delta) < SPEED_RAMP_EPSILON) {
+            session.withSession(Unit) { mpvInst ->
+                mpvInst.setPropertyDouble("speed", targetSpeed.toDouble())
+            }
+            return null
+        }
+
+        val durationMs = (SPEED_RAMP_BASE_MS + abs(delta) * SPEED_RAMP_PER_UNIT_MS)
+            .toLong()
+            .coerceIn(SPEED_RAMP_MIN_MS, SPEED_RAMP_MAX_MS)
+        val startTimeMs = SystemClock.uptimeMillis()
+        while (true) {
+            val next = speedChannel.tryReceive().getOrNull()
+            if (next != null) return next
+
+            val elapsedMs = (SystemClock.uptimeMillis() - startTimeMs).toFloat()
+            val progress = (elapsedMs / durationMs).coerceIn(0f, 1f)
+            val inv = 1f - progress
+            val eased = 1f - inv * inv * inv
+            val steppedSpeed = if (progress >= 1f) targetSpeed else startSpeed + delta * eased
+            session.withSession(Unit) { mpvInst ->
+                mpvInst.setPropertyDouble("speed", steppedSpeed.toDouble())
+            }
+            if (progress >= 1f) return null
+            delay(SPEED_RAMP_STEP_MS)
+        }
+    }
+
+    private fun applyHighSpeedMode(mpvInst: MPV, enable: Boolean) {
+        isHighSpeedMode = enable
+        if (enable) {
+            if (mpvInst.getPropertyString("hwdec-current") == "no") {
+                mpvInst.setPropertyString("framedrop", "decoder+vo")
+            }
+            if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
+                mpvInst.setPropertyString(
+                    "vf",
+                    buildVFChain(decoderPreferences, bypassCpuDeband = true),
+                )
+            }
+            if (decoderPreferences.smoothMotion().get()) {
+                mpvInst.setPropertyString("interpolation", "no")
+                mpvInst.setPropertyString("video-sync", "audio")
+            }
+        } else {
+            mpvInst.setPropertyString("framedrop", "vo")
+            if (decoderPreferences.videoDebanding().get() == Debanding.CPU) {
+                mpvInst.setPropertyString(
+                    "vf",
+                    buildVFChain(decoderPreferences, bypassCpuDeband = false),
+                )
+            }
+            if (decoderPreferences.smoothMotion().get()) {
+                mpvInst.setPropertyString("video-sync", "display-resample")
+                mpvInst.setPropertyString(
+                    "tscale",
+                    decoderPreferences.interpolationMode().get().value,
+                )
+                mpvInst.setPropertyString("interpolation", "yes")
+            }
+        }
     }
     // ANZ <--
 
@@ -3767,9 +3845,22 @@ class PlayerViewModel @JvmOverloads constructor(
 }
 
 // ANZ -->
+private data class SpeedCommand(
+    val targetSpeed: Float,
+    val ramp: Boolean,
+    val deferHighSpeedMode: Boolean,
+)
+
 private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
 private const val DOWNLOAD_CHECK_INTERVAL_MS = 10_000L
 private const val MAX_CACHED_THUMBNAIL_TILES = 12
+private const val SPEED_RAMP_STEP_MS = 16L
+private const val SPEED_RAMP_EPSILON = 0.02f
+private const val SPEED_RAMP_BASE_MS = 110f
+private const val SPEED_RAMP_PER_UNIT_MS = 40f
+private const val SPEED_RAMP_MIN_MS = 120L
+private const val SPEED_RAMP_MAX_MS = 250L
+private const val HIGH_SPEED_MODE_SETTLE_MS = 250L
 // ANZ <--
 
 private val FONT_EXTENSION_REGEX = Regex($$""".*\.[ot]tf$""")
