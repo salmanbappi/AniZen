@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -50,8 +51,22 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
         val options = inputData.getBooleanArray(OPTIONS_KEY)?.let { BackupOptions.fromBooleanArray(it) }
             ?: BackupOptions()
 
+        // ANZ -->
+        val includedCategoryIds = if (isAutoBackup) {
+            null
+        } else {
+            inputData.getLongArray(INCLUDED_CATEGORIES_KEY)?.toSet()
+        }
+        // ANZ <--
+
         return try {
-            val location = BackupCreator(context, isAutoBackup).createBackup(uri, options)
+            // ANZ -->
+            val location = BackupCreator(context, isAutoBackup).createBackup(
+                uri = uri,
+                options = options,
+                includedCategoryIds = includedCategoryIds,
+            )
+            // ANZ <--
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)
             }
@@ -113,12 +128,24 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
             }
         }
 
-        fun startNow(context: Context, uri: Uri, options: BackupOptions) {
-            val inputData = workDataOf(
-                IS_AUTO_BACKUP_KEY to false,
-                LOCATION_URI_KEY to uri.toString(),
-                OPTIONS_KEY to options.asBooleanArray(),
-            )
+        // ANZ -->
+        fun startNow(
+            context: Context,
+            uri: Uri,
+            options: BackupOptions,
+            includedCategoryIds: LongArray? = null,
+        ) {
+            val inputData = Data.Builder()
+                .putBoolean(IS_AUTO_BACKUP_KEY, false)
+                .putString(LOCATION_URI_KEY, uri.toString())
+                .putBooleanArray(OPTIONS_KEY, options.asBooleanArray())
+                .apply {
+                    if (includedCategoryIds != null) {
+                        putLongArray(INCLUDED_CATEGORIES_KEY, includedCategoryIds)
+                    }
+                }
+                .build()
+            // ANZ <--
             val request = OneTimeWorkRequestBuilder<BackupCreateJob>()
                 .addTag(TAG_MANUAL)
                 .setInputData(inputData)
@@ -134,3 +161,7 @@ private const val TAG_MANUAL = "$TAG_AUTO:manual"
 private const val IS_AUTO_BACKUP_KEY = "is_auto_backup" // Boolean
 private const val LOCATION_URI_KEY = "location_uri" // String
 private const val OPTIONS_KEY = "options" // BooleanArray
+
+// ANZ -->
+private const val INCLUDED_CATEGORIES_KEY = "included_categories" // LongArray
+// ANZ <--

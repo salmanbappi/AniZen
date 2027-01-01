@@ -30,6 +30,8 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.interactor.GetFavorites
 import tachiyomi.domain.anime.repository.AnimeRepository
 import tachiyomi.domain.backup.service.BackupPreferences
+import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -45,6 +47,9 @@ class BackupCreator(
     private val getFavorites: GetFavorites = Injekt.get(),
     private val backupPreferences: BackupPreferences = Injekt.get(),
     private val animeRepository: AnimeRepository = Injekt.get(),
+    // ANZ -->
+    private val getCategories: GetCategories = Injekt.get(),
+    // ANZ <--
 
     private val categoriesBackupCreator: CategoriesBackupCreator = CategoriesBackupCreator(),
     private val animeBackupCreator: AnimeBackupCreator = AnimeBackupCreator(),
@@ -55,7 +60,13 @@ class BackupCreator(
     private val customButtonBackupCreator: CustomButtonBackupCreator = CustomButtonBackupCreator(),
 ) {
 
-    suspend fun createBackup(uri: Uri, options: BackupOptions): String {
+    // ANZ -->
+    suspend fun createBackup(
+        uri: Uri,
+        options: BackupOptions,
+        includedCategoryIds: Set<Long>? = null,
+    ): String {
+        // ANZ <--
         var file: UniFile? = null
         try {
             file = if (isAutoBackup) {
@@ -83,8 +94,25 @@ class BackupCreator(
             } else {
                 emptyList()
             }
-            val backupAnime = backupAnimes(getFavorites.await() + nonFavoriteAnime, options)
-            val backupCategories = backupAnimeCategories(options)
+            // ANZ -->
+            val effectiveCategoryIds = if (isAutoBackup) null else includedCategoryIds
+            val favorites = getFavorites.await().let { allFavorites ->
+                if (effectiveCategoryIds == null) {
+                    allFavorites
+                } else {
+                    allFavorites.filter { anime ->
+                        val animeCategories = getCategories.await(anime.id)
+                        if (animeCategories.isEmpty()) {
+                            Category.UNCATEGORIZED_ID in effectiveCategoryIds
+                        } else {
+                            animeCategories.any { it.id in effectiveCategoryIds }
+                        }
+                    }
+                }
+            }
+            val backupAnime = backupAnimes(favorites + nonFavoriteAnime, options, effectiveCategoryIds)
+            val backupCategories = backupAnimeCategories(options, effectiveCategoryIds)
+            // ANZ <--
             val backupSources = backupAnimeSources(backupAnime)
             val backupExtensions = backupExtensions(options)
             val backupExtensionRepo = backupAnimeExtensionRepos(options)
@@ -122,14 +150,23 @@ class BackupCreator(
         }
     }
 
-    suspend fun backupAnimes(anime: List<tachiyomi.domain.anime.model.Anime>, options: BackupOptions): List<BackupAnime> {
-        return animeBackupCreator(anime, options)
+    // ANZ -->
+    suspend fun backupAnimes(
+        anime: List<tachiyomi.domain.anime.model.Anime>,
+        options: BackupOptions,
+        includedCategoryIds: Set<Long>? = null,
+    ): List<BackupAnime> {
+        return animeBackupCreator(anime, options, includedCategoryIds)
     }
 
-    suspend fun backupAnimeCategories(options: BackupOptions): List<BackupCategory> {
+    suspend fun backupAnimeCategories(
+        options: BackupOptions,
+        includedCategoryIds: Set<Long>? = null,
+    ): List<BackupCategory> {
         if (!options.categories) return emptyList()
-        return categoriesBackupCreator()
+        return categoriesBackupCreator(includedCategoryIds)
     }
+    // ANZ <--
 
     fun backupAnimeSources(animes: List<BackupAnime>): List<BackupSource> {
         return sourcesBackupCreator(animes)

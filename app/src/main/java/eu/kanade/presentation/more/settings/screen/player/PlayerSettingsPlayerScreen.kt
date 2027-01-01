@@ -145,6 +145,9 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
         val rememberPlayerBrightness = playerPreferences.rememberPlayerBrightness()
         val rememberPlayerVolume = playerPreferences.rememberPlayerVolume()
         val rememberAspectRatio = playerPreferences.rememberAspectRatio()
+        // ANZ -->
+        val delayInSeconds = playerPreferences.delayInSeconds()
+        // ANZ <--
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_controls),
@@ -174,6 +177,13 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                     pref = rememberAspectRatio,
                     title = stringResource(MR.strings.pref_remember_aspect_ratio),
                 ),
+                // ANZ -->
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = delayInSeconds,
+                    title = stringResource(AMR.strings.pref_player_delay_in_seconds),
+                    subtitle = stringResource(AMR.strings.pref_player_delay_in_seconds_summary),
+                ),
+                // ANZ <--
             ),
         )
     }

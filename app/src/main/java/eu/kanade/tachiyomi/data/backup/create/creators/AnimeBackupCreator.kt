@@ -19,13 +19,23 @@ class AnimeBackupCreator(
     private val getHistory: GetHistory = Injekt.get(),
 ) {
 
-    suspend operator fun invoke(animes: List<Anime>, options: BackupOptions): List<BackupAnime> {
+    // ANZ -->
+    suspend operator fun invoke(
+        animes: List<Anime>,
+        options: BackupOptions,
+        includedCategoryIds: Set<Long>? = null,
+    ): List<BackupAnime> {
         return animes.map {
-            backupAnime(it, options)
+            backupAnime(it, options, includedCategoryIds)
         }
     }
 
-    private suspend fun backupAnime(anime: Anime, options: BackupOptions): BackupAnime {
+    private suspend fun backupAnime(
+        anime: Anime,
+        options: BackupOptions,
+        includedCategoryIds: Set<Long>? = null,
+    ): BackupAnime {
+        // ANZ <--
         // Entry for this anime
         val animeObject = anime.toBackupAnime()
 
@@ -44,7 +54,16 @@ class AnimeBackupCreator(
 
         if (options.categories) {
             // Backup categories for this anime
+            // ANZ -->
             val categoriesForAnime = getCategories.await(anime.id)
+                .let { categories ->
+                    if (includedCategoryIds == null) {
+                        categories
+                    } else {
+                        categories.filter { it.id in includedCategoryIds }
+                    }
+                }
+            // ANZ <--
             if (categoriesForAnime.isNotEmpty()) {
                 animeObject.categories = categoriesForAnime.map { it.order }
             }

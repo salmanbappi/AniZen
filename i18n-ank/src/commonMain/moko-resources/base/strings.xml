@@ -366,4 +366,17 @@
     <string name="cloudflare_challenge_title">Verification required</string>
     <string name="cloudflare_challenge_message">Complete the Cloudflare check for %s</string>
     <string name="cloudflare_challenge_waiting">Waiting (%1$d): %2$s</string>
+
+    <!-- Backup -->
+    <string name="backup_select_categories">Select categories to back up</string>
+    <string name="backup_select_categories_summary">Choose which categories and library entries are included in this manual backup. Automatic backups always include all categories.</string>
+
+    <!-- Player gestures & delay -->
+    <string name="pref_category_single_tap">Single tap</string>
+    <string name="pref_gesture_simple_touch">Simple touch</string>
+    <string name="pref_gesture_simple_touch_summary">Single tap to pause or resume playback. Player controls are shown when paused.</string>
+    <string name="pref_player_delay_in_seconds">Show delays in seconds</string>
+    <string name="pref_player_delay_in_seconds_summary">Display and adjust subtitle and audio delays in seconds instead of milliseconds</string>
+    <string name="player_sheets_delay_unit">Unit</string>
+    <string name="player_generic_unit_s">s</string>
 </resources>

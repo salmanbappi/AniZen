@@ -25,6 +25,12 @@ class GesturePreferences(
     fun skipLengthPreference() = preferenceStore.getInt("pref_skip_length_preference", 10)
     fun playerSmoothSeek() = preferenceStore.getBoolean("pref_player_smooth_seek", false)
 
+    // ANZ -->
+    // Single tap
+
+    fun gestureSimpleTouch() = preferenceStore.getBoolean("pref_gesture_simple_touch", false)
+    // ANZ <--
+
     // Double tap
 
     fun leftDoubleTapGesture() = preferenceStore.getEnum("pref_left_double_tap", SingleActionGesture.Seek)

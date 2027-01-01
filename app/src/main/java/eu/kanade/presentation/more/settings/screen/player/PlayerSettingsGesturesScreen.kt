@@ -25,6 +25,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.WheelTextPicker
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -45,6 +46,9 @@ object PlayerSettingsGesturesScreen : SearchableSettings {
         return listOf(
             getSlidersGroup(gesturePreferences = gesturePreferences),
             getSeekingGroup(gesturePreferences = gesturePreferences),
+            // ANZ -->
+            getSingleTapGroup(gesturePreferences = gesturePreferences),
+            // ANZ <--
             getDoubleTapGroup(gesturePreferences = gesturePreferences, playerPreferences = playerPreferences),
             getMediaControlsGroup(gesturePreferences = gesturePreferences),
         )
@@ -133,6 +137,24 @@ object PlayerSettingsGesturesScreen : SearchableSettings {
             ),
         )
     }
+
+    // ANZ -->
+    @Composable
+    private fun getSingleTapGroup(gesturePreferences: GesturePreferences): Preference.PreferenceGroup {
+        val simpleTouch = gesturePreferences.gestureSimpleTouch()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(AMR.strings.pref_category_single_tap),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = simpleTouch,
+                    title = stringResource(AMR.strings.pref_gesture_simple_touch),
+                    subtitle = stringResource(AMR.strings.pref_gesture_simple_touch_summary),
+                ),
+            ),
+        )
+    }
+    // ANZ <--
 
     @Composable
     private fun getDoubleTapGroup(

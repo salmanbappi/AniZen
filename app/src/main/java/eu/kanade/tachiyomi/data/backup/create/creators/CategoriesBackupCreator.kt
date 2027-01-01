@@ -11,9 +11,12 @@ class CategoriesBackupCreator(
     private val getCategories: GetCategories = Injekt.get(),
 ) {
 
-    suspend operator fun invoke(): List<BackupCategory> {
+    // ANZ -->
+    suspend operator fun invoke(includedCategoryIds: Set<Long>? = null): List<BackupCategory> {
         return getCategories.await()
             .filterNot(Category::isSystemCategory)
+            .filter { includedCategoryIds == null || it.id in includedCategoryIds }
             .map(backupCategoryMapper)
     }
+    // ANZ <--
 }

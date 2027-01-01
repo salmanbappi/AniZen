@@ -5,17 +5,33 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.WarningBanner
+import eu.kanade.presentation.more.settings.screen.getCategoriesLabel
+import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
@@ -23,9 +39,16 @@ import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.update
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
+import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ank.AMR
@@ -33,6 +56,7 @@ import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.LazyColumnWithAction
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -45,6 +69,27 @@ class CreateBackupScreen : Screen() {
         val navigator = LocalNavigator.currentOrThrow
         val model = rememberScreenModel { CreateBackupScreenModel() }
         val state by model.state.collectAsState()
+
+        // ANZ -->
+        var showCategoriesDialog by rememberSaveable { mutableStateOf(false) }
+        if (showCategoriesDialog && state.categories.isNotEmpty()) {
+            val currentSelectedIds = state.selectedCategoryIds ?: state.categories.map { it.id }.toSet()
+            TriStateListDialog(
+                title = stringResource(AMR.strings.backup_select_categories),
+                message = stringResource(AMR.strings.backup_select_categories_summary),
+                items = state.categories,
+                initialChecked = state.categories.filter { it.id in currentSelectedIds },
+                initialInversed = emptyList(),
+                itemLabel = { it.visualName },
+                onDismissRequest = { showCategoriesDialog = false },
+                onValueChanged = { newIncluded, _ ->
+                    model.setSelectedCategories(newIncluded.map { it.id }.toSet())
+                    showCategoriesDialog = false
+                },
+                onlyChecked = true,
+            )
+        }
+        // ANZ <--
 
         val chooseBackupDir = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("application/*"),
@@ -73,10 +118,24 @@ class CreateBackupScreen : Screen() {
                 )
             },
         ) { contentPadding ->
+            // ANZ -->
+            val selectedCategoryIds = state.selectedCategoryIds
+            val canCreateBackup = state.options.canCreate() && (
+                selectedCategoryIds == null ||
+                    selectedCategoryIds.isNotEmpty() ||
+                    state.options.appSettings ||
+                    state.options.extensionRepoSettings ||
+                    state.options.customButton ||
+                    state.options.sourceSettings ||
+                    (state.options.libraryEntries && state.options.seenEntries)
+                )
+            // ANZ <--
             LazyColumnWithAction(
                 contentPadding = contentPadding,
                 actionLabel = stringResource(MR.strings.action_create),
-                actionEnabled = state.options.canCreate(),
+                // ANZ -->
+                actionEnabled = canCreateBackup,
+                // ANZ <--
                 onClickAction = {
                     if (!BackupCreateJob.isManualJobRunning(context)) {
                         // ANZ -->
@@ -118,6 +177,37 @@ class CreateBackupScreen : Screen() {
                 item {
                     SectionCard(MR.strings.label_library) {
                         Options(BackupOptions.libraryOptions, state, model)
+                        // ANZ -->
+                        if (state.categories.size > 1 && (state.options.libraryEntries || state.options.categories)) {
+                            val selectedIds = state.selectedCategoryIds ?: state.categories.map { it.id }.toSet()
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = MaterialTheme.padding.extraSmall),
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.small)
+                                    .fillMaxWidth()
+                                    .clickable { showCategoriesDialog = true }
+                                    .padding(
+                                        horizontal = MaterialTheme.padding.small,
+                                        vertical = MaterialTheme.padding.small,
+                                    ),
+                            ) {
+                                Text(
+                                    text = stringResource(AMR.strings.backup_select_categories),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = getCategoriesLabel(
+                                        allCategories = state.categories,
+                                        included = selectedIds.map(Long::toString).toSet(),
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        // ANZ <--
                     }
                 }
 
@@ -155,7 +245,17 @@ class CreateBackupScreen : Screen() {
     }
 }
 
-private class CreateBackupScreenModel : StateScreenModel<CreateBackupScreenModel.State>(State()) {
+// ANZ -->
+private class CreateBackupScreenModel(
+    private val getCategories: GetCategories = Injekt.get(),
+) : StateScreenModel<CreateBackupScreenModel.State>(State()) {
+
+    init {
+        screenModelScope.launchIO {
+            val categories = getCategories.await().toImmutableList()
+            mutableState.update { it.copy(categories = categories) }
+        }
+    }
 
     fun toggle(setter: (BackupOptions, Boolean) -> BackupOptions, enabled: Boolean) {
         mutableState.update {
@@ -165,12 +265,38 @@ private class CreateBackupScreenModel : StateScreenModel<CreateBackupScreenModel
         }
     }
 
+    fun setSelectedCategories(selectedIds: Set<Long>) {
+        mutableState.update { currentState ->
+            val allIds = currentState.categories.map { it.id }.toSet()
+            val normalized = if (allIds.isNotEmpty() && selectedIds.containsAll(allIds)) {
+                null
+            } else {
+                selectedIds.intersect(allIds).toImmutableSet()
+            }
+            currentState.copy(selectedCategoryIds = normalized)
+        }
+    }
+
     fun createBackup(context: Context, uri: Uri) {
-        BackupCreateJob.startNow(context, uri, state.value.options)
+        val currentOptions = state.value.options
+        val includedCategoryIds = if (currentOptions.libraryEntries || currentOptions.categories) {
+            state.value.selectedCategoryIds?.toLongArray()
+        } else {
+            null
+        }
+        BackupCreateJob.startNow(
+            context = context,
+            uri = uri,
+            options = currentOptions,
+            includedCategoryIds = includedCategoryIds,
+        )
     }
 
     @Immutable
     data class State(
         val options: BackupOptions = BackupOptions(),
+        val categories: ImmutableList<Category> = persistentListOf(),
+        val selectedCategoryIds: ImmutableSet<Long>? = null,
     )
 }
+// ANZ <--

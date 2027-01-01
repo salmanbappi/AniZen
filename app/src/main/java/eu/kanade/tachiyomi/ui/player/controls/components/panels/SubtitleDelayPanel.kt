@@ -37,6 +37,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ import eu.kanade.presentation.player.components.OutlinedNumericChooser
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
+import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import kotlinx.coroutines.delay
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -66,8 +68,10 @@ import mihon.icons.materialsymbols.rounded.ArrowDropDown
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ank.AMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState as collectAsStatePref
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.math.round
@@ -236,6 +240,10 @@ fun DelayCard(
             .animateContentSize(),
         colors = panelCardsColors(),
     ) {
+        // ANZ -->
+        val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
+        val delayInSeconds by playerPreferences.delayInSeconds().collectAsStatePref()
+        // ANZ <--
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -246,15 +254,58 @@ fun DelayCard(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
         ) {
             title()
-            OutlinedNumericChooser(
-                label = { Text(stringResource(MR.strings.player_sheets_sub_delay_delay)) },
-                value = delay,
-                onChange = onDelayChange,
-                step = 50,
-                min = Int.MIN_VALUE,
-                max = Int.MAX_VALUE,
-                suffix = { Text(stringResource(MR.strings.player_generic_unit_ms)) },
-            )
+            // ANZ -->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(AMR.strings.player_sheets_delay_unit),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilterChip(
+                    selected = !delayInSeconds,
+                    onClick = { playerPreferences.delayInSeconds().set(false) },
+                    label = { Text(stringResource(MR.strings.player_generic_unit_ms)) },
+                )
+                FilterChip(
+                    selected = delayInSeconds,
+                    onClick = { playerPreferences.delayInSeconds().set(true) },
+                    label = { Text(stringResource(AMR.strings.player_generic_unit_s)) },
+                )
+            }
+            if (delayInSeconds) {
+                OutlinedNumericChooser(
+                    label = { Text(stringResource(MR.strings.player_sheets_sub_delay_delay)) },
+                    value = delay / 1000f,
+                    onChange = { seconds ->
+                        if (seconds.isFinite()) {
+                            onDelayChange(
+                                (seconds.toDouble() * 1000.0)
+                                    .coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble())
+                                    .roundToInt(),
+                            )
+                        }
+                    },
+                    step = 0.1f,
+                    min = Int.MIN_VALUE / 1000f,
+                    max = Int.MAX_VALUE / 1000f,
+                    suffix = { Text(stringResource(AMR.strings.player_generic_unit_s)) },
+                )
+            } else {
+                OutlinedNumericChooser(
+                    label = { Text(stringResource(MR.strings.player_sheets_sub_delay_delay)) },
+                    value = delay,
+                    onChange = onDelayChange,
+                    step = 50,
+                    min = Int.MIN_VALUE,
+                    max = Int.MAX_VALUE,
+                    suffix = { Text(stringResource(MR.strings.player_generic_unit_ms)) },
+                )
+            }
+            // ANZ <--
             Column(
                 modifier = Modifier.animateContentSize(),
             ) { extraSettings() }

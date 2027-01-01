@@ -116,6 +116,9 @@ fun GestureHandler(
     val videoZoomGesture by gesturePreferences.gestureVideoZoom().collectAsStatePref()
     val preciseSeeking by gesturePreferences.playerSmoothSeek().collectAsStatePref()
     val showSeekbar by gesturePreferences.showSeekBar().collectAsStatePref()
+    // ANZ -->
+    val simpleTouch by gesturePreferences.gestureSimpleTouch().collectAsStatePref()
+    // ANZ <--
 
     val longPressAction by gesturePreferences.longPressAction().collectAsStatePref()
     val pausedLongPressAction by gesturePreferences.pausedLongPressAction().collectAsStatePref()
@@ -292,7 +295,9 @@ fun GestureHandler(
                     }
                 }
             }
-            .pointerInput(areControlsLocked, longPressAction, pausedLongPressAction, longPressSliding) {
+            // ANZ -->
+            .pointerInput(areControlsLocked, longPressAction, pausedLongPressAction, longPressSliding, simpleTouch) {
+                // ANZ <--
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
                     val startPosition = down.position
@@ -450,7 +455,30 @@ fun GestureHandler(
                             }
                             if (secondDown == null) {
                                 if (areControlsLocked || (!isDoubleTapSeeking && viewModel.doubleTapSeekAmount.value == 0)) {
-                                    if (controlsShown) viewModel.hideControls() else viewModel.showControls()
+                                    if (!areControlsLocked && simpleTouch) {
+                                        when (viewModel.paused.value) {
+                                            false -> {
+                                                viewModel.pause()
+                                                viewModel.showControls()
+                                            }
+                                            true -> {
+                                                viewModel.unpause()
+                                                if (viewModel.controlsShown.value) {
+                                                    viewModel.hideControls()
+                                                }
+                                            }
+                                            null -> {
+                                                viewModel.pauseUnpause()
+                                                if (viewModel.controlsShown.value) {
+                                                    viewModel.hideControls()
+                                                } else {
+                                                    viewModel.showControls()
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        if (controlsShown) viewModel.hideControls() else viewModel.showControls()
+                                    }
                                 }
                             } else {
                                 if (secondDown.position.x > size.width * 3 / 5) {
