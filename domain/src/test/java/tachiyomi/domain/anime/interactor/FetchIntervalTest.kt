@@ -151,8 +151,13 @@ class FetchIntervalTest {
 
         val update = fetchInterval.toAnimeUpdate(anime, testTime, window)
 
-        // The interval in update should be increased exponentially
-        update.fetchInterval shouldBe 16
+        // ANZ -->
+        // Base fetchInterval stays at the calculated default (7 days); backoff is applied inside calculateNextUpdate.
+        // With timeSinceLatest = 100 and interval = 7, increaseInterval doubles delta to 14 (cycle = 100 / 14 = 7),
+        // so calculateNextUpdate returns latestDate + (7 + 1) * 7 = latestDate + 56 days (testTime - 44 days).
+        update.fetchInterval shouldBe 7
+        update.nextUpdate shouldBe testTime.minusDays(44).toInstant().toEpochMilli()
+        // ANZ <--
     }
 
     private fun episodeWithTime(episode: Episode, duration: Duration): Episode {

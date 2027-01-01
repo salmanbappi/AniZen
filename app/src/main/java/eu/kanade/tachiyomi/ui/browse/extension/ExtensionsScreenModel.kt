@@ -30,12 +30,17 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.concurrent.ConcurrentHashMap
 
 class ExtensionsScreenModel(
     preferences: SourcePreferences = Injekt.get(),
@@ -45,6 +50,10 @@ class ExtensionsScreenModel(
 ) : StateScreenModel<ExtensionsScreenModel.State>(State()) {
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
+    // ANZ -->
+    private val updateSemaphore = Semaphore(MAX_CONCURRENT_UPDATES)
+    private val queuedUpdates = ConcurrentHashMap.newKeySet<String>()
+    // ANZ <--
 
     init {
         val context = Injekt.get<Application>()
@@ -187,13 +196,40 @@ class ExtensionsScreenModel(
 
     fun updateAllExtensions() {
         screenModelScope.launchIO {
-            state.value.items.values.flatten()
+            // ANZ -->
+            val activeDownloads = currentDownloads.value
+            val updates = state.value.items.values.flatten()
                 .map { it.extension }
                 .filterIsInstance<Extension.Installed>()
                 .filter { it.hasUpdate }
-                .forEach(::updateExtension)
+                .distinctBy { it.pkgName }
+                .filter { activeDownloads[it.pkgName]?.isCompleted() != false }
+            if (updates.isEmpty()) return@launchIO
+
+            supervisorScope {
+                updates.forEach { extension ->
+                    launch { updateExtensionWithPermit(extension) }
+                }
+            }
+            // ANZ <--
         }
     }
+
+    // ANZ -->
+    private suspend fun updateExtensionWithPermit(extension: Extension.Installed) {
+        if (!queuedUpdates.add(extension.pkgName)) return
+        try {
+            updateSemaphore.withPermit {
+                if (currentDownloads.value[extension.pkgName]?.isCompleted() == false) {
+                    return@withPermit
+                }
+                extensionManager.updateExtension(extension).collectToInstallUpdate(extension)
+            }
+        } finally {
+            queuedUpdates.remove(extension.pkgName)
+        }
+    }
+    // ANZ <--
 
     fun installExtension(extension: Extension.Available) {
         screenModelScope.launchIO {
@@ -219,11 +255,26 @@ class ExtensionsScreenModel(
         currentDownloads.update { it - extension.pkgName }
     }
 
-    private suspend fun Flow<InstallStep>.collectToInstallUpdate(extension: Extension) =
+    // ANZ -->
+    private suspend fun Flow<InstallStep>.collectToInstallUpdate(extension: Extension) {
+        var lastStep: InstallStep? = null
         this
-            .onEach { installStep -> addDownloadState(extension, installStep) }
-            .onCompletion { removeDownloadState(extension) }
+            .transformWhile { installStep ->
+                emit(installStep)
+                !installStep.isCompleted()
+            }
+            .onEach { installStep ->
+                lastStep = installStep
+                addDownloadState(extension, installStep)
+            }
+            .onCompletion {
+                if (lastStep != InstallStep.Error) {
+                    removeDownloadState(extension)
+                }
+            }
             .collect()
+    }
+    // ANZ <--
 
     fun uninstallExtension(extension: Extension) {
         extensionManager.uninstallExtension(extension)
@@ -264,6 +315,12 @@ class ExtensionsScreenModel(
     ) {
         val isEmpty = items.isEmpty()
     }
+
+    // ANZ -->
+    private companion object {
+        const val MAX_CONCURRENT_UPDATES = 4
+    }
+    // ANZ <--
 }
 
 typealias ItemGroups = ImmutableMap<ExtensionUiModel.Header, ImmutableList<ExtensionUiModel.Item>>

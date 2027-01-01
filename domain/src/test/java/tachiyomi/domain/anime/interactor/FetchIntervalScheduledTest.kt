@@ -2,6 +2,7 @@ package tachiyomi.domain.anime.interactor
 
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.anime.model.Anime
 import tachiyomi.domain.episode.interactor.GetEpisodesByAnimeId
@@ -12,8 +13,10 @@ class FetchIntervalScheduledTest {
     private val getEpisodesByAnimeId = mockk<GetEpisodesByAnimeId>()
     private val fetchInterval = FetchInterval(getEpisodesByAnimeId)
 
+    // ANZ -->
     @Test
-    fun `calculateNextUpdate handles scheduled updates correctly`() {
+    fun `calculateNextUpdate handles scheduled updates correctly`() = runTest {
+        // ANZ <--
         // Monday 10:30 AM
         val dayOfWeek = 1 // Monday
         val hour = 10
@@ -27,7 +30,9 @@ class FetchIntervalScheduledTest {
         // Test time: Sunday 9:00 AM
         val dateTime = ZonedDateTime.parse("2023-10-22T09:00:00Z") // 2023-10-22 is Sunday
 
-        val nextUpdate = fetchInterval.toAnimeUpdate(anime, dateTime, Pair(0, 0))
+        // ANZ -->
+        val nextUpdate = fetchInterval.toAnimeUpdate(anime, dateTime, Pair(0L, 0L))
+        // ANZ <--
 
         val nextUpdateDateTime = ZonedDateTime.ofInstant(
             java.time.Instant.ofEpochMilli(nextUpdate.nextUpdate!!),
@@ -39,8 +44,10 @@ class FetchIntervalScheduledTest {
         nextUpdateDateTime.minute shouldBe 30
     }
 
+    // ANZ -->
     @Test
-    fun `calculateNextUpdate handles late night scheduled updates correctly`() {
+    fun `calculateNextUpdate handles late night scheduled updates correctly`() = runTest {
+        // ANZ <--
         // Sunday 11:45 PM
         val dayOfWeek = 7 // Sunday
         val hour = 23
@@ -53,7 +60,9 @@ class FetchIntervalScheduledTest {
         // Test time: Monday 1:00 AM
         val dateTime = ZonedDateTime.parse("2023-10-23T01:00:00Z") // 2023-10-23 is Monday
 
-        val nextUpdate = fetchInterval.toAnimeUpdate(anime, dateTime, Pair(0, 0))
+        // ANZ -->
+        val nextUpdate = fetchInterval.toAnimeUpdate(anime, dateTime, Pair(0L, 0L))
+        // ANZ <--
 
         val nextUpdateDateTime = ZonedDateTime.ofInstant(
             java.time.Instant.ofEpochMilli(nextUpdate.nextUpdate!!),

@@ -38,6 +38,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
@@ -195,39 +196,38 @@ class BrowseSourceScreenModel(
     /**
      * Flow of Pager flow tied to [State.listing]
      */
-    private val hideInLibraryItems = sourcePreferences.hideInAnimeLibraryItems().get()
-
+    // ANZ -->
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val animePagerFlowFlow = state.map { it.listing }
-        .distinctUntilChanged()
-        .map { listing ->
-            // ANZ -->
-            if (source !is CatalogueSource) {
-                return@map emptyFlow()
-            }
-            Pager(
-                PagingConfig(
-                    pageSize = 20,
-                    prefetchDistance = 5,
-                    initialLoadSize = 40,
-                    enablePlaceholders = false,
-                ),
-            ) {
-                getRemoteAnime.subscribe(sourceId, listing.query ?: "", listing.filters)
-            }.flow.map { pagingData ->
-                // ANZ <--
-                pagingData.map {
-                    val localAnime = networkToLocalAnime.getLocal(it.toDomainAnime(sourceId))
-                    getAnime.subscribe(localAnime.url, localAnime.source)
-                        .filterNotNull()
-                        .distinctUntilChanged()
-                        .stateIn(ioCoroutineScope, SharingStarted.WhileSubscribed(5000), localAnime)
-                }
-                    .filter { !hideInLibraryItems || !it.value.favorite }
-            }.cachedIn(ioCoroutineScope)
-                .cachedIn(screenModelScope)
+    val animePagerFlowFlow = combine(
+        state.map { it.listing }.distinctUntilChanged(),
+        sourcePreferences.hideInAnimeLibraryItems().changes().distinctUntilChanged(),
+    ) { listing, hideInLibraryItems ->
+        if (source !is CatalogueSource) {
+            return@combine emptyFlow()
         }
+        Pager(
+            PagingConfig(
+                pageSize = 20,
+                prefetchDistance = 5,
+                initialLoadSize = 40,
+                enablePlaceholders = false,
+            ),
+        ) {
+            getRemoteAnime.subscribe(sourceId, listing.query ?: "", listing.filters)
+        }.flow.map { pagingData ->
+            pagingData.map {
+                val localAnime = networkToLocalAnime.getLocal(it.toDomainAnime(sourceId))
+                getAnime.subscribe(localAnime.url, localAnime.source)
+                    .filterNotNull()
+                    .distinctUntilChanged()
+                    .stateIn(ioCoroutineScope, SharingStarted.WhileSubscribed(5000), localAnime)
+            }
+                .filter { !hideInLibraryItems || !it.value.favorite }
+        }.cachedIn(ioCoroutineScope)
+            .cachedIn(screenModelScope)
+    }
         .stateIn(screenModelScope, SharingStarted.Lazily, emptyFlow())
+    // ANZ <--
 
     fun getColumnsPreference(orientation: Int): GridCells {
         val isLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE

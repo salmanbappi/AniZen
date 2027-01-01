@@ -99,7 +99,10 @@ sealed class Extension {
     ) : Extension() {
 
         fun isUpdateFor(installed: Installed): Boolean {
-            return versionCode > installed.versionCode || libVersion > installed.libVersion
+            // ANZ -->
+            return versionCode > installed.versionCode ||
+                (versionCode == installed.versionCode && libVersion > installed.libVersion)
+            // ANZ <--
         }
 
         @Immutable

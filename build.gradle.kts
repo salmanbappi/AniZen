@@ -20,7 +20,9 @@ plugins {
 detekt {
     toolVersion = libs.versions.detekt.asProvider().get()
     config.setFrom(file("config/detekt/detekt.yml"))
-    baseline = file("config/detekt/detekt-baseline.xml")
+    // ANZ -->
+    // Removed missing baseline = file("config/detekt/detekt-baseline.xml") (#136)
+    // ANZ <--
     buildUponDefaultConfig = true
     allRules = false
 }
