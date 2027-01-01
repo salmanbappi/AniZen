@@ -101,15 +101,17 @@ class SyncEpisodesWithSource(
             )
             episode = episode.copy(episodeNumber = episodeNumber)
 
+            // ANZ -->
             val dbEpisode = dbEpisodes.find { it.url == episode.url }
-                ?: dbEpisodes.find {
+                ?: removedEpisodes.find {
                     val incomingCleanName = with(EpisodeSanitizer) { episode.name.sanitize(anime.title) }
                     val dbCleanName = with(EpisodeSanitizer) { it.name.sanitize(anime.title) }
                     it.isRecognizedNumber &&
                         it.episodeNumber == episode.episodeNumber &&
                         it.scanlator == episode.scanlator &&
                         incomingCleanName == dbCleanName
-                }
+                }?.also { removedEpisodes.remove(it) }
+            // ANZ <--
 
             if (dbEpisode == null) {
                 val toAddEpisode = if (episode.dateUpload == 0L) {

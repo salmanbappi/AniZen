@@ -194,6 +194,21 @@ class ScheduleDataRefreshWorker(
                 val nowEpoch = System.currentTimeMillis() / 1000L
                 val upcomingEntries = entries.filter { it.airingAt >= nowEpoch }
 
+                // ANZ -->
+                // Pre-index upcoming entries by normalized title key to avoid O(library * schedule)
+                // scans and LRU cache thrashing on large libraries or schedules.
+                val entriesByKey = HashMap<String, AiringScheduleEntry>()
+                for (entry in upcomingEntries) {
+                    val keys = mihon.feature.airingschedule.util.ScheduleTitleMatcher.candidateTitlesFromEntry(entry)
+                        .flatMap { mihon.feature.airingschedule.util.ScheduleTitleMatcher.normalizedKeys(it) }
+                    for (key in keys) {
+                        entriesByKey.merge(key, entry) { existing, candidate ->
+                            if (candidate.airingAt < existing.airingAt) candidate else existing
+                        }
+                    }
+                }
+                // ANZ <--
+
                 val updates = mutableListOf<tachiyomi.domain.anime.model.AnimeUpdate>()
                 for (item in libraryAnime) {
                     val animeTitle = item.anime.title
@@ -209,14 +224,15 @@ class ScheduleDataRefreshWorker(
                         continue
                     }
 
-                    val matchedEntry = upcomingEntries
-                        .filter { entry ->
-                            mihon.feature.airingschedule.util.ScheduleTitleMatcher.matchesAny(
-                                animeTitle,
-                                mihon.feature.airingschedule.util.ScheduleTitleMatcher.candidateTitlesFromEntry(entry),
-                            )
-                        }
-                        .minByOrNull { it.airingAt }
+                    // ANZ -->
+                    val matchedEntry = if (entriesByKey.isEmpty()) {
+                        null
+                    } else {
+                        mihon.feature.airingschedule.util.ScheduleTitleMatcher.normalizedKeys(animeTitle)
+                            .mapNotNull { entriesByKey[it] }
+                            .minByOrNull { it.airingAt }
+                    }
+                    // ANZ <--
 
                     if (matchedEntry != null) {
                         val nextUpdateMillis = matchedEntry.airingAt * 1000L

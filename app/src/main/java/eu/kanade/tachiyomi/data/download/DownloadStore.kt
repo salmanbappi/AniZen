@@ -5,7 +5,6 @@ import android.os.Looper
 import androidx.core.content.edit
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.online.HttpSource
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -181,8 +180,8 @@ class DownloadStore(
     /**
      * Returns the list of downloads to restore. It should be called in a background thread.
      */
-    fun restore(): List<Download> {
-        // ANZ -->
+    // ANZ -->
+    suspend fun restore(): List<Download> {
         val rawEntries = preferences.all.entries.toList()
         val staleKeys = mutableListOf<String>()
         val objs = rawEntries
@@ -203,8 +202,10 @@ class DownloadStore(
         if (objs.isNotEmpty()) {
             val cachedAnime = mutableMapOf<Long, Anime?>()
             for ((key, obj) in objs) {
-                val anime = cachedAnime.getOrPut(obj.animeId) {
-                    runBlocking { getAnime.await(obj.animeId) }
+                val anime = if (cachedAnime.containsKey(obj.animeId)) {
+                    cachedAnime[obj.animeId]
+                } else {
+                    getAnime.await(obj.animeId).also { cachedAnime[obj.animeId] = it }
                 }
                 if (anime == null) {
                     staleKeys.add(key)
@@ -215,7 +216,7 @@ class DownloadStore(
                     staleKeys.add(key)
                     continue
                 }
-                val episode = runBlocking { getEpisode.await(obj.episodeId) }
+                val episode = getEpisode.await(obj.episodeId)
                 if (episode == null) {
                     staleKeys.add(key)
                     continue

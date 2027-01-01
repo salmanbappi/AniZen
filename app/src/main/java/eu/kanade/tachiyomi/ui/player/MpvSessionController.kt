@@ -159,8 +159,11 @@ class MpvSessionController(
             // in-flight decoder/render frame. Audio (`aid`) and subtitle (`sid`) stay untouched.
             if (isExiting) {
                 runCatching { mpv.setPropertyBoolean("pause", true) }
-            } else {
-                val currentVid = runCatching { mpv.getPropertyString("vid") }.getOrNull()
+            }
+            // Always save `vid` even when `isExiting` is true: PlayerActivity.onPause() sets
+            // `isExiting = true` on every background transition, not only when finishing.
+            val currentVid = runCatching { mpv.getPropertyString("vid") }.getOrNull()
+            if (!currentVid.isNullOrBlank() && currentVid != "no") {
                 synchronized(surfaceStateLock) {
                     savedVid = currentVid
                 }

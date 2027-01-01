@@ -18,6 +18,7 @@ import tachiyomi.domain.episode.model.Episode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
+import tachiyomi.source.localanime.io.Archive
 import tachiyomi.source.localanime.io.LocalAnimeSourceFileSystem
 import tachiyomi.source.localanime.isLocal
 import uy.kohesive.injekt.Injekt
@@ -135,7 +136,7 @@ class DownloadProvider(
     ): UniFile? {
         val animeDir = findAnimeDir(animeTitle, source)
         if (source.isLocal()) {
-            return animeDir?.listFiles().orEmpty().find { it.nameWithoutExtension == episodeName }
+            return findLocalEpisodeFile(animeDir, episodeName, episodeUrl) // ANZ
         }
         // ANZ -->
         val exact = getCandidateEpisodeNames(episodeName, episodeScanlator, episodeUrl) // ANZ
@@ -155,6 +156,28 @@ class DownloadProvider(
         return null
     }
 
+    // ANZ -->
+    private fun findLocalEpisodeFile(
+        animeDir: UniFile?,
+        episodeName: String,
+        episodeUrl: String?,
+    ): UniFile? {
+        val allFiles = animeDir?.listFiles().orEmpty()
+        val filenameFromUrl = episodeUrl
+            ?.substringAfter('/', missingDelimiterValue = "")
+            ?.takeIf { it.isNotEmpty() }
+        if (filenameFromUrl != null) {
+            return allFiles.firstOrNull { file ->
+                file.name == filenameFromUrl && file.isFile && Archive.isSupported(file)
+            }
+        }
+        if (episodeName.isBlank()) return null
+        return allFiles.firstOrNull { file ->
+            file.isFile && Archive.isSupported(file) && file.nameWithoutExtension == episodeName
+        }
+    }
+    // ANZ <--
+
     /**
      * Returns a list of downloaded directories for the episodes that exist.
      *
@@ -170,12 +193,21 @@ class DownloadProvider(
 
         if (source.isLocal()) {
             return animeDir to episodes.mapNotNull { episode ->
-                // Try finding by URL filename first
-                val filenameFromUrl = episode.url.split('/', limit = 2).lastOrNull()
-                val fileByUrl = filenameFromUrl?.let { filesByName[it] }
-
-                // Fallback to finding by name without extension
-                fileByUrl ?: allFiles.find { it.nameWithoutExtension == episode.name }
+                // ANZ -->
+                // Try finding by URL filename first; only fall back to name when the URL has no filename.
+                val filenameFromUrl = episode.url
+                    .substringAfter('/', missingDelimiterValue = "")
+                    .takeIf { it.isNotEmpty() }
+                if (filenameFromUrl != null) {
+                    filesByName[filenameFromUrl]?.takeIf { it.isFile && Archive.isSupported(it) }
+                } else {
+                    episode.name.takeIf { it.isNotBlank() }?.let { epName ->
+                        allFiles.find {
+                            it.isFile && Archive.isSupported(it) && it.nameWithoutExtension == epName
+                        }
+                    }
+                }
+                // ANZ <--
             }
         }
         return animeDir to episodes.mapNotNull { episode ->

@@ -12,31 +12,33 @@ class KitsuInterceptor(private val kitsu: Kitsu) : Interceptor {
 
     private val json: Json by injectLazy()
 
+    // ANZ -->
+    private val refreshLock = Any()
+    private val authLock = Any()
+    private var authGeneration: Long = 0L
+
     /**
      * OAuth object used for authenticated requests.
      */
+    @Volatile
     private var oauth: KitsuOAuth? = kitsu.restoreToken()
+    // ANZ <--
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
 
-        val currAuth = oauth ?: throw Exception("Not authenticated with Kitsu")
-
-        val refreshToken = currAuth.refreshToken!!
+        // ANZ -->
+        var currAuth = oauth ?: throw Exception("Not authenticated with Kitsu")
 
         // Refresh access token if expired.
         if (currAuth.isExpired()) {
-            val response = chain.proceed(KitsuApi.refreshTokenRequest(refreshToken))
-            if (response.isSuccessful) {
-                newAuth(json.decodeFromString(response.body.string()))
-            } else {
-                response.close()
-            }
+            currAuth = refreshToken(chain)
         }
 
         // Add the authorization header to the original request.
         val authRequest = originalRequest.newBuilder()
-            .addHeader("Authorization", "Bearer ${oauth!!.accessToken}")
+            .addHeader("Authorization", "Bearer ${currAuth.accessToken}")
+            // ANZ <--
             .header("User-Agent", "AniZen v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})")
             .header("Accept", "application/vnd.api+json")
             .header("Content-Type", "application/vnd.api+json")
@@ -45,8 +47,39 @@ class KitsuInterceptor(private val kitsu: Kitsu) : Interceptor {
         return chain.proceed(authRequest)
     }
 
+    // ANZ -->
+    private fun refreshToken(chain: Interceptor.Chain): KitsuOAuth = synchronized(refreshLock) {
+        val (latest, generation) = synchronized(authLock) {
+            val current = oauth ?: throw Exception("Not authenticated with Kitsu")
+            current to authGeneration
+        }
+        if (!latest.isExpired()) return@synchronized latest
+
+        val refreshToken = latest.refreshToken ?: return@synchronized latest
+        val refreshed = chain.proceed(KitsuApi.refreshTokenRequest(refreshToken)).use { response ->
+            if (response.isSuccessful) {
+                json.decodeFromString<KitsuOAuth>(response.body.string())
+            } else {
+                null
+            }
+        }
+        synchronized(authLock) {
+            if (refreshed != null && authGeneration == generation) {
+                this.oauth = refreshed
+                kitsu.saveToken(refreshed)
+            }
+            oauth ?: throw Exception("Not authenticated with Kitsu")
+        }
+    }
+    // ANZ <--
+
     fun newAuth(oauth: KitsuOAuth?) {
-        this.oauth = oauth
-        kitsu.saveToken(oauth)
+        // ANZ -->
+        synchronized(authLock) {
+            authGeneration++
+            this.oauth = oauth
+            kitsu.saveToken(oauth)
+        }
+        // ANZ <--
     }
 }

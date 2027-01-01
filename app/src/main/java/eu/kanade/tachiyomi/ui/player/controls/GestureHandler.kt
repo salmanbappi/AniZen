@@ -52,6 +52,7 @@ import eu.kanade.tachiyomi.ui.player.PausedLongPressAction
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.Sheets
+import eu.kanade.tachiyomi.ui.player.SingleActionGesture
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -96,7 +97,6 @@ fun GestureHandler(
     val areControlsLocked by viewModel.areControlsLocked.collectAsState()
     val seekAmount by viewModel.doubleTapSeekAmount.collectAsState()
     val seekText by viewModel.seekText.collectAsState()
-    val isSeekingForwards by viewModel.isSeekingForwards.collectAsState()
     var isDoubleTapSeeking by remember { mutableStateOf(false) }
 
     LaunchedEffect(seekAmount, seekText) {
@@ -188,6 +188,28 @@ fun GestureHandler(
                 viewModel.playerUpdate.update { PlayerUpdates.None }
             }
         }
+    }
+    // ANZ <--
+
+    // ANZ -->
+    fun handleSideDoubleTap(isRight: Boolean, onlySeek: Boolean = false) {
+        val action = if (isRight) {
+            gesturePreferences.rightDoubleTapGesture().get()
+        } else {
+            gesturePreferences.leftDoubleTapGesture().get()
+        }
+        val isSeekAction = action == SingleActionGesture.Seek
+        if (onlySeek && !isSeekAction) return
+        if (isSeekAction && viewModel.isSeekingForwards.value != isRight) {
+            viewModel.updateSeekAmount(0)
+        }
+        if (isRight) {
+            viewModel.handleRightDoubleTap()
+        } else {
+            viewModel.handleLeftDoubleTap()
+        }
+        isDoubleTapSeeking = isSeekAction &&
+            (viewModel.doubleTapSeekAmount.value != 0 || viewModel.seekText.value != null)
     }
     // ANZ <--
 
@@ -289,11 +311,13 @@ fun GestureHandler(
                     // Hyper-Lane Cumulative Seek
                     if (!areControlsLocked && isDoubleTapSeeking) {
                         if (down.position.x > size.width * 3 / 5) {
-                            if (!isSeekingForwards) viewModel.updateSeekAmount(0)
-                            viewModel.handleRightDoubleTap()
+                            // ANZ -->
+                            handleSideDoubleTap(isRight = true, onlySeek = true)
+                            // ANZ <--
                         } else if (down.position.x < size.width * 2 / 5) {
-                            if (isSeekingForwards) viewModel.updateSeekAmount(0)
-                            viewModel.handleLeftDoubleTap()
+                            // ANZ -->
+                            handleSideDoubleTap(isRight = false, onlySeek = true)
+                            // ANZ <--
                         } else {
                             viewModel.handleCenterDoubleTap()
                         }
@@ -430,13 +454,13 @@ fun GestureHandler(
                                 }
                             } else {
                                 if (secondDown.position.x > size.width * 3 / 5) {
-                                    if (!isSeekingForwards) viewModel.updateSeekAmount(0)
-                                    viewModel.handleRightDoubleTap()
-                                    isDoubleTapSeeking = true
+                                    // ANZ -->
+                                    handleSideDoubleTap(isRight = true)
+                                    // ANZ <--
                                 } else if (secondDown.position.x < size.width * 2 / 5) {
-                                    if (isSeekingForwards) viewModel.updateSeekAmount(0)
-                                    viewModel.handleLeftDoubleTap()
-                                    isDoubleTapSeeking = true
+                                    // ANZ -->
+                                    handleSideDoubleTap(isRight = false)
+                                    // ANZ <--
                                 } else {
                                     viewModel.handleCenterDoubleTap()
                                 }

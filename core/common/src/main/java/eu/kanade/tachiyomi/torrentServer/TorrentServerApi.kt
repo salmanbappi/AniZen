@@ -27,7 +27,9 @@ object TorrentServerApi {
     @Suppress("TooGenericExceptionCaught")
     fun echo(): String {
         return try {
-            network.client.newCall(GET("$hostUrl/echo")).execute().body.string()
+            // ANZ -->
+            network.client.newCall(GET("$hostUrl/echo")).execute().use { it.body.string() }
+            // ANZ <--
         } catch (e: Exception) {
             logcat(LogPriority.DEBUG) { e.toString() }
             ""
@@ -37,7 +39,9 @@ object TorrentServerApi {
     @Suppress("TooGenericExceptionCaught")
     fun shutdown(): String {
         return try {
-            network.client.newCall(GET("$hostUrl/shutdown")).execute().body.string()
+            // ANZ -->
+            network.client.newCall(GET("$hostUrl/shutdown")).execute().use { it.body.string() }
+            // ANZ <--
         } catch (e: Exception) {
             logcat(LogPriority.DEBUG) { e.toString() }
             ""
@@ -61,36 +65,44 @@ object TorrentServerApi {
                 data = data,
                 saveToDb = save,
             ).toString()
-        val resp =
-            client.newCall(
-                POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
-            ).execute()
-        return Json.decodeFromString(Torrent.serializer(), resp.body.string())
+        // ANZ -->
+        return client.newCall(
+            POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
+        ).execute().use { resp ->
+            Json.decodeFromString(Torrent.serializer(), resp.body.string())
+        }
+        // ANZ <--
     }
 
     fun getTorrent(hash: String): Torrent {
         val req = TorrentRequest("get", hash).toString()
-        val resp =
-            client.newCall(
-                POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
-            ).execute()
-        return Json.decodeFromString(Torrent.serializer(), resp.body.string())
+        // ANZ -->
+        return client.newCall(
+            POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
+        ).execute().use { resp ->
+            Json.decodeFromString(Torrent.serializer(), resp.body.string())
+        }
+        // ANZ <--
     }
 
     fun remTorrent(hash: String) {
         val req = TorrentRequest("rem", hash).toString()
+        // ANZ -->
         client.newCall(
             POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
-        ).execute()
+        ).execute().use {}
+        // ANZ <--
     }
 
     fun listTorrent(): List<Torrent> {
         val req = TorrentRequest("list").toString()
-        val resp =
-            client.newCall(
-                POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
-            ).execute()
-        return Json.decodeFromString<List<Torrent>>(resp.body.string())
+        // ANZ -->
+        return client.newCall(
+            POST("$hostUrl/torrents", body = req.toRequestBody("application/json".toMediaTypeOrNull())),
+        ).execute().use { resp ->
+            Json.decodeFromString<List<Torrent>>(resp.body.string())
+        }
+        // ANZ <--
     }
 
     fun uploadTorrent(
@@ -114,7 +126,10 @@ object TorrentServerApi {
             )
             .build()
         val request = POST("$hostUrl/torrent/upload", body = body)
-        val response = client.newCall(request).execute()
-        return Json.decodeFromString(Torrent.serializer(), response.body.string())
+        // ANZ -->
+        return client.newCall(request).execute().use { response ->
+            Json.decodeFromString(Torrent.serializer(), response.body.string())
+        }
+        // ANZ <--
     }
 }

@@ -47,8 +47,9 @@ class EpisodeLoader {
         ): List<Hoster> {
             // ANZ -->
             return withIOContext {
-                // ANZ
-                val isDownloaded = allowDownloaded && isDownload(episode, anime, skipCache = true)
+                val isDownloaded = allowDownloaded &&
+                    source !is LocalAnimeSource && // ANZ
+                    isDownload(episode, anime, skipCache = true)
                 when {
                     isDownloaded -> getHostersOnDownloaded(episode, anime, source)
                     source is AnimeHttpSource -> getHostersOnHttp(episode, source)
