@@ -60,7 +60,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -130,6 +132,7 @@ import eu.kanade.tachiyomi.data.comments.KlipyGifItem
 import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
+import eu.kanade.tachiyomi.data.comments.model.DantotsuReplyNotification
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.Job
@@ -143,6 +146,7 @@ import mihon.icons.materialsymbols.rounded.Image
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Tune
+import mihon.icons.materialsymbols.roundedfilled.Warning
 
 private const val INITIAL_SHEET_FRACTION = 0.72f
 private const val EXPANDED_SHEET_FRACTION = 0.95f
@@ -168,8 +172,11 @@ private val DRAG_HANDLE_BOTTOM_PADDING = 4.dp
 private val DRAG_HANDLE_HORIZONTAL_PADDING = 18.dp
 private val DRAG_HANDLE_PILL_WIDTH = 36.dp
 private val DRAG_HANDLE_PILL_HEIGHT = 4.dp
-private val HEADER_ICON_BUTTON_SIZE = 40.dp
-private val MEDIA_CHIP_MAX_WIDTH = 180.dp
+private val HEADER_ICON_BUTTON_SIZE = 36.dp
+private val UNREAD_ICON_BOX_SIZE = 24.dp
+private val UNREAD_DOT_SIZE = 7.dp
+private val MEDIA_CHIP_MAX_WIDTH = 132.dp
+private val WARNING_BANNER_BG_ALPHA = 0.45f
 private val SEARCH_CHIP_MAX_WIDTH = 160.dp
 private val SEARCH_PILL_MIN_HEIGHT = 42.dp
 private val TOUCH_TARGET_MIN_HEIGHT = 48.dp
@@ -220,6 +227,12 @@ data class AnimeCommentsOverlayActions(
     val onDismissWarning: () -> Unit,
     // ANZ -->
     val onClearStatusMessage: () -> Unit,
+    val onOpenNotifications: () -> Unit,
+    val onRefreshNotifications: () -> Unit,
+    val onSelectNotification: (DantotsuReplyNotification) -> Unit,
+    val onCloseFocusedThread: () -> Unit,
+    val onRetryFocusedThread: () -> Unit,
+    val onShowStatusMessage: (String) -> Unit,
     // ANZ <--
     val onEpisodeJump: (Int) -> Unit,
 )
@@ -233,6 +246,7 @@ private data class SheetOverlayTriggers(
     val onOpenMediaPicker: () -> Unit,
     val onOpenGifPicker: () -> Unit,
     val onOpenRules: () -> Unit,
+    val onOpenNotifications: () -> Unit,
     val onRequestDelete: (DantotsuComment) -> Unit,
     val onRequestBan: (DantotsuComment) -> Unit,
     val onRequestReport: (DantotsuComment) -> Unit,
@@ -257,11 +271,17 @@ fun AnimeCommentsOverlay(
     var showGifPicker by remember { mutableStateOf(false) }
     var showRulesInfo by remember { mutableStateOf(false) }
     // ANZ -->
+    var showNotifications by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DantotsuComment?>(null) }
     var pendingBan by remember { mutableStateOf<DantotsuComment?>(null) }
     // ANZ <--
     var pendingReport by remember { mutableStateOf<DantotsuComment?>(null) }
     var lightboxUrl by remember { mutableStateOf<String?>(null) }
+    // ANZ -->
+    val hasFocusedThread = uiState.focusedThread != null ||
+        uiState.isLoadingFocusedThread ||
+        uiState.focusedThreadError != null
+    // ANZ <--
 
     // Layer 3 -> Layer 2 -> Layer 1 BackHandler unwinding
     BackHandler(enabled = uiState.isOpen) {
@@ -276,6 +296,8 @@ fun AnimeCommentsOverlay(
             showRulesInfo -> showRulesInfo = false
             showMediaPicker -> showMediaPicker = false
             // ANZ -->
+            hasFocusedThread -> actions.onCloseFocusedThread()
+            showNotifications -> showNotifications = false
             showFilterDialog -> showFilterDialog = false
             uiState.pendingWarning != null -> actions.onDismissWarning()
             isSearchExpanded -> isSearchExpanded = false
@@ -557,6 +579,10 @@ fun AnimeCommentsOverlay(
                         onOpenMediaPicker = { showMediaPicker = true },
                         onOpenGifPicker = { showGifPicker = true },
                         onOpenRules = { showRulesInfo = true },
+                        onOpenNotifications = {
+                            showNotifications = true
+                            actions.onOpenNotifications()
+                        },
                         onRequestDelete = { pendingDelete = it },
                         onRequestBan = { pendingBan = it },
                         onRequestReport = { pendingReport = it },
@@ -630,6 +656,70 @@ fun AnimeCommentsOverlay(
             if (showRulesInfo) {
                 CommentRulesModal(onDismiss = { showRulesInfo = false })
             }
+
+            // ANZ -->
+            if (showNotifications) {
+                CommentNotificationsModal(
+                    notifications = uiState.notifications,
+                    isLoading = uiState.isLoadingNotifications,
+                    errorMessage = uiState.notificationsError,
+                    onRefresh = actions.onRefreshNotifications,
+                    onSelectNotification = { notif ->
+                        showNotifications = false
+                        actions.onSelectNotification(notif)
+                    },
+                    onDismiss = { showNotifications = false },
+                )
+            }
+
+            if (hasFocusedThread) {
+                val context = LocalContext.current
+                val focusedCallbacks = remember(actions, context, uiState.resolvedMedia?.mediaId) {
+                    CommentRowCallbacks(
+                        onVote = actions.onVote,
+                        onReply = { target ->
+                            if (target.mediaId == uiState.resolvedMedia?.mediaId) {
+                                actions.onCloseFocusedThread()
+                                actions.onReply(target)
+                            } else {
+                                actions.onShowStatusMessage("Open that show to reply to this comment.")
+                            }
+                        },
+                        onEdit = { target ->
+                            if (target.mediaId == uiState.resolvedMedia?.mediaId) {
+                                actions.onCloseFocusedThread()
+                                actions.onEdit(target)
+                            } else {
+                                actions.onShowStatusMessage("Open that show to edit this comment.")
+                            }
+                        },
+                        onDelete = { pendingDelete = it },
+                        onBan = { pendingBan = it },
+                        onCopy = { text -> context.copyToClipboard("Comment", text) },
+                        onReport = { pendingReport = it },
+                        onToggleReplies = actions.onToggleReplies,
+                        onLoadMoreReplies = actions.onLoadMoreReplies,
+                        onRetryReplies = actions.onRetryReplies,
+                        onEpisodeMentionClick = { ep ->
+                            actions.onCloseFocusedThread()
+                            actions.onEpisodeJump(ep)
+                        },
+                        onImageClick = { lightboxUrl = it },
+                    )
+                }
+                CommentFocusedThreadModal(
+                    thread = uiState.focusedThread,
+                    isLoading = uiState.isLoadingFocusedThread,
+                    errorMessage = uiState.focusedThreadError,
+                    currentUserId = uiState.currentUser?.userId,
+                    canModerate = uiState.currentUser?.let { it.moderator || it.admin } == true,
+                    blurProfanity = uiState.filter.blurProfanity,
+                    callbacks = focusedCallbacks,
+                    onRetry = actions.onRetryFocusedThread,
+                    onDismiss = actions.onCloseFocusedThread,
+                )
+            }
+            // ANZ <--
 
             if (showGifPicker) {
                 CommentGifPickerModal(
@@ -709,6 +799,7 @@ private fun CommentsSheetBody(
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var warningBannerDismissed by remember(uiState.currentUser?.warnings) { mutableStateOf(false) }
 
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage ?: return@LaunchedEffect
@@ -826,6 +917,15 @@ private fun CommentsSheetBody(
                     )
                 },
                 onClearSearch = { actions.onSearchQuery("") },
+            )
+        }
+
+        val warningCount = uiState.currentUser?.warnings ?: 0
+        if (isReady && warningCount > 0 && !warningBannerDismissed) {
+            AccountWarningBanner(
+                warningCount = warningCount,
+                onOpenRules = triggers.onOpenRules,
+                onDismiss = { warningBannerDismissed = true },
             )
         }
 
@@ -1079,6 +1179,46 @@ private fun SheetHeaderBar(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isReady) {
                             IconButton(
+                                onClick = { triggers.onSearchExpandedChange(true) },
+                                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Search,
+                                    contentDescription = "Search comments",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(
+                                onClick = triggers.onOpenNotifications,
+                                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
+                            ) {
+                                Box(modifier = Modifier.size(UNREAD_ICON_BOX_SIZE)) {
+                                    Icon(
+                                        imageVector = if (uiState.hasUnreadNotifications) {
+                                            Icons.Filled.Notifications
+                                        } else {
+                                            Icons.Outlined.NotificationsNone
+                                        },
+                                        contentDescription = "Reply notifications",
+                                        tint = if (uiState.hasUnreadNotifications) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.align(Alignment.Center),
+                                    )
+                                    if (uiState.hasUnreadNotifications) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(UNREAD_DOT_SIZE)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.error),
+                                        )
+                                    }
+                                }
+                            }
+                            IconButton(
                                 onClick = actions.onRefresh,
                                 enabled = !uiState.isLoadingFeed,
                                 modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
@@ -1292,34 +1432,10 @@ private fun QuickFilterBar(
 
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!resolvedTitle.isNullOrBlank()) {
-            item(key = "chip_media") {
-                InputChip(
-                    selected = false,
-                    onClick = onOpenMediaPicker,
-                    label = {
-                        Text(
-                            text = resolvedTitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = MEDIA_CHIP_MAX_WIDTH),
-                        )
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Tune,
-                            contentDescription = "Change matched AniList entry",
-                            modifier = Modifier.size(14.dp),
-                        )
-                    },
-                )
-            }
-        }
-
         item(key = "chip_sort") {
             FilterChip(
                 selected = uiState.filter.sort != CommentSort.NEWEST,
@@ -1369,6 +1485,21 @@ private fun QuickFilterBar(
             }
         }
 
+        item(key = "chip_filters") {
+            FilterChip(
+                selected = !uiState.filter.isDefault,
+                onClick = onOpenFilter,
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.FilterList,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                label = { Text("Filters") },
+            )
+        }
+
         if (uiState.filter.searchQuery.isNotBlank()) {
             item(key = "chip_search") {
                 InputChip(
@@ -1393,19 +1524,28 @@ private fun QuickFilterBar(
             }
         }
 
-        item(key = "chip_filters") {
-            FilterChip(
-                selected = !uiState.filter.isDefault,
-                onClick = onOpenFilter,
-                leadingIcon = {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.FilterList,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                label = { Text("Filters") },
-            )
+        if (!resolvedTitle.isNullOrBlank()) {
+            item(key = "chip_media") {
+                InputChip(
+                    selected = false,
+                    onClick = onOpenMediaPicker,
+                    label = {
+                        Text(
+                            text = resolvedTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = MEDIA_CHIP_MAX_WIDTH),
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Tune,
+                            contentDescription = "Change matched AniList entry",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    },
+                )
+            }
         }
     }
 }
@@ -1501,6 +1641,59 @@ private fun CommentSort.next(): CommentSort = when (this) {
     CommentSort.OLDEST -> CommentSort.LOWEST_RATED
     CommentSort.LOWEST_RATED -> CommentSort.NEWEST
 }
+
+@Composable
+private fun AccountWarningBanner(
+    warningCount: Int,
+    onOpenRules: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val label = if (warningCount == 1) "1 warning" else "$warningCount warnings"
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = WARNING_BANNER_BG_ALPHA),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.RoundedFilled.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = "Your account has $label on Dantotsu Comment DB.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onOpenRules) {
+                Text("Rules")
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Close,
+                    contentDescription = "Dismiss warning notice",
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
 // ANZ <--
 
 // ANZ -->
@@ -1562,24 +1755,38 @@ private fun StatusPlaceholder(
 
 @Composable
 private fun CommentRulesModal(onDismiss: () -> Unit) {
+    // ANZ -->
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(onClick = onDismiss),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             modifier = Modifier
-                .padding(24.dp)
+                .padding(20.dp)
                 .widthIn(max = 460.dp)
-                .clickable(onClick = {}),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            CommentRulesGateCard(onAgree = onDismiss, onDecline = onDismiss)
+            CommentRulesGateCard(
+                onAgree = onDismiss,
+                onDecline = onDismiss,
+                isReadOnly = true,
+            )
         }
     }
+    // ANZ <--
 }
 
 // ANZ -->

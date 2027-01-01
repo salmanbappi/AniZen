@@ -207,7 +207,9 @@ fun CommentGifPickerModal(
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 4.dp),
+                                // ANZ -->
+                                contentPadding = PaddingValues(bottom = 12.dp),
+                                // ANZ <--
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -236,12 +238,16 @@ fun CommentGifPickerModal(
                     }
                 }
 
+                // ANZ -->
                 Text(
                     text = "Powered by KLIPY",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(top = 4.dp),
                 )
+                // ANZ <--
             }
         }
     }

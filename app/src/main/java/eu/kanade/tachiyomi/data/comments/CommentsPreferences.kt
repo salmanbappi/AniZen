@@ -31,6 +31,11 @@ class CommentsPreferences(
     fun mediaOverride(animeId: Long): Preference<String> =
         preferenceStore.getString("anizen_comments_media_override_$animeId", "")
 
+    // ANZ -->
+    fun lastSeenNotificationCommentId(): Preference<Long> =
+        preferenceStore.getLong("dantotsu_comments_last_seen_notification_id", 0L)
+    // ANZ <--
+
     fun loadCachedUser(): DantotsuUser? {
         val raw = cachedUserJson().get()
         if (raw.isBlank()) return null

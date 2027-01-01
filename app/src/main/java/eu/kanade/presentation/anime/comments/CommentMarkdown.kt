@@ -198,10 +198,9 @@ fun CommentMarkdownBody(
             if (hasMoreContent) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = MIN_TOUCH_TARGET_DP.dp, minHeight = MIN_TOUCH_TARGET_DP.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .clickable { expanded = !expanded }
-                        .padding(horizontal = 4.dp),
+                        .padding(top = 2.dp, bottom = 4.dp, end = 8.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(

@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.comments.model.CommentFilterState
 import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.CommentThreadUi
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
+import eu.kanade.tachiyomi.data.comments.model.DantotsuReplyNotification
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUser
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -78,6 +79,13 @@ data class CommentsUiState(
     val composerClearNonce: Int = 0,
     val composerRestoreText: String? = null,
     val composerRestoreNonce: Int = 0,
+    val notifications: ImmutableList<DantotsuReplyNotification> = persistentListOf(),
+    val isLoadingNotifications: Boolean = false,
+    val notificationsError: String? = null,
+    val hasUnreadNotifications: Boolean = false,
+    val focusedThread: CommentThreadUi? = null,
+    val isLoadingFocusedThread: Boolean = false,
+    val focusedThreadError: String? = null,
     // ANZ <--
 )
 
@@ -119,6 +127,9 @@ class CommentsSessionController(
 
     private val authRefreshMutex = Mutex()
     private var loadMoreJob: Job? = null
+    private var notificationsJob: Job? = null
+    private var focusedThreadJob: Job? = null
+    private var activeNotification: DantotsuReplyNotification? = null
     private var exhaustedEpisodeTags: Set<Int> = emptySet()
     private var hasExplicitComposerTag: Boolean = false
 
@@ -155,6 +166,9 @@ class CommentsSessionController(
                     attachments = persistentListOf(),
                     composerEpisodeTag = null,
                     composerRestoreText = null,
+                    focusedThread = null,
+                    focusedThreadError = null,
+                    isLoadingFocusedThread = false,
                 )
             } else {
                 it
@@ -176,6 +190,11 @@ class CommentsSessionController(
     }
 
     fun close() {
+        // ANZ -->
+        notificationsJob?.cancel()
+        focusedThreadJob?.cancel()
+        activeNotification = null
+        // ANZ <--
         _state.update {
             it.copy(
                 isOpen = false,
@@ -184,6 +203,9 @@ class CommentsSessionController(
                 statusMessage = null,
                 // ANZ -->
                 composerRestoreText = null,
+                focusedThread = null,
+                focusedThreadError = null,
+                isLoadingFocusedThread = false,
                 // ANZ <--
             )
         }
@@ -322,7 +344,7 @@ class CommentsSessionController(
     }
 
     fun loadReplies(parentCommentId: Long, loadNextPage: Boolean = false) {
-        val current = _state.value.threads.firstOrNull { it.comment.commentId == parentCommentId } ?: return
+        val current = findThread(parentCommentId) ?: return
         if (!loadNextPage && current.repliesExpanded) {
             updateThread(parentCommentId) { it.copy(repliesExpanded = false) }
             return
@@ -342,10 +364,90 @@ class CommentsSessionController(
     }
 
     fun retryReplies(parentCommentId: Long) {
-        val current = _state.value.threads.firstOrNull { it.comment.commentId == parentCommentId } ?: return
+        val current = findThread(parentCommentId) ?: return
         if (current.isLoadingReplies) return
         val targetPage = if (current.replies.isEmpty()) 1 else current.repliesPage + 1
         loadRepliesPage(parentCommentId, page = targetPage)
+    }
+
+    fun loadNotifications(markSeen: Boolean = false) {
+        val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
+        if (_state.value.authStep != CommentAuthStep.READY) return
+        notificationsJob?.cancel()
+        notificationsJob = scope.launch {
+            _state.update {
+                it.copy(
+                    isLoadingNotifications = true,
+                    notificationsError = if (markSeen) null else it.notificationsError,
+                )
+            }
+            runCatching {
+                executeWithAuthRetry(token) { activeToken ->
+                    api.getReplyNotifications(activeToken)
+                }
+            }.onSuccess { items ->
+                val prevSeen = prefs.lastSeenNotificationCommentId().get()
+                val latestId = items.maxOfOrNull { it.commentId } ?: 0L
+                val hasUnread = if (markSeen) {
+                    if (latestId > prevSeen) {
+                        prefs.lastSeenNotificationCommentId().set(latestId)
+                    }
+                    false
+                } else {
+                    items.any { it.commentId > prevSeen }
+                }
+                _state.update {
+                    it.copy(
+                        notifications = items.toImmutableList(),
+                        isLoadingNotifications = false,
+                        notificationsError = null,
+                        hasUnreadNotifications = hasUnread,
+                    )
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                if (err is AuthSessionTransitionException) {
+                    _state.update { it.copy(isLoadingNotifications = false) }
+                    return@onFailure
+                }
+                logcat(LogPriority.WARN, err)
+                _state.update {
+                    it.copy(
+                        isLoadingNotifications = false,
+                        notificationsError = if (markSeen) {
+                            err.message?.takeIf { msg -> msg.isNotBlank() } ?: "Failed to load notifications."
+                        } else {
+                            it.notificationsError
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun openNotification(notification: DantotsuReplyNotification) {
+        activeNotification = notification
+        loadFocusedThread(notification)
+    }
+
+    fun retryFocusedThread() {
+        activeNotification?.let { loadFocusedThread(it) }
+    }
+
+    fun closeFocusedThread() {
+        focusedThreadJob?.cancel()
+        activeNotification = null
+        _state.update {
+            it.copy(
+                focusedThread = null,
+                isLoadingFocusedThread = false,
+                focusedThreadError = null,
+            )
+        }
+    }
+
+    fun showStatusMessage(message: String) {
+        _state.update { it.copy(statusMessage = message) }
     }
 
     fun applyFilter(sort: CommentSort, selectedEpisodes: List<Int>, blurProfanity: Boolean) {
@@ -399,11 +501,23 @@ class CommentsSessionController(
         if (commentId <= 0L) return
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         val prevThreads = _state.value.threads
-        val prevVote = CommentThreadMutations.findComment(prevThreads, commentId)?.userVoteType ?: DantotsuComment.VOTE_NONE
+        // ANZ -->
+        val prevFocused = _state.value.focusedThread
+        val prevVote = CommentThreadMutations.findComment(prevThreads, commentId)?.userVoteType
+            ?: prevFocused?.let { CommentThreadMutations.findComment(listOf(it), commentId)?.userVoteType }
+            ?: DantotsuComment.VOTE_NONE
+        // ANZ <--
         val finalVote = if (prevVote == targetVote) DantotsuComment.VOTE_NONE else targetVote
 
         _state.update { state ->
-            state.copy(threads = CommentThreadMutations.applyVote(state.threads, commentId, prevVote, finalVote))
+            // ANZ -->
+            state.copy(
+                threads = CommentThreadMutations.applyVote(state.threads, commentId, prevVote, finalVote),
+                focusedThread = state.focusedThread?.let { focused ->
+                    CommentThreadMutations.applyVote(persistentListOf(focused), commentId, prevVote, finalVote).single()
+                },
+            )
+            // ANZ <--
         }
 
         scope.launch {
@@ -422,6 +536,7 @@ class CommentsSessionController(
                     it.copy(
                         threads = prevThreads,
                         // ANZ -->
+                        focusedThread = prevFocused,
                         statusMessage = if (err is AuthSessionTransitionException) {
                             null
                         } else {
@@ -602,6 +717,15 @@ class CommentsSessionController(
                                 editing.commentId,
                                 combinedContent,
                             ),
+                            // ANZ -->
+                            focusedThread = state.focusedThread?.let { focused ->
+                                CommentThreadMutations.updateContent(
+                                    persistentListOf(focused),
+                                    editing.commentId,
+                                    combinedContent,
+                                ).single()
+                            },
+                            // ANZ <--
                         )
                     }
                 }.onFailure { err ->
@@ -748,7 +872,14 @@ class CommentsSessionController(
                 // ANZ <--
             }.onSuccess {
                 _state.update { state ->
-                    state.copy(threads = CommentThreadMutations.markDeleted(state.threads, commentId))
+                    // ANZ -->
+                    state.copy(
+                        threads = CommentThreadMutations.markDeleted(state.threads, commentId),
+                        focusedThread = state.focusedThread?.let { focused ->
+                            CommentThreadMutations.markDeleted(persistentListOf(focused), commentId).single()
+                        },
+                    )
+                    // ANZ <--
                 }
             }.onFailure { err ->
                 // ANZ -->
@@ -862,6 +993,9 @@ class CommentsSessionController(
         _state.update { it.copy(currentUser = user, authStep = step) }
         if (step == CommentAuthStep.READY) {
             resolveMediaAndLoadFirstPage()
+            // ANZ -->
+            loadNotifications(markSeen = false)
+            // ANZ <--
         }
     }
 
@@ -1142,12 +1276,95 @@ class CommentsSessionController(
     }
     // ANZ <--
 
+    // ANZ -->
+    private fun findThread(parentCommentId: Long): CommentThreadUi? {
+        return _state.value.threads.firstOrNull { it.comment.commentId == parentCommentId }
+            ?: _state.value.focusedThread?.takeIf { it.comment.commentId == parentCommentId }
+    }
+
+    private fun loadFocusedThread(notification: DantotsuReplyNotification) {
+        val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
+        focusedThreadJob?.cancel()
+        focusedThreadJob = scope.launch {
+            _state.update {
+                it.copy(
+                    focusedThread = null,
+                    isLoadingFocusedThread = true,
+                    focusedThreadError = null,
+                )
+            }
+            runCatching {
+                executeWithAuthRetry(token) { activeToken ->
+                    val targetId = notification.parentCommentId ?: notification.commentId
+                    val initial = api.getCommentById(activeToken, targetId) ?: return@executeWithAuthRetry null
+                    val root = initial.parentCommentId?.let { rootId ->
+                        api.getCommentById(activeToken, rootId) ?: initial
+                    } ?: initial
+                    val repliesPage = runCatching {
+                        api.getReplies(activeToken, root.commentId, 1)
+                    }.getOrElse { err ->
+                        if (err is CancellationException || isAuthRejection(err)) throw err
+                        null
+                    }
+                    val replies = repliesPage?.comments.orEmpty().toImmutableList()
+                    val resolvedTotal = repliesPage?.totalPages?.coerceAtLeast(1) ?: 1
+                    CommentThreadUi(
+                        comment = root,
+                        replies = replies,
+                        repliesExpanded = replies.isNotEmpty(),
+                        repliesPage = if (repliesPage != null) 1 else 0,
+                        repliesTotalPages = resolvedTotal,
+                        repliesExhausted = repliesPage == null || replies.isEmpty() || 1 >= resolvedTotal,
+                    )
+                }
+            }.onSuccess { thread ->
+                if (thread == null) {
+                    _state.update {
+                        it.copy(
+                            focusedThread = null,
+                            isLoadingFocusedThread = false,
+                            focusedThreadError = "This comment is no longer available.",
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            focusedThread = thread,
+                            isLoadingFocusedThread = false,
+                            focusedThreadError = null,
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                if (err is AuthSessionTransitionException) {
+                    _state.update { it.copy(isLoadingFocusedThread = false, focusedThreadError = null) }
+                    return@onFailure
+                }
+                logcat(LogPriority.WARN, err)
+                _state.update {
+                    it.copy(
+                        isLoadingFocusedThread = false,
+                        focusedThreadError = err.message?.takeIf { msg -> msg.isNotBlank() }
+                            ?: "Failed to load thread.",
+                    )
+                }
+            }
+        }
+    }
+
+    // ANZ <--
     private fun updateThread(parentId: Long, transform: (CommentThreadUi) -> CommentThreadUi) {
         _state.update { state ->
             state.copy(
                 threads = state.threads.map { thread ->
                     if (thread.comment.commentId == parentId) transform(thread) else thread
                 }.toImmutableList(),
+                // ANZ -->
+                focusedThread = state.focusedThread?.let { focused ->
+                    if (focused.comment.commentId == parentId) transform(focused) else focused
+                },
+                // ANZ <--
             )
         }
     }

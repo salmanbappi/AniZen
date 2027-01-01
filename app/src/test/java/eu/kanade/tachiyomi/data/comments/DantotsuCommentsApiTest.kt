@@ -12,6 +12,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -196,6 +197,70 @@ class DantotsuCommentsApiTest {
         assertEquals("POST", capturedMethod)
         assertEquals("https://api.dantotsu.app/ban/123456", capturedUrl)
         assertEquals("mod-token", capturedAuth)
+    }
+
+    @Test
+    fun `getCommentById preserves full comment fields and returns null on 404`() = runTest {
+        val raw = """
+            {
+              "comment_id": 48210,
+              "user_id": "123",
+              "media_id": 16498,
+              "content": "Peak episode",
+              "username": "Eren",
+              "upvotes": 12,
+              "reply_count": 3
+            }
+        """.trimIndent()
+        val api = createApiWithResponse(code = 200, body = raw)
+        val comment = api.getCommentById(authToken = "tok", commentId = 48210L)
+        assertEquals(48210L, comment?.commentId)
+        assertEquals("Eren", comment?.username)
+        assertEquals(12, comment?.upvotes)
+        assertEquals(3, comment?.replyCount)
+
+        val missingApi = createApiWithResponse(code = 404, body = """{"message":"Not found"}""")
+        assertNull(missingApi.getCommentById(authToken = "tok", commentId = 999L))
+    }
+
+    @Test
+    fun `getReplyNotifications parses array and wrapped object and returns empty on 404`() = runTest {
+        val wrapped = """
+            {
+              "notifications": [
+                {
+                  "comment_id": 500,
+                  "parent_comment_id": 400,
+                  "media_id": 20,
+                  "media_name": "Naruto",
+                  "username": "Sasuke",
+                  "content": "Nice take",
+                  "timestamp": "2026-12-01T10:00:00.000Z",
+                  "tag": 3
+                }
+              ]
+            }
+        """.trimIndent()
+        val wrappedApi = createApiWithResponse(code = 200, body = wrapped)
+        val parsedWrapped = wrappedApi.getReplyNotifications(authToken = "tok")
+        assertEquals(1, parsedWrapped.size)
+        assertEquals(500L, parsedWrapped.single().commentId)
+        assertEquals(400L, parsedWrapped.single().parentCommentId)
+        assertEquals("Naruto", parsedWrapped.single().mediaTitle)
+        assertEquals("Sasuke", parsedWrapped.single().username)
+        assertEquals(3, parsedWrapped.single().tag)
+
+        val arrayBody = """[{"id": 601, "parentId": 501, "user": {"username": "Mikasa"}, "body": "Agreed"}]"""
+        val arrayApi = createApiWithResponse(code = 200, body = arrayBody)
+        val parsedArray = arrayApi.getReplyNotifications(authToken = "tok")
+        assertEquals(1, parsedArray.size)
+        assertEquals(601L, parsedArray.single().commentId)
+        assertEquals(501L, parsedArray.single().parentCommentId)
+        assertEquals("Mikasa", parsedArray.single().username)
+        assertEquals("Agreed", parsedArray.single().content)
+
+        val missingApi = createApiWithResponse(code = 404, body = """{"message":"None"}""")
+        assertTrue(missingApi.getReplyNotifications(authToken = "tok").isEmpty())
     }
 
     private fun createApiWithResponse(code: Int, body: String): DantotsuCommentsApi {

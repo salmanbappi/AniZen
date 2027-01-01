@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.comments.model.DantotsuAuthResponse
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.DantotsuCommentsPage
 import eu.kanade.tachiyomi.data.comments.model.DantotsuPostCommentResponse
+import eu.kanade.tachiyomi.data.comments.model.DantotsuReplyNotification
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUser
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUserResponse
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -13,9 +14,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -121,6 +125,37 @@ class DantotsuCommentsApi(
         val raw = executeWithGuards(request)
         commentJson.decodeFromString<DantotsuCommentsPage>(raw)
     }
+
+    // ANZ -->
+    suspend fun getCommentById(
+        authToken: String,
+        commentId: Long,
+    ): DantotsuComment? = withIOContext {
+        val request = baseRequestBuilder("$BASE_URL/comments/$commentId", authToken = authToken)
+            .get()
+            .build()
+        runCatching {
+            val raw = executeWithGuards(request)
+            parseSingleComment(raw, commentJson)
+        }.getOrElse { err ->
+            if (err is DantotsuApiException && err.isNotFound) null else throw err
+        }
+    }
+
+    suspend fun getReplyNotifications(
+        authToken: String,
+    ): List<DantotsuReplyNotification> = withIOContext {
+        val request = baseRequestBuilder("$BASE_URL/notification/reply", authToken = authToken)
+            .get()
+            .build()
+        runCatching {
+            val raw = executeWithGuards(request)
+            parseReplyNotifications(raw, commentJson)
+        }.getOrElse { err ->
+            if (err is DantotsuApiException && err.isNotFound) emptyList() else throw err
+        }
+    }
+    // ANZ <--
 
     suspend fun postComment(
         authToken: String,
@@ -284,6 +319,16 @@ class DantotsuCommentsApi(
         // ANZ -->
         private const val MAX_PLAIN_ERROR_LENGTH = 240
         private val ERROR_MESSAGE_KEYS = listOf("message", "error", "msg", "detail")
+        private val NOTIFICATION_ARRAY_KEYS = listOf("notifications", "comments", "replies", "data")
+        private val COMMENT_ID_KEYS = listOf("comment_id", "id", "reply_id", "replyId", "commentId")
+        private val PARENT_ID_KEYS = listOf("parent_comment_id", "parentCommentId", "parent_id", "parentId")
+        private val MEDIA_ID_KEYS = listOf("media_id", "mediaId", "anilist_id", "anilistId")
+        private val MEDIA_TITLE_KEYS = listOf("media_title", "mediaTitle", "media_name", "mediaName", "title")
+        private val USERNAME_KEYS = listOf("username", "reply_username", "author")
+        private val AVATAR_KEYS = listOf("profile_picture_url", "profilePictureUrl", "avatar")
+        private val CONTENT_KEYS = listOf("content", "comment", "body", "message")
+        private val TIMESTAMP_KEYS = listOf("timestamp", "created_at", "createdAt")
+        private val TAG_KEYS = listOf("tag", "episode")
 
         internal fun parseErrorMessage(
             statusCode: Int,
@@ -320,6 +365,74 @@ class DantotsuCommentsApi(
         // ANZ <--
 
         // ANZ -->
+        internal fun parseSingleComment(raw: String, json: Json): DantotsuComment? {
+            runCatching {
+                json.decodeFromString<DantotsuPostCommentResponse>(raw).comment?.let { return it }
+            }
+            runCatching {
+                val parsed = json.decodeFromString<DantotsuComment>(raw)
+                if (parsed.commentId > 0L) return parsed
+            }
+            return parsePostedComment(raw, json)
+        }
+
+        internal fun parseReplyNotifications(raw: String, json: Json): List<DantotsuReplyNotification> {
+            val element = runCatching { json.parseToJsonElement(raw.trim()) }.getOrNull() ?: return emptyList()
+            val array = when (element) {
+                is JsonArray -> element
+                is JsonObject -> NOTIFICATION_ARRAY_KEYS.firstNotNullOfOrNull { key -> element[key] as? JsonArray }
+                else -> null
+            } ?: return emptyList()
+
+            return array.mapNotNull { item ->
+                val obj = item as? JsonObject ?: return@mapNotNull null
+                val commentId = obj.firstPositiveLong(COMMENT_ID_KEYS) ?: return@mapNotNull null
+                val nestedUser = obj["user"] as? JsonObject
+                DantotsuReplyNotification(
+                    commentId = commentId,
+                    parentCommentId = obj.firstPositiveLong(PARENT_ID_KEYS),
+                    mediaId = obj.firstPositiveLong(MEDIA_ID_KEYS),
+                    mediaTitle = obj.firstNonBlankString(MEDIA_TITLE_KEYS),
+                    username = obj.firstNonBlankString(USERNAME_KEYS)
+                        ?: nestedUser?.firstNonBlankString(USERNAME_KEYS)
+                        ?: "User",
+                    profilePictureUrl = obj.firstNonBlankString(AVATAR_KEYS)
+                        ?: nestedUser?.firstNonBlankString(AVATAR_KEYS),
+                    content = obj.firstNonBlankString(CONTENT_KEYS).orEmpty(),
+                    timestamp = obj.firstNonBlankString(TIMESTAMP_KEYS).orEmpty(),
+                    tag = obj.firstInt(TAG_KEYS),
+                )
+            }.distinctBy { it.commentId }
+        }
+
+        private fun JsonObject.firstPositiveLong(keys: List<String>): Long? {
+            for (key in keys) {
+                val prim = this[key] as? JsonPrimitive ?: continue
+                val value = prim.longOrNull ?: prim.contentOrNull?.toLongOrNull()
+                if (value != null && value > 0L) return value
+            }
+            return null
+        }
+
+        private fun JsonObject.firstInt(keys: List<String>): Int? {
+            for (key in keys) {
+                val prim = this[key] as? JsonPrimitive ?: continue
+                val value = prim.intOrNull ?: prim.contentOrNull?.toIntOrNull()
+                if (value != null) return value
+            }
+            return null
+        }
+
+        private fun JsonObject.firstNonBlankString(keys: List<String>): String? {
+            for (key in keys) {
+                val prim = this[key] as? JsonPrimitive ?: continue
+                if (!prim.isString) continue
+                val value = prim.contentOrNull?.trim()
+                if (!value.isNullOrBlank()) return value
+            }
+            return null
+        }
+
         internal fun parsePostedComment(raw: String, json: Json): DantotsuComment? {
             runCatching {
                 val parsed = json.decodeFromString<DantotsuPostCommentResponse>(raw)

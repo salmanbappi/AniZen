@@ -188,6 +188,21 @@ data class CommentThreadUi(
     // ANZ <--
 }
 
+// ANZ -->
+@Immutable
+data class DantotsuReplyNotification(
+    val commentId: Long,
+    val parentCommentId: Long? = null,
+    val mediaId: Long? = null,
+    val mediaTitle: String? = null,
+    val username: String = "User",
+    val profilePictureUrl: String? = null,
+    val content: String = "",
+    val timestamp: String = "",
+    val tag: Int? = null,
+)
+// ANZ <--
+
 @Immutable
 data class CommentAttachment(
     val id: String,

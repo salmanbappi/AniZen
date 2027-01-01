@@ -15,6 +15,19 @@ class CommentProfanityFilterTest {
 
         val clean = CommentProfanityFilter.inspectBeforeSubmit("Episode 34 animation was incredible!")
         assertFalse(clean.hasAnyIssue)
+
+        // ANZ -->
+        val urlOnly = CommentProfanityFilter.inspectBeforeSubmit(
+            "Great scene ![image](https://example.com/fuck/clip.gif)",
+        )
+        assertFalse(urlOnly.hasSevereProfanity)
+        assertFalse(urlOnly.hasAnyIssue)
+
+        val repoLink = CommentProfanityFilter.inspectBeforeSubmit(
+            "Here [link](https://example.com/repo.json)",
+        )
+        assertTrue(repoLink.hasRepoOrExtensionViolation)
+        // ANZ <--
     }
 
     @Test

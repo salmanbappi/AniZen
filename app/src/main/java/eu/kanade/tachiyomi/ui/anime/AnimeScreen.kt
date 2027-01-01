@@ -301,6 +301,12 @@ class AnimeScreen(
                 onSubmit = screenModel.commentsController::submit,
                 onDismissWarning = screenModel.commentsController::clearTransientAlerts,
                 onClearStatusMessage = screenModel.commentsController::clearStatusMessage,
+                onOpenNotifications = { screenModel.commentsController.loadNotifications(markSeen = true) },
+                onRefreshNotifications = { screenModel.commentsController.loadNotifications(markSeen = true) },
+                onSelectNotification = screenModel.commentsController::openNotification,
+                onCloseFocusedThread = screenModel.commentsController::closeFocusedThread,
+                onRetryFocusedThread = screenModel.commentsController::retryFocusedThread,
+                onShowStatusMessage = screenModel.commentsController::showStatusMessage,
                 onEpisodeJump = { epNumber ->
                     screenModel.commentsController.close()
                     jumpToEpisodeNumber = epNumber

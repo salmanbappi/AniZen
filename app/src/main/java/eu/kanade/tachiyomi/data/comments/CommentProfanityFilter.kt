@@ -27,16 +27,18 @@ object CommentProfanityFilter {
 
     private val MARKDOWN_LINK_OR_IMAGE = Regex("""!?\[[^\]]*\]\([^)]+\)""")
 
+    // ANZ -->
     fun inspectBeforeSubmit(content: String): PreSubmitWarning {
         val strippedLinks = MARKDOWN_LINK_OR_IMAGE.replace(content) { match ->
-            // Inspect alt/link text only; still check raw URLs for repo.json/index.pb
-            match.value
+            // Strip URLs from markdown images/links so URL slugs don't trigger profanity warnings
+            match.value.substringBefore("](") + "]"
         }
         return PreSubmitWarning(
             hasRepoOrExtensionViolation = REPO_OR_EXT_REGEX.containsMatchIn(content),
             hasSevereProfanity = PROFANE_TERM_REGEX.containsMatchIn(strippedLinks),
         )
     }
+    // ANZ <--
 
     fun maskForDisplay(content: String): String {
         // Preserve markdown image/link URLs intact while masking prose outside URLs

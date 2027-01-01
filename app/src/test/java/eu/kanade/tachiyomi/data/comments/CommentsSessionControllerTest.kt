@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.comments.model.CommentSort
 import eu.kanade.tachiyomi.data.comments.model.DantotsuAuthResponse
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.DantotsuCommentsPage
+import eu.kanade.tachiyomi.data.comments.model.DantotsuReplyNotification
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUser
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -142,6 +143,7 @@ class CommentsSessionControllerTest {
         val anime = Anime.create().copy(id = 1L, ogTitle = "Naruto", favorite = false)
 
         coEvery { api.getCurrentUser("jwt-token") } returns user
+        coEvery { api.getReplyNotifications(any()) } returns emptyList()
         coEvery { mediaResolver.resolve(anime, any()) } returns media
 
         val controller = CommentsSessionController(
@@ -704,6 +706,69 @@ class CommentsSessionControllerTest {
         assertEquals(CommentAuthStep.READY, s.authStep)
         assertEquals("Bad gateway", s.feedError)
         assertEquals("jwt-token", h.prefs.authToken().get())
+    }
+
+    @Test
+    fun `notifications track unread badge and mark seen when opened`() = runTest {
+        val h = createHarness(this)
+        val notif = DantotsuReplyNotification(
+            commentId = 900L,
+            parentCommentId = 800L,
+            mediaId = 20L,
+            username = "Levi",
+            content = "Reply body",
+        )
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } returns DantotsuCommentsPage(comments = emptyList(), totalPages = 1)
+        coEvery { h.api.getReplyNotifications("jwt-token") } returns listOf(notif)
+
+        openSession(h)
+        assertTrue(h.controller.state.value.hasUnreadNotifications)
+        assertEquals(listOf(900L), h.controller.state.value.notifications.map { it.commentId })
+
+        h.controller.loadNotifications(markSeen = true)
+        advanceUntilIdle()
+        assertFalse(h.controller.state.value.hasUnreadNotifications)
+        assertEquals(900L, h.prefs.lastSeenNotificationCommentId().get())
+    }
+
+    @Test
+    fun `openNotification loads focused thread and handles 404 cleanly`() = runTest {
+        val h = createHarness(this)
+        val notif = DantotsuReplyNotification(
+            commentId = 900L,
+            parentCommentId = 800L,
+            mediaId = 99L,
+            username = "Armin",
+            content = "Reply body",
+        )
+        val root = DantotsuComment(commentId = 800L, mediaId = 99L, content = "Root comment", replyCount = 1)
+        val reply = DantotsuComment(commentId = 900L, parentCommentId = 800L, mediaId = 99L, content = "Reply body")
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } returns DantotsuCommentsPage(comments = emptyList(), totalPages = 1)
+        coEvery { h.api.getCommentById("jwt-token", 800L) } returns root andThen null
+        coEvery { h.api.getReplies("jwt-token", 800L, 1) } returns
+            DantotsuCommentsPage(comments = listOf(reply), totalPages = 1)
+
+        openSession(h)
+        h.controller.openNotification(notif)
+        advanceUntilIdle()
+
+        val loaded = h.controller.state.value.focusedThread
+        assertNotNull(loaded)
+        assertEquals(800L, loaded?.comment?.commentId)
+        assertEquals(listOf(900L), loaded?.replies?.map { it.commentId })
+        assertNull(h.controller.state.value.focusedThreadError)
+
+        h.controller.retryFocusedThread()
+        advanceUntilIdle()
+        assertNull(h.controller.state.value.focusedThread)
+        assertNotNull(h.controller.state.value.focusedThreadError)
+
+        h.controller.closeFocusedThread()
+        assertNull(h.controller.state.value.focusedThreadError)
     }
 }
 // ANZ <--

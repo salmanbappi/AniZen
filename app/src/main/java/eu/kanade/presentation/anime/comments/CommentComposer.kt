@@ -277,7 +277,9 @@ fun CommentComposerArea(
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
             ) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                // ANZ -->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                // ANZ <--
 
                 AnimatedVisibility(
                     visible = hasActiveContext,
