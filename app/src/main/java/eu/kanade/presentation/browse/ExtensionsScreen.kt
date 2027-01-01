@@ -233,6 +233,10 @@ private fun ExtensionContent(
             }
         }
 
+        // ANZ -->
+        val usedItemKeys = HashSet<String>()
+        // ANZ <--
+
         state.items.forEach { (header, items) ->
             item(
                 contentType = "header",
@@ -276,16 +280,33 @@ private fun ExtensionContent(
                 }
             }
 
+            // ANZ -->
+            val itemKeys = items.map { item ->
+                val baseKey = when (val ext = item.extension) {
+                    is Extension.Untrusted -> "extension-untrusted-${ext.pkgName}"
+                    is Extension.Installed -> "extension-installed-${ext.pkgName}"
+                    is Extension.Available -> {
+                        "extension-available-${ext.pkgName}-${ext.versionCode}-" +
+                            "${ext.repoUrl}-${ext.signingKeyFingerprint}"
+                    }
+                }
+                if (usedItemKeys.add(baseKey)) {
+                    baseKey
+                } else {
+                    var suffix = 1
+                    while (!usedItemKeys.add("$baseKey-#$suffix")) {
+                        suffix++
+                    }
+                    "$baseKey-#$suffix"
+                }
+            }
+            // ANZ <--
+
             itemsIndexed(
                 items = items,
                 // ANZ -->
-                key = { _, item ->
-                    when (val ext = item.extension) {
-                        is Extension.Untrusted -> "extension-untrusted-${ext.pkgName}"
-                        is Extension.Installed -> "extension-installed-${ext.pkgName}"
-                        is Extension.Available -> "extension-available-${ext.pkgName}-${ext.versionCode}"
-                    }
-                }, // ANZ
+                key = { index, _ -> itemKeys[index] },
+                // ANZ <--
                 contentType = { _, _ -> "extension_item" },
             ) { index, item ->
                 val itemModifier = if (useContainer) {

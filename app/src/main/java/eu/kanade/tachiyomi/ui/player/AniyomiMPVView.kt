@@ -152,6 +152,24 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     val hwdecActive: String
         get() = mpv?.getPropertyString("hwdec-current") ?: "no"
 
+    // ANZ -->
+    @Volatile
+    var cachedVideoHeight: Int? = null
+
+    @Volatile
+    var cachedVideoAspect: Double? = null
+
+    @Volatile
+    var cachedVideoRotate: Int = 0
+
+    fun getCachedVideoOutAspect(): Double? {
+        return cachedVideoAspect?.let {
+            if (it < MIN_VIDEO_ASPECT) return 0.0
+            if (cachedVideoRotate % HALF_TURN_DEGREES == RIGHT_ANGLE_DEGREES) 1.0 / it else it
+        }
+    }
+    // ANZ <--
+
     /**
      * Returns the video aspect ratio. Rotation is taken into account.
      */
@@ -308,6 +326,10 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     private val observedProps = mapOf(
         "pause" to MPV.mpvFormat.MPV_FORMAT_FLAG,
         "video-params/aspect" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
+        // ANZ -->
+        "video-params/h" to MPV.mpvFormat.MPV_FORMAT_INT64,
+        "video-params/rotate" to MPV.mpvFormat.MPV_FORMAT_INT64,
+        // ANZ <--
         "eof-reached" to MPV.mpvFormat.MPV_FORMAT_FLAG,
 
         "user-data/aniyomi/show_text" to MPV.mpvFormat.MPV_FORMAT_STRING,
@@ -365,5 +387,13 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         mpv?.setOptionString("sub-pos", subtitlePreferences.subtitlePos().get().toString())
         mpv?.setOptionString("sub-scale", subtitlePreferences.subtitleFontScale().get().toString())
     }
+
+    // ANZ -->
+    private companion object {
+        const val MIN_VIDEO_ASPECT = 0.001
+        const val RIGHT_ANGLE_DEGREES = 90
+        const val HALF_TURN_DEGREES = 180
+    }
+    // ANZ <--
 }
 // ANZ <--

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.util.lang
 
 import kotlin.math.max
+import kotlin.math.min
 
 object StringSimilarity {
 
@@ -65,11 +66,30 @@ object StringSimilarity {
      * Token Sort Ratio: Order-independent Levenshtein.
      * Uses pre-compiled regex for efficiency.
      */
+    // ANZ -->
+    fun tokenSortKey(text: String): String {
+        if (text.isBlank()) return ""
+        return text.lowercase()
+            .replace(SCALPEL_REGEX, " ")
+            .split(" ")
+            .filter { it.isNotBlank() }
+            .sorted()
+            .joinToString("")
+    }
+
+    fun isTokenSortKeyMatch(key1: String, key2: String, threshold: Double): Boolean {
+        return key1.isNotEmpty() &&
+            key2.isNotEmpty() &&
+            min(key1.length, key2.length).toDouble() / max(key1.length, key2.length) > threshold &&
+            levenshteinSimilarity(key1, key2) > threshold
+    }
+
     fun tokenSortRatio(s1: String, s2: String): Double {
-        val t1 = s1.lowercase().replace(SCALPEL_REGEX, " ").split(" ").filter { it.isNotBlank() }.sorted().joinToString("")
-        val t2 = s2.lowercase().replace(SCALPEL_REGEX, " ").split(" ").filter { it.isNotBlank() }.sorted().joinToString("")
+        val t1 = tokenSortKey(s1)
+        val t2 = tokenSortKey(s2)
         return if (t1.isEmpty() || t2.isEmpty()) 0.0 else levenshteinSimilarity(t1, t2)
     }
+    // ANZ <--
 
     fun diceCoefficient(s1: String, s2: String): Double {
         val str1 = s1.lowercase().replace(Regex("[^a-z0-9]"), "")

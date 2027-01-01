@@ -962,6 +962,12 @@ class PlayerActivity : BaseActivity() {
     @Suppress("unused")
     internal fun onObserverEvent(property: String, value: Long) {
         if (player.isExiting) return
+        // ANZ -->
+        when (property) {
+            "video-params/h" -> player.cachedVideoHeight = value.toInt().takeIf { it > 0 }
+            "video-params/rotate" -> player.cachedVideoRotate = value.toInt()
+        }
+        // ANZ <--
     }
 
     @Suppress("unused")
@@ -1002,6 +1008,9 @@ class PlayerActivity : BaseActivity() {
         if (player.isExiting) return
         when (property) {
             "video-params/aspect" -> {
+                // ANZ -->
+                player.cachedVideoAspect = value
+                // ANZ <--
                 if (isPipSupportedAndEnabled) createPipParams()
                 // ANZ -->
                 // Video params are known at this point (fresh file, file switch or rotation),
@@ -1022,6 +1031,9 @@ class PlayerActivity : BaseActivity() {
         when (eventId) {
             // ANZ -->
             MPV.mpvEvent.MPV_EVENT_START_FILE -> {
+                player.cachedVideoHeight = null
+                player.cachedVideoAspect = null
+                player.cachedVideoRotate = 0
                 val entryId = node["playlist_entry_id"]?.asInt()
                 if (viewModel.onMpvStartFile(entryId)) {
                     runOnUiThread {
@@ -1111,11 +1123,13 @@ class PlayerActivity : BaseActivity() {
         // ANZ <--
         builder.setSourceRectHint(pipRect)
         // ANZ -->
-        viewModel.session.withSession(null) { it.getPropertyInt("video-params/h") }?.let { height ->
-            player.getVideoOutAspect()?.let { aspect ->
-                val width = height * aspect
-                val rational = Rational(height, width.toInt()).toFloat()
-                if (rational in 0.42..2.38) builder.setAspectRatio(Rational(width.toInt(), height))
+        player.cachedVideoHeight?.let { height ->
+            player.getCachedVideoOutAspect()?.let { aspect ->
+                val width = (height * aspect).toInt()
+                if (height > 0 && width > 0) {
+                    val rational = Rational(height, width).toFloat()
+                    if (rational in 0.42..2.38) builder.setAspectRatio(Rational(width, height))
+                }
             }
         }
         // ANZ <--
@@ -1183,7 +1197,7 @@ class PlayerActivity : BaseActivity() {
         // ANZ -->
         val target = when (playerPreferences.defaultPlayerOrientationType().get()) {
             PlayerOrientation.Free -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
-            PlayerOrientation.Video -> if ((player.getVideoOutAspect() ?: 0.0) > 1.0) {
+            PlayerOrientation.Video -> if ((player.getCachedVideoOutAspect() ?: 0.0) > 1.0) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT

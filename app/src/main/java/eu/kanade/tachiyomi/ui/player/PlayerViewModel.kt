@@ -111,7 +111,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -2418,6 +2420,11 @@ class PlayerViewModel @JvmOverloads constructor(
                             // ANZ <--
                             val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
 
+                            // ANZ -->
+                            currentCoroutineContext().ensureActive()
+                            if (_hosterList.value !== hosterList) return@async
+                            // ANZ <--
+
                             _hosterState.updateAt(hosterIdx, hosterState)
 
                             if (hosterState is HosterState.Ready) {
@@ -2708,13 +2715,19 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
+    // ANZ -->
     private fun <T> MutableStateFlow<List<T>>.updateAt(index: Int, newValue: T) {
         this.update { values ->
-            values.toMutableList().apply {
-                this[index] = newValue
+            if (index !in values.indices) {
+                values
+            } else {
+                values.toMutableList().apply {
+                    this[index] = newValue
+                }
             }
         }
     }
+    // ANZ <--
 
     data class EpisodeLoadResult(
         val hosterList: List<Hoster>?,
@@ -2972,6 +2985,10 @@ class PlayerViewModel @JvmOverloads constructor(
                     pendingIndices.map { hosterIdx ->
                         async {
                             val hosterState = EpisodeLoader.loadHosterVideos(source, preload.hosterList[hosterIdx])
+                            // ANZ -->
+                            currentCoroutineContext().ensureActive()
+                            if (_hosterList.value !== preload.hosterList) return@async
+                            // ANZ <--
                             _hosterState.updateAt(hosterIdx, hosterState)
                         }
                     }.awaitAll()

@@ -36,9 +36,12 @@ class TorrentServerService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         // Detach foreground state and stop immediately so Android 15+ does not kill the process
         // while waiting on TorrServer network shutdown calls.
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
-        stopSelf()
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
+        } finally {
+            stopSelf()
+        }
         serviceScope.launch {
             if (isRunning.compareAndSet(true, false) || TorrentServerApi.echo() != "") {
                 runCatching { torrServer.TorrServer.stopTorrentServer() }
@@ -67,7 +70,9 @@ class TorrentServerService : Service() {
                         // ANZ <--
                         startServer()
                         notification(applicationContext)
-                        return START_STICKY
+                        // ANZ -->
+                        return START_NOT_STICKY
+                        // ANZ <--
                     }
                     ACTION_STOP -> {
                         stopServer()
@@ -116,14 +121,6 @@ class TorrentServerService : Service() {
     // ANZ <--
 
     private fun notification(context: Context) {
-        val startAgainIntent = PendingIntent.getService(
-            applicationContext,
-            0,
-            Intent(applicationContext, TorrentServerService::class.java).apply {
-                action = ACTION_START
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         val exitPendingIntent =
             PendingIntent.getService(
                 applicationContext,
@@ -139,7 +136,10 @@ class TorrentServerService : Service() {
             setContentTitle(stringResource(MR.strings.app_name))
             setAutoCancel(false)
             setOngoing(true)
-            setDeleteIntent(startAgainIntent)
+            // ANZ -->
+            // Do not restart on notification dismissal; restarting a timed-out dataSync FGS
+            // re-triggers ForegroundServiceDidNotStopInTimeException on Android 15+.
+            // ANZ <--
             setUsesChronometer(true)
             addAction(
                 R.drawable.ic_close_24dp,

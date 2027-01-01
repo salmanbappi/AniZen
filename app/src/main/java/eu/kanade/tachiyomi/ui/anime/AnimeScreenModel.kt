@@ -802,6 +802,9 @@ class AnimeScreenModel(
         // Limit to 50 anime to prevent OOM, LruCache is thread-safe
         val suggestionsCache = android.util.LruCache<Long, CachedSuggestions>(50)
         private const val CACHE_TTL = 60 * 60 * 1000L // 1 hour
+        // ANZ -->
+        private const val FRANCHISE_MATCH_THRESHOLD = 0.85
+        // ANZ <--
 
         private val _suggestionsUpdateFlow = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1)
         val suggestionsUpdateFlow = _suggestionsUpdateFlow.asSharedFlow()
@@ -878,13 +881,28 @@ class AnimeScreenModel(
                     }
                     // ANZ <--
                     val currentClean = eu.kanade.tachiyomi.util.lang.StringSimilarity.cleanTitle(currentAnime.title)
+                    // ANZ -->
+                    val currentKey = eu.kanade.tachiyomi.util.lang.StringSimilarity.tokenSortKey(currentClean)
+                    val libraryKeys = library.mapNotNull { lib ->
+                        eu.kanade.tachiyomi.util.lang.StringSimilarity
+                            .tokenSortKey(eu.kanade.tachiyomi.util.lang.StringSimilarity.cleanTitle(lib.anime.title))
+                            .takeIf { it.isNotEmpty() }
+                    }
+                    // ANZ <--
                     return items.distinctBy { it.id to it.url }
                         .filter { it.id != currentAnime.id && it.url != currentAnime.url }
                         .map { candidate ->
                             val candClean = eu.kanade.tachiyomi.util.lang.StringSimilarity.cleanTitle(candidate.title)
+                            // ANZ -->
+                            val candKey = eu.kanade.tachiyomi.util.lang.StringSimilarity.tokenSortKey(candClean)
 
                             // 1. Metadata Similarity (Order independent)
-                            val titleSim = eu.kanade.tachiyomi.util.lang.StringSimilarity.tokenSortRatio(currentClean, candClean)
+                            val titleSim = if (currentKey.isEmpty() || candKey.isEmpty()) {
+                                0.0
+                            } else {
+                                eu.kanade.tachiyomi.util.lang.StringSimilarity.levenshteinSimilarity(currentKey, candKey)
+                            }
+                            // ANZ <--
 
                             // 2. User Affinity Score
                             var affinityScore = 0f
@@ -893,9 +911,15 @@ class AnimeScreenModel(
                             }
 
                             // 3. Franchise Context
-                            val isFranchise = library.any { lib ->
-                                eu.kanade.tachiyomi.util.lang.StringSimilarity.tokenSortRatio(candClean, eu.kanade.tachiyomi.util.lang.StringSimilarity.cleanTitle(lib.anime.title)) > 85
+                            // ANZ -->
+                            val isFranchise = libraryKeys.any { libKey ->
+                                eu.kanade.tachiyomi.util.lang.StringSimilarity.isTokenSortKeyMatch(
+                                    candKey,
+                                    libKey,
+                                    FRANCHISE_MATCH_THRESHOLD,
+                                )
                             }
+                            // ANZ <--
 
                             val franchiseWeight = if (type == SuggestionSection.Type.Franchise) {
                                 3.0f
