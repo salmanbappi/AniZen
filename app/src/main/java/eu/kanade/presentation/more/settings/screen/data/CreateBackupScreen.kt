@@ -120,15 +120,16 @@ class CreateBackupScreen : Screen() {
         ) { contentPadding ->
             // ANZ -->
             val selectedCategoryIds = state.selectedCategoryIds
-            val canCreateBackup = state.options.canCreate() && (
-                selectedCategoryIds == null ||
-                    selectedCategoryIds.isNotEmpty() ||
-                    state.options.appSettings ||
-                    state.options.extensionRepoSettings ||
-                    state.options.customButton ||
-                    state.options.sourceSettings ||
-                    (state.options.libraryEntries && state.options.seenEntries)
-                )
+            val canCreateBackup = state.options.canCreate() &&
+                (
+                    selectedCategoryIds == null ||
+                        selectedCategoryIds.isNotEmpty() ||
+                        state.options.appSettings ||
+                        state.options.extensionRepoSettings ||
+                        state.options.customButton ||
+                        state.options.sourceSettings ||
+                        (state.options.libraryEntries && state.options.seenEntries)
+                    )
             // ANZ <--
             LazyColumnWithAction(
                 contentPadding = contentPadding,

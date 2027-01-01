@@ -42,6 +42,7 @@ class PlayerPreferences(
     fun playerBrightnessValue() = preferenceStore.getFloat("player_brightness_value", -1.0F)
     fun rememberPlayerVolume() = preferenceStore.getBoolean("pref_remember_volume", false)
     fun playerVolumeValue() = preferenceStore.getFloat("player_volume_value", -1.0F)
+
     // ANZ -->
     fun delayInSeconds() = preferenceStore.getBoolean("pref_delay_in_seconds", false)
     // ANZ <--
