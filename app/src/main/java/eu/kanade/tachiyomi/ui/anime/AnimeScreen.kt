@@ -298,6 +298,7 @@ class AnimeScreen(
                 onRemoveAttachment = screenModel.commentsController::removeAttachment,
                 onCancelComposerContext = { screenModel.commentsController.setComposerContext() },
                 onSetComposerEpisodeTag = screenModel.commentsController::setComposerEpisodeTag,
+                onEpisodeMentionAdded = screenModel.commentsController::onEpisodeMentionAdded,
                 onSubmit = screenModel.commentsController::submit,
                 onDismissWarning = screenModel.commentsController::clearTransientAlerts,
                 onClearStatusMessage = screenModel.commentsController::clearStatusMessage,

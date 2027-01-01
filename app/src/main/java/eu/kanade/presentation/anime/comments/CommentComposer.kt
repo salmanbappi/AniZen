@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.comments.CommentMentionMatcher
 import eu.kanade.tachiyomi.data.comments.CommentProfanityFilter
+import eu.kanade.tachiyomi.data.comments.CommentThreadMutations
 import eu.kanade.tachiyomi.data.comments.CommentsUiState
 import eu.kanade.tachiyomi.data.comments.model.CommentAttachment
 import eu.kanade.tachiyomi.data.comments.model.CommentMentionSuggestion
@@ -120,6 +121,7 @@ data class CommentComposerCallbacks(
     val onCancelContext: () -> Unit,
     // ANZ -->
     val onSetEpisodeTag: (Int?) -> Unit,
+    val onEpisodeMentionAdded: () -> Unit,
     // ANZ <--
 )
 
@@ -234,6 +236,18 @@ fun CommentComposerArea(
 
     val hasActiveContext = uiState.replyingTo != null || uiState.editingComment != null
     val hasDraftContent = uiState.attachments.isNotEmpty() || textFieldState.text.isNotBlank()
+    // ANZ -->
+    val detectedEpisodeMention by remember(textFieldState) {
+        derivedStateOf {
+            CommentThreadMutations.extractEpisodeTag(textFieldState.text.toString())
+        }
+    }
+    LaunchedEffect(detectedEpisodeMention, uiState.editingComment, uiState.replyingTo) {
+        if (detectedEpisodeMention != null && uiState.editingComment == null && uiState.replyingTo == null) {
+            callbacks.onEpisodeMentionAdded()
+        }
+    }
+    // ANZ <--
     val isComposerFocusedOrVisible = isFocused || imeVisible || forceExpanded
     val isExpanded = isComposerFocusedOrVisible || hasActiveContext || hasDraftContent
 
@@ -315,14 +329,16 @@ fun CommentComposerArea(
                 }
 
                 // ANZ -->
+                val suggestedEpisodeTag = uiState.filter.selectedEpisodes.singleOrNull()
+                    ?: uiState.currentWatchingEpisode
                 val showEpisodeTagStrip = uiState.editingComment == null &&
                     uiState.replyingTo == null &&
-                    (uiState.composerEpisodeTag != null || (isExpanded && uiState.currentWatchingEpisode != null))
+                    (uiState.composerEpisodeTag != null || (isExpanded && suggestedEpisodeTag != null))
                 // ANZ <--
                 AnimatedVisibility(visible = showEpisodeTagStrip) {
                     ComposerEpisodeTagStrip(
                         activeTag = uiState.composerEpisodeTag,
-                        currentEpisode = uiState.currentWatchingEpisode,
+                        currentEpisode = suggestedEpisodeTag,
                         onSetTag = callbacks.onSetEpisodeTag,
                     )
                 }

@@ -5,12 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -65,6 +61,8 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -143,6 +141,7 @@ import mihon.icons.materialsymbols.automirroredrounded.Sort
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Image
+import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Tune
@@ -154,8 +153,6 @@ private const val SHEET_ANIM_MS = 240
 private const val DISMISS_ANIM_MS = 170
 
 // ANZ -->
-private const val REFRESH_SPIN_MS = 850
-private const val FULL_ROTATION_DEGREES = 360f
 private const val MAX_LIGHTBOX_ZOOM = 4f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MIN_ACTIVE_ZOOM = 1.01f
@@ -172,7 +169,7 @@ private val DRAG_HANDLE_BOTTOM_PADDING = 4.dp
 private val DRAG_HANDLE_HORIZONTAL_PADDING = 18.dp
 private val DRAG_HANDLE_PILL_WIDTH = 36.dp
 private val DRAG_HANDLE_PILL_HEIGHT = 4.dp
-private val HEADER_ICON_BUTTON_SIZE = 36.dp
+private val HEADER_ICON_BUTTON_SIZE = 40.dp
 private val UNREAD_ICON_BOX_SIZE = 24.dp
 private val UNREAD_DOT_SIZE = 7.dp
 private val MEDIA_CHIP_MAX_WIDTH = 132.dp
@@ -222,6 +219,7 @@ data class AnimeCommentsOverlayActions(
     val onCancelComposerContext: () -> Unit,
     // ANZ -->
     val onSetComposerEpisodeTag: (Int?) -> Unit,
+    val onEpisodeMentionAdded: () -> Unit,
     // ANZ <--
     val onSubmit: (String, Boolean) -> Unit,
     val onDismissWarning: () -> Unit,
@@ -897,6 +895,9 @@ private fun CommentsSheetBody(
         )
 
         if (isReady) {
+            // ANZ -->
+            Spacer(modifier = Modifier.height(4.dp))
+            // ANZ <--
             QuickFilterBar(
                 resolvedTitle = uiState.resolvedMedia?.title,
                 uiState = uiState,
@@ -1085,6 +1086,7 @@ private fun CommentsSheetBody(
                         onRemoveAttachment = actions.onRemoveAttachment,
                         onCancelContext = actions.onCancelComposerContext,
                         onSetEpisodeTag = actions.onSetComposerEpisodeTag,
+                        onEpisodeMentionAdded = actions.onEpisodeMentionAdded,
                     )
                 },
             )
@@ -1178,6 +1180,7 @@ private fun SheetHeaderBar(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isReady) {
+                            var menuExpanded by remember { mutableStateOf(false) }
                             IconButton(
                                 onClick = { triggers.onSearchExpandedChange(true) },
                                 modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
@@ -1218,29 +1221,49 @@ private fun SheetHeaderBar(
                                     }
                                 }
                             }
-                            IconButton(
-                                onClick = actions.onRefresh,
-                                enabled = !uiState.isLoadingFeed,
-                                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
-                            ) {
-                                SpinningRefreshIcon(
-                                    isSpinning = uiState.isLoadingFeed,
-                                    tint = if (uiState.isLoadingFeed) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                            IconButton(
-                                onClick = triggers.onOpenRules,
-                                modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Gavel,
-                                    contentDescription = "Community rules",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Box {
+                                IconButton(
+                                    onClick = { menuExpanded = true },
+                                    modifier = Modifier.size(HEADER_ICON_BUTTON_SIZE),
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbols.Rounded.MoreVert,
+                                        contentDescription = "More comment options",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Refresh") },
+                                        enabled = !uiState.isLoadingFeed,
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = MaterialSymbols.Rounded.Refresh,
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            actions.onRefresh()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Community rules") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Gavel,
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            triggers.onOpenRules()
+                                        },
+                                    )
+                                }
                             }
                         }
                         IconButton(
@@ -1258,33 +1281,6 @@ private fun SheetHeaderBar(
             }
         }
     }
-}
-
-@Composable
-private fun SpinningRefreshIcon(
-    isSpinning: Boolean,
-    tint: Color,
-) {
-    val angle = if (isSpinning) {
-        val transition = rememberInfiniteTransition(label = "comments_refresh_spin")
-        val animated by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = FULL_ROTATION_DEGREES,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = REFRESH_SPIN_MS, easing = LinearEasing),
-            ),
-            label = "comments_refresh_angle",
-        )
-        animated
-    } else {
-        0f
-    }
-    Icon(
-        imageVector = MaterialSymbols.Rounded.Refresh,
-        contentDescription = "Refresh comments",
-        tint = tint,
-        modifier = Modifier.graphicsLayer { rotationZ = angle },
-    )
 }
 
 @Composable

@@ -567,6 +567,12 @@ class CommentsSessionController(
         _state.update { it.copy(composerEpisodeTag = tag) }
     }
 
+    fun onEpisodeMentionAdded() {
+        if (!hasExplicitComposerTag && _state.value.composerEpisodeTag != null) {
+            _state.update { it.copy(composerEpisodeTag = null) }
+        }
+    }
+
     fun attachImageUri(uri: Uri) {
         val id = UUID.randomUUID().toString()
         val placeholder = CommentAttachment(

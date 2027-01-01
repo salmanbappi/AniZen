@@ -770,5 +770,41 @@ class CommentsSessionControllerTest {
         h.controller.closeFocusedThread()
         assertNull(h.controller.state.value.focusedThreadError)
     }
+
+    @Test
+    fun `onEpisodeMentionAdded clears auto tag but keeps explicit tag pinned`() = runTest {
+        val h = createHarness(this)
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } returns DantotsuCommentsPage(comments = emptyList(), totalPages = 1)
+        coEvery {
+            h.api.postComment(
+                authToken = "jwt-token",
+                userId = "u-1",
+                mediaId = 20L,
+                content = "@Ep 3 great fight",
+                tag = 3,
+                parentCommentId = null,
+            )
+        } returns DantotsuComment(commentId = 950L, content = "@Ep 3 great fight", tag = 3)
+
+        openSession(h)
+        assertEquals(5, h.controller.state.value.composerEpisodeTag)
+
+        // Auto-set tag clears when @Ep mention is added, so submit uses @Ep 3
+        h.controller.onEpisodeMentionAdded()
+        assertNull(h.controller.state.value.composerEpisodeTag)
+
+        h.controller.submit("@Ep 3 great fight")
+        advanceUntilIdle()
+        coVerify(exactly = 1) {
+            h.api.postComment("jwt-token", "u-1", 20L, "@Ep 3 great fight", tag = 3, parentCommentId = null)
+        }
+
+        // Explicitly re-tapping Tag Ep 5 pins it even if @Ep mention is added again
+        h.controller.setComposerEpisodeTag(5)
+        h.controller.onEpisodeMentionAdded()
+        assertEquals(5, h.controller.state.value.composerEpisodeTag)
+    }
 }
 // ANZ <--
