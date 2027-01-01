@@ -76,7 +76,38 @@ class DantotsuCommentsApiTest {
         val apiErr = err as DantotsuApiException
         assertEquals(404, apiErr.statusCode)
         assertTrue(apiErr.isNotFound)
+        assertFalse(apiErr.isForbidden)
         assertEquals("No comments found", apiErr.message)
+    }
+
+    @Test
+    fun `executeWithGuards throws DantotsuApiException with isForbidden on 403 plain text`() = runTest {
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .body("Forbidden".toResponseBody("text/plain".toMediaType()))
+                    .build()
+            }
+            .build()
+        val networkHelper = mockk<NetworkHelper> {
+            every { client } returns fakeClient
+        }
+        val api = DantotsuCommentsApi(networkHelper, json)
+
+        val err = runCatching {
+            api.getComments(authToken = "expired", mediaId = 20L, page = 1)
+        }.exceptionOrNull()
+
+        assertTrue(err is DantotsuApiException)
+        val apiErr = err as DantotsuApiException
+        assertEquals(403, apiErr.statusCode)
+        assertTrue(apiErr.isForbidden)
+        assertFalse(apiErr.isNotFound)
+        assertEquals("Forbidden", apiErr.message)
     }
 
     @Test

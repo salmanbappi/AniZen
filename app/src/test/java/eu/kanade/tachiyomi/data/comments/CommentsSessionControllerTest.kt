@@ -5,11 +5,14 @@ import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.data.comments.model.CommentEpisodeOption
 import eu.kanade.tachiyomi.data.comments.model.CommentSort
+import eu.kanade.tachiyomi.data.comments.model.DantotsuAuthResponse
 import eu.kanade.tachiyomi.data.comments.model.DantotsuComment
 import eu.kanade.tachiyomi.data.comments.model.DantotsuCommentsPage
 import eu.kanade.tachiyomi.data.comments.model.DantotsuUser
 import eu.kanade.tachiyomi.data.comments.model.ResolvedCommentMedia
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.track.anilist.Anilist
+import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.network.NetworkHelper
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -82,6 +85,7 @@ class CommentsSessionControllerTest {
         val api: DantotsuCommentsApi,
         val prefs: CommentsPreferences,
         val mediaResolver: CommentMediaResolver,
+        val anilist: Anilist,
         val user: DantotsuUser,
         val media: ResolvedCommentMedia,
         val anime: Anime,
@@ -126,7 +130,13 @@ class CommentsSessionControllerTest {
         val mediaResolver = mockk<CommentMediaResolver>(relaxed = true)
         val imageUploader = CommentImageUploader(context, uploadNetworkHelper, json, prefs)
         val klipy = mockk<KlipyGifClient>(relaxed = true)
-        val trackerManager = mockk<TrackerManager>(relaxed = true)
+        val anilist = mockk<Anilist> {
+            every { isLoggedIn } returns true
+            every { loadOAuth() } returns ALOAuth(accessToken = "anilist-token")
+        }
+        val trackerManager = mockk<TrackerManager>(relaxed = true) {
+            every { aniList } returns anilist
+        }
 
         val media = ResolvedCommentMedia(mediaId = 20L, title = "Naruto")
         val anime = Anime.create().copy(id = 1L, ogTitle = "Naruto", favorite = false)
@@ -148,6 +158,7 @@ class CommentsSessionControllerTest {
             api = api,
             prefs = prefs,
             mediaResolver = mediaResolver,
+            anilist = anilist,
             user = user,
             media = media,
             anime = anime,
@@ -531,6 +542,168 @@ class CommentsSessionControllerTest {
         assertEquals(1, s.page)
         assertEquals(1, s.totalPages)
         assertNull(s.loadMoreError)
+    }
+
+    @Test
+    fun `403 on concurrent user and feed calls triggers single re-auth and retries seamlessly`() = runTest {
+        val h = createHarness(this)
+        val comment = DantotsuComment(commentId = 201L, content = "Loaded after refresh")
+        val authGate = CompletableDeferred<DantotsuAuthResponse>()
+        coEvery { h.api.getCurrentUser("jwt-token") } throws DantotsuApiException(403, "Forbidden")
+        coEvery { h.api.getCurrentUser("fresh-jwt") } returns h.user
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } throws DantotsuApiException(403, "Forbidden")
+        coEvery {
+            h.api.getComments("fresh-jwt", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } returns DantotsuCommentsPage(comments = listOf(comment), totalPages = 1)
+        coEvery { h.api.authenticate("anilist-token") } coAnswers { authGate.await() }
+
+        h.controller.open(
+            anime = h.anime,
+            trackItems = emptyList(),
+            episodeOptions = emptyList(),
+            currentEpisode = null,
+        )
+        testScheduler.runCurrent()
+        authGate.complete(DantotsuAuthResponse(authToken = "fresh-jwt", user = h.user))
+        advanceUntilIdle()
+
+        val s = h.controller.state.value
+        assertEquals(CommentAuthStep.READY, s.authStep)
+        assertNull(s.feedError)
+        assertEquals("fresh-jwt", h.prefs.authToken().get())
+        assertEquals(listOf(201L), s.threads.map { it.comment.commentId })
+        coVerify(exactly = 1) { h.api.authenticate("anilist-token") }
+    }
+
+    @Test
+    fun `repeated 403 after token refresh stops without looping and keeps fresh session`() = runTest {
+        val h = createHarness(this)
+        coEvery { h.api.getCurrentUser("jwt-token") } returns h.user
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } throws DantotsuApiException(403, "Forbidden")
+        coEvery {
+            h.api.getComments("fresh-jwt", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } throws DantotsuApiException(403, "Forbidden")
+        coEvery { h.api.authenticate("anilist-token") } returns DantotsuAuthResponse("fresh-jwt", h.user)
+
+        openSession(h)
+
+        val s = h.controller.state.value
+        assertEquals(CommentAuthStep.READY, s.authStep)
+        assertEquals("Forbidden", s.feedError)
+        assertEquals("fresh-jwt", h.prefs.authToken().get())
+        coVerify(exactly = 1) { h.api.authenticate("anilist-token") }
+    }
+
+    @Test
+    fun `403 on vote refreshes token and retries once`() = runTest {
+        val h = createHarness(this)
+        val c1 = DantotsuComment(commentId = 301L, content = "Voteable", upvotes = 1)
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } returns DantotsuCommentsPage(comments = listOf(c1), totalPages = 1)
+        coEvery { h.api.vote("jwt-token", 301L, DantotsuComment.VOTE_UP) } throws
+            DantotsuApiException(403, "Forbidden")
+        coEvery { h.api.vote("fresh-jwt", 301L, DantotsuComment.VOTE_UP) } returns "{}"
+        coEvery { h.api.authenticate("anilist-token") } returns DantotsuAuthResponse("fresh-jwt", h.user)
+
+        openSession(h)
+        h.controller.vote(301L, DantotsuComment.VOTE_UP)
+        advanceUntilIdle()
+
+        val s = h.controller.state.value
+        assertNull(s.statusMessage)
+        assertEquals("fresh-jwt", h.prefs.authToken().get())
+        assertEquals(DantotsuComment.VOTE_UP, s.threads.single().comment.userVoteType)
+        coVerify(exactly = 1) { h.api.authenticate("anilist-token") }
+        coVerify(exactly = 1) { h.api.vote("fresh-jwt", 301L, DantotsuComment.VOTE_UP) }
+    }
+
+    @Test
+    fun `403 with missing AniList token clears session and prompts AniList login`() = runTest {
+        val h = createHarness(this)
+        every { h.anilist.loadOAuth() } returns null
+        coEvery { h.api.getCurrentUser("jwt-token") } throws DantotsuApiException(403, "Forbidden")
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } throws DantotsuApiException(403, "Forbidden")
+
+        openSession(h)
+
+        val s = h.controller.state.value
+        assertEquals(CommentAuthStep.NEEDS_ANILIST_LOGIN, s.authStep)
+        assertEquals("", h.prefs.authToken().get())
+        assertNull(s.currentUser)
+        assertNull(s.feedError)
+    }
+
+    @Test
+    fun `403 during post refreshes token and transitions to BANNED when refreshed user is banned`() = runTest {
+        val h = createHarness(this)
+        val bannedUser = h.user.copy(isBanned = 1)
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } returns DantotsuCommentsPage(comments = emptyList(), totalPages = 1)
+        coEvery {
+            h.api.postComment(
+                authToken = "jwt-token",
+                userId = "u-1",
+                mediaId = 20L,
+                content = "Hello",
+                tag = 5,
+                parentCommentId = null,
+            )
+        } throws DantotsuApiException(403, "Forbidden")
+        coEvery { h.api.authenticate("anilist-token") } returns DantotsuAuthResponse("fresh-jwt", bannedUser)
+
+        openSession(h)
+        h.controller.submit("Hello")
+        advanceUntilIdle()
+
+        val s = h.controller.state.value
+        assertEquals(CommentAuthStep.BANNED, s.authStep)
+        assertTrue(s.threads.isEmpty())
+        assertEquals("Hello", s.composerRestoreText)
+        assertNull(s.statusMessage)
+    }
+
+    @Test
+    fun `403 when authenticate fails with 401 clears session and shows READY_TO_EXCHANGE once`() = runTest {
+        val h = createHarness(this)
+        coEvery { h.api.getCurrentUser("jwt-token") } throws DantotsuApiException(403, "Forbidden")
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } throws DantotsuApiException(403, "Forbidden")
+        coEvery { h.api.authenticate("anilist-token") } throws DantotsuUnauthorizedException("Invalid AniList token")
+
+        openSession(h)
+
+        val s = h.controller.state.value
+        assertEquals(CommentAuthStep.READY_TO_EXCHANGE, s.authStep)
+        assertEquals("Invalid AniList token", s.authError)
+        assertEquals("", h.prefs.authToken().get())
+        assertNull(s.feedError)
+        coVerify(exactly = 1) { h.api.authenticate("anilist-token") }
+    }
+
+    @Test
+    fun `403 when authenticate fails transiently preserves session and surfaces error`() = runTest {
+        val h = createHarness(this)
+        coEvery { h.api.getCurrentUser("jwt-token") } returns h.user
+        coEvery {
+            h.api.getComments("jwt-token", 20L, 1, tag = null, sort = CommentSort.NEWEST)
+        } throws DantotsuApiException(403, "Forbidden")
+        coEvery { h.api.authenticate("anilist-token") } throws DantotsuApiException(502, "Bad gateway")
+
+        openSession(h)
+
+        val s = h.controller.state.value
+        assertEquals(CommentAuthStep.READY, s.authStep)
+        assertEquals("Bad gateway", s.feedError)
+        assertEquals("jwt-token", h.prefs.authToken().get())
     }
 }
 // ANZ <--

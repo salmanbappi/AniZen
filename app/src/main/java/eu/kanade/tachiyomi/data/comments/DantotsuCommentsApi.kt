@@ -32,8 +32,10 @@ class DantotsuRateLimitException(val retryAfterSeconds: Int) :
 // ANZ -->
 class DantotsuApiException(val statusCode: Int, message: String) : IOException(message) {
     val isNotFound: Boolean get() = statusCode == HTTP_NOT_FOUND
+    val isForbidden: Boolean get() = statusCode == HTTP_FORBIDDEN
 
     companion object {
+        private const val HTTP_FORBIDDEN = 403
         private const val HTTP_NOT_FOUND = 404
     }
 }

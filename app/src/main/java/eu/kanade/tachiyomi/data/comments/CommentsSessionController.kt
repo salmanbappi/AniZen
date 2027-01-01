@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.ui.anime.track.TrackItem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,9 +23,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.anime.model.Anime
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -104,6 +108,16 @@ class CommentsSessionController(
     private var loadJob: Job? = null
 
     // ANZ -->
+    private sealed interface AuthRefreshResult {
+        data class Refreshed(val token: String) : AuthRefreshResult
+        data object SessionCleared : AuthRefreshResult
+        data object Banned : AuthRefreshResult
+        data class Failed(val error: Throwable) : AuthRefreshResult
+    }
+
+    private class AuthSessionTransitionException : IOException("Comment session updated")
+
+    private val authRefreshMutex = Mutex()
     private var loadMoreJob: Job? = null
     private var exhaustedEpisodeTags: Set<Int> = emptySet()
     private var hasExplicitComposerTag: Boolean = false
@@ -184,12 +198,19 @@ class CommentsSessionController(
         scope.launch {
             _state.update { it.copy(authStep = CommentAuthStep.CHECKING, authError = null) }
             runCatching {
-                val auth = api.authenticate(anilistToken)
-                prefs.saveSession(auth.authToken, auth.user)
-                auth.user
+                // ANZ -->
+                authRefreshMutex.withLock {
+                    val auth = api.authenticate(anilistToken)
+                    prefs.saveSession(auth.authToken, auth.user)
+                    auth.user
+                }
+                // ANZ <--
             }.onSuccess { user ->
                 applyAuthenticatedUser(user)
             }.onFailure { err ->
+                // ANZ -->
+                if (err is CancellationException) throw err
+                // ANZ <--
                 logcat(LogPriority.ERROR, err)
                 _state.update {
                     it.copy(
@@ -228,13 +249,15 @@ class CommentsSessionController(
         loadMoreJob = scope.launch {
             _state.update { it.copy(isLoadingMore = true, loadMoreError = null) }
             runCatching {
-                feedLoader.fetchPageWithFilter(
-                    token = token,
-                    mediaId = mediaId,
-                    page = nextPage,
-                    filter = snapshot.filter,
-                    exhaustedTags = exhaustedEpisodeTags,
-                )
+                executeWithAuthRetry(token) { activeToken ->
+                    feedLoader.fetchPageWithFilter(
+                        token = activeToken,
+                        mediaId = mediaId,
+                        page = nextPage,
+                        filter = snapshot.filter,
+                        exhaustedTags = exhaustedEpisodeTags,
+                    )
+                }
             }.onSuccess { result ->
                 val latest = _state.value
                 if (latest.resolvedMedia?.mediaId != mediaId ||
@@ -287,6 +310,7 @@ class CommentsSessionController(
                     }
                 }
             }.onFailure { err ->
+                if (err is CancellationException) throw err
                 handleApiError(err, isInitialLoad = false)
             }
         }
@@ -384,13 +408,26 @@ class CommentsSessionController(
 
         scope.launch {
             runCatching {
-                api.vote(token, commentId, finalVote)
+                // ANZ -->
+                executeWithAuthRetry(token) { activeToken ->
+                    api.vote(activeToken, commentId, finalVote)
+                }
+                // ANZ <--
             }.onFailure { err ->
+                // ANZ -->
+                if (err is CancellationException) throw err
+                // ANZ <--
                 logcat(LogPriority.WARN, err)
                 _state.update {
                     it.copy(
                         threads = prevThreads,
-                        statusMessage = err.message ?: "Failed to update vote.",
+                        // ANZ -->
+                        statusMessage = if (err is AuthSessionTransitionException) {
+                            null
+                        } else {
+                            err.message ?: "Failed to update vote."
+                        },
+                        // ANZ <--
                     )
                 }
             }
@@ -545,7 +582,11 @@ class CommentsSessionController(
                     )
                 }
                 runCatching {
-                    api.editComment(token, editing.commentId, combinedContent)
+                    // ANZ -->
+                    executeWithAuthRetry(token) { activeToken ->
+                        api.editComment(activeToken, editing.commentId, combinedContent)
+                    }
+                    // ANZ <--
                 }.onSuccess {
                     _state.update { state ->
                         state.copy(
@@ -564,9 +605,19 @@ class CommentsSessionController(
                         )
                     }
                 }.onFailure { err ->
+                    // ANZ -->
+                    if (err is CancellationException) throw err
                     _state.update {
-                        it.copy(isSubmitting = false, statusMessage = err.message ?: "Failed to edit comment.")
+                        it.copy(
+                            isSubmitting = false,
+                            statusMessage = if (err is AuthSessionTransitionException) {
+                                null
+                            } else {
+                                err.message ?: "Failed to edit comment."
+                            },
+                        )
                     }
+                    // ANZ <--
                 }
             }
             return
@@ -622,14 +673,16 @@ class CommentsSessionController(
 
         scope.launch {
             runCatching {
-                api.postComment(
-                    authToken = token,
-                    userId = user.userId,
-                    mediaId = mediaId,
-                    content = combinedContent,
-                    tag = activeTag,
-                    parentCommentId = rootParentId,
-                )
+                executeWithAuthRetry(token) { activeToken ->
+                    api.postComment(
+                        authToken = activeToken,
+                        userId = user.userId,
+                        mediaId = mediaId,
+                        content = combinedContent,
+                        tag = activeTag,
+                        parentCommentId = rootParentId,
+                    )
+                }
             }.onSuccess { created ->
                 if (created != null) {
                     val confirmed = created.copy(
@@ -651,6 +704,7 @@ class CommentsSessionController(
                     }
                 }
             }.onFailure { err ->
+                if (err is CancellationException) throw err
                 hasExplicitComposerTag = prevWasExplicitTag
                 _state.update { state ->
                     state.copy(
@@ -660,7 +714,11 @@ class CommentsSessionController(
                         attachments = prevAttachments,
                         replyingTo = prevReplyingTo,
                         composerEpisodeTag = prevTag,
-                        statusMessage = err.message ?: "Failed to post comment.",
+                        statusMessage = if (err is AuthSessionTransitionException) {
+                            null
+                        } else {
+                            err.message ?: "Failed to post comment."
+                        },
                     )
                 }
             }
@@ -683,13 +741,22 @@ class CommentsSessionController(
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         scope.launch {
             runCatching {
-                api.deleteComment(token, commentId)
+                // ANZ -->
+                executeWithAuthRetry(token) { activeToken ->
+                    api.deleteComment(activeToken, commentId)
+                }
+                // ANZ <--
             }.onSuccess {
                 _state.update { state ->
                     state.copy(threads = CommentThreadMutations.markDeleted(state.threads, commentId))
                 }
             }.onFailure { err ->
-                _state.update { it.copy(statusMessage = err.message ?: "Failed to delete comment.") }
+                // ANZ -->
+                if (err is CancellationException) throw err
+                if (err !is AuthSessionTransitionException) {
+                    _state.update { it.copy(statusMessage = err.message ?: "Failed to delete comment.") }
+                }
+                // ANZ <--
             }
         }
     }
@@ -701,12 +768,17 @@ class CommentsSessionController(
         val token = prefs.authToken().get().takeIf { it.isNotBlank() } ?: return
         scope.launch {
             runCatching {
-                api.banUser(token, targetId)
+                executeWithAuthRetry(token) { activeToken ->
+                    api.banUser(activeToken, targetId)
+                }
             }.onSuccess {
                 val label = username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "User"
                 _state.update { it.copy(statusMessage = "$label banned.") }
             }.onFailure { err ->
-                _state.update { it.copy(statusMessage = err.message ?: "Failed to ban user.") }
+                if (err is CancellationException) throw err
+                if (err !is AuthSessionTransitionException) {
+                    _state.update { it.copy(statusMessage = err.message ?: "Failed to ban user.") }
+                }
             }
         }
     }
@@ -719,18 +791,27 @@ class CommentsSessionController(
         val mediaName = _state.value.resolvedMedia?.title ?: currentAnime?.title ?: "Unknown"
         scope.launch {
             runCatching {
-                api.reportComment(
-                    authToken = token,
-                    commentId = comment.commentId,
-                    username = comment.resolvedUsername,
-                    mediaName = mediaName,
-                    reporter = reporter,
-                    reportedId = comment.userId,
-                )
+                // ANZ -->
+                executeWithAuthRetry(token) { activeToken ->
+                    api.reportComment(
+                        authToken = activeToken,
+                        commentId = comment.commentId,
+                        username = comment.resolvedUsername,
+                        mediaName = mediaName,
+                        reporter = reporter,
+                        reportedId = comment.userId,
+                    )
+                }
+                // ANZ <--
             }.onSuccess {
                 _state.update { it.copy(statusMessage = "Comment reported.") }
             }.onFailure { err ->
-                _state.update { it.copy(statusMessage = err.message ?: "Failed to report comment.") }
+                // ANZ -->
+                if (err is CancellationException) throw err
+                if (err !is AuthSessionTransitionException) {
+                    _state.update { it.copy(statusMessage = err.message ?: "Failed to report comment.") }
+                }
+                // ANZ <--
             }
         }
     }
@@ -741,21 +822,25 @@ class CommentsSessionController(
         if (cachedToken.isNotBlank() && cachedUser != null) {
             applyAuthenticatedUser(cachedUser)
             scope.launch {
-                runCatching { api.getCurrentUser(cachedToken) }
-                    .onSuccess { fresh ->
-                        prefs.saveUser(fresh)
-                        if (fresh.banned) {
-                            _state.update { it.copy(currentUser = fresh, authStep = CommentAuthStep.BANNED) }
-                        } else {
-                            _state.update { it.copy(currentUser = fresh) }
-                        }
+                // ANZ -->
+                runCatching {
+                    executeWithAuthRetry(cachedToken) { activeToken ->
+                        api.getCurrentUser(activeToken)
                     }
-                    .onFailure { err ->
-                        if (err is DantotsuUnauthorizedException) {
-                            prefs.clearSession()
-                            syncAnilistAuth()
-                        }
+                }.onSuccess { fresh ->
+                    prefs.saveUser(fresh)
+                    if (fresh.banned) {
+                        _state.update { it.copy(currentUser = fresh, authStep = CommentAuthStep.BANNED) }
+                    } else {
+                        _state.update { it.copy(currentUser = fresh) }
                     }
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                    if (err !is AuthSessionTransitionException) {
+                        logcat(LogPriority.WARN, err)
+                    }
+                }
+                // ANZ <--
             }
             return
         }
@@ -821,6 +906,12 @@ class CommentsSessionController(
                 return@launch
             }
             _state.update { it.copy(isResolvingMedia = false, resolvedMedia = resolved) }
+            // ANZ -->
+            if (_state.value.authStep != CommentAuthStep.READY) {
+                _state.update { it.copy(isLoadingFeed = false) }
+                return@launch
+            }
+            // ANZ <--
             val token = prefs.authToken().get()
             if (token.isBlank()) {
                 _state.update { it.copy(isLoadingFeed = false, authStep = CommentAuthStep.NEEDS_ANILIST_LOGIN) }
@@ -831,7 +922,9 @@ class CommentsSessionController(
             val isClientSideFiltered =
                 activeFilter.selectedEpisodes.size > CommentFeedLoader.MAX_DIRECT_MULTI_TAG_REQUESTS
             runCatching {
-                feedLoader.fetchPageWithFilter(token, resolved.mediaId, page = 1, filter = activeFilter)
+                executeWithAuthRetry(token) { activeToken ->
+                    feedLoader.fetchPageWithFilter(activeToken, resolved.mediaId, page = 1, filter = activeFilter)
+                }
             }.onSuccess { result ->
                 exhaustedEpisodeTags = result.perTagExhausted
                 _state.update {
@@ -847,6 +940,7 @@ class CommentsSessionController(
                     )
                 }
             }.onFailure { err ->
+                if (err is CancellationException) throw err
                 handleApiError(err, isInitialLoad = true)
             }
             // ANZ <--
@@ -861,7 +955,9 @@ class CommentsSessionController(
                 it.copy(repliesExpanded = true, isLoadingReplies = true, repliesError = null)
             }
             runCatching {
-                api.getReplies(token, parentCommentId, page)
+                executeWithAuthRetry(token) { activeToken ->
+                    api.getReplies(activeToken, parentCommentId, page)
+                }
             }.onSuccess { res ->
                 updateThread(parentCommentId) { thread ->
                     if (res.comments.isEmpty()) {
@@ -891,45 +987,142 @@ class CommentsSessionController(
                     }
                 }
             }.onFailure { err ->
-                if (err is DantotsuApiException && err.isNotFound) {
-                    updateThread(parentCommentId) { thread ->
-                        thread.copy(
-                            repliesExpanded = true,
-                            isLoadingReplies = false,
-                            repliesPage = page,
-                            repliesTotalPages = page,
-                            repliesError = null,
-                            repliesExhausted = true,
-                        )
+                if (err is CancellationException) throw err
+                when {
+                    err is DantotsuApiException && err.isNotFound -> {
+                        updateThread(parentCommentId) { thread ->
+                            thread.copy(
+                                repliesExpanded = true,
+                                isLoadingReplies = false,
+                                repliesPage = page,
+                                repliesTotalPages = page,
+                                repliesError = null,
+                                repliesExhausted = true,
+                            )
+                        }
                     }
-                } else {
-                    updateThread(parentCommentId) {
-                        it.copy(
-                            isLoadingReplies = false,
-                            repliesError = err.message?.takeIf { msg -> msg.isNotBlank() }
-                                ?: "Failed to load replies.",
-                        )
+                    err is AuthSessionTransitionException -> {
+                        updateThread(parentCommentId) {
+                            it.copy(isLoadingReplies = false, repliesError = null)
+                        }
+                    }
+                    else -> {
+                        updateThread(parentCommentId) {
+                            it.copy(
+                                isLoadingReplies = false,
+                                repliesError = err.message?.takeIf { msg -> msg.isNotBlank() }
+                                    ?: "Failed to load replies.",
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    private fun handleApiError(err: Throwable, isInitialLoad: Boolean) {
-        logcat(LogPriority.ERROR, err)
-        if (err is DantotsuUnauthorizedException) {
+    private fun isAuthRejection(err: Throwable): Boolean {
+        return err is DantotsuUnauthorizedException || (err is DantotsuApiException && err.isForbidden)
+    }
+
+    private suspend fun <T> executeWithAuthRetry(
+        initialToken: String,
+        block: suspend (String) -> T,
+    ): T {
+        return runCatching {
+            block(initialToken)
+        }.getOrElse { err ->
+            if (err is CancellationException || !isAuthRejection(err)) throw err
+            when (val refresh = refreshSessionToken(initialToken)) {
+                is AuthRefreshResult.Refreshed -> block(refresh.token)
+                AuthRefreshResult.SessionCleared,
+                AuthRefreshResult.Banned,
+                -> throw AuthSessionTransitionException()
+                is AuthRefreshResult.Failed -> {
+                    if (isAuthRejection(refresh.error)) {
+                        throw AuthSessionTransitionException()
+                    }
+                    throw refresh.error
+                }
+            }
+        }
+    }
+
+    private suspend fun refreshSessionToken(failedToken: String): AuthRefreshResult = authRefreshMutex.withLock {
+        val currentToken = prefs.authToken().get()
+        if (currentToken.isNotBlank() && currentToken != failedToken) {
+            return@withLock AuthRefreshResult.Refreshed(currentToken)
+        }
+        val currentStep = _state.value.authStep
+        if (currentStep == CommentAuthStep.BANNED) {
+            return@withLock AuthRefreshResult.Banned
+        }
+        if (currentToken.isBlank() &&
+            (currentStep == CommentAuthStep.NEEDS_ANILIST_LOGIN || currentStep == CommentAuthStep.READY_TO_EXCHANGE)
+        ) {
+            return@withLock AuthRefreshResult.SessionCleared
+        }
+        val anilistToken = feedLoader.loadAnilistAccessToken()
+        if (anilistToken.isNullOrBlank()) {
             prefs.clearSession()
             _state.update {
                 it.copy(
+                    currentUser = null,
                     isLoadingFeed = false,
                     isLoadingMore = false,
-                    authStep = CommentAuthStep.READY_TO_EXCHANGE,
-                    authError = "Session expired. Reconnecting…",
+                    authStep = CommentAuthStep.NEEDS_ANILIST_LOGIN,
+                    authError = null,
                 )
             }
-            syncAnilistAuth()
+            return@withLock AuthRefreshResult.SessionCleared
+        }
+        runCatching {
+            val auth = api.authenticate(anilistToken)
+            prefs.saveSession(auth.authToken, auth.user)
+            auth
+        }.fold(
+            onSuccess = { auth ->
+                if (auth.user.banned) {
+                    _state.update {
+                        it.copy(
+                            currentUser = auth.user,
+                            isLoadingFeed = false,
+                            isLoadingMore = false,
+                            authStep = CommentAuthStep.BANNED,
+                            authError = null,
+                        )
+                    }
+                    AuthRefreshResult.Banned
+                } else {
+                    _state.update { it.copy(currentUser = auth.user, authError = null) }
+                    AuthRefreshResult.Refreshed(auth.authToken)
+                }
+            },
+            onFailure = { err ->
+                if (err is CancellationException) throw err
+                logcat(LogPriority.ERROR, err)
+                if (isAuthRejection(err)) {
+                    prefs.clearSession()
+                    _state.update {
+                        it.copy(
+                            currentUser = null,
+                            isLoadingFeed = false,
+                            isLoadingMore = false,
+                            authStep = CommentAuthStep.READY_TO_EXCHANGE,
+                            authError = err.message ?: "Failed to connect to comment server.",
+                        )
+                    }
+                }
+                AuthRefreshResult.Failed(err)
+            },
+        )
+    }
+
+    private fun handleApiError(err: Throwable, isInitialLoad: Boolean) {
+        if (err is AuthSessionTransitionException) {
+            _state.update { it.copy(isLoadingFeed = false, isLoadingMore = false) }
             return
         }
+        logcat(LogPriority.ERROR, err)
         _state.update {
             if (isInitialLoad) {
                 it.copy(
