@@ -50,6 +50,7 @@ class ExtensionsScreenModel(
 ) : StateScreenModel<ExtensionsScreenModel.State>(State()) {
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
+
     // ANZ -->
     private val updateSemaphore = Semaphore(MAX_CONCURRENT_UPDATES)
     private val queuedUpdates = ConcurrentHashMap.newKeySet<String>()
